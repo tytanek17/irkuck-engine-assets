@@ -60,6 +60,15 @@
     .nav-btn-pda:hover {
       background: linear-gradient(135deg, #0ea5e9, #0284c7);
     }
+    .nav-btn-portal {
+      background: linear-gradient(135deg, #c026d3, #581c87);
+      color: #ffffff;
+      border-color: rgba(244, 114, 182, 0.75);
+      box-shadow: 0 3px 14px rgba(192, 38, 211, 0.35);
+    }
+    .nav-btn-portal:hover {
+      background: linear-gradient(135deg, #d946ef, #7e22ce);
+    }
     .nav-btn-dev {
       background: linear-gradient(135deg, #334155, #1e293b);
       color: #fde047;
@@ -153,8 +162,11 @@
           </div>
         </div>
 
-        <!-- PDA, Muzyka i Czarna Skrzynka Dev -->
+        <!-- Portal, PDA, Muzyka i Czarna Skrzynka Dev -->
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-portal" onclick="toggleBlackHolePortal()" title="Czarna dziura — Portal szybkiej podróży po Syberii" class="nav-btn nav-btn-portal border rounded-full px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1">
+            <span>🌀</span><span class="hidden sm:inline">Portal</span>
+          </button>
           <button id="btn-pda" onclick="togglePdaModal()" title="PDA Podróżnika (Zadania i Encyklopedia)" class="nav-btn nav-btn-pda border rounded-full px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1">
             <span>📱</span><span class="hidden sm:inline">PDA</span>
           </button>
@@ -185,11 +197,12 @@
     <main class="relative w-full aspect-video bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl select-none">
       <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
-      <!-- Kieszeń Pantery (ekwipunek) -->
-      <div id="inventoryBar" class="hidden absolute top-2 left-2 z-20 flex items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-pink-500/40 rounded-xl px-2.5 py-1.5 max-w-[78%] overflow-x-auto shadow-lg">
-        <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-pink-300 mr-0.5 shrink-0">Kieszeń:</span>
-        <div id="inventoryItems" class="flex items-center gap-1.5"></div>
-      </div>
+      <!-- Kompaktowy przycisk otwierający okrągły ekwipunek w brzuchu Pantery -->
+      <button id="inventoryBar" onclick="toggleBellyInventory()" title="Otwórz okrągły ekwipunek w brzuchu Pantery" class="hidden absolute top-2 left-2 z-20 flex items-center gap-1 sm:gap-1.5 bg-slate-950/85 hover:bg-pink-900/90 backdrop-blur-md border border-pink-500/55 hover:border-pink-300 rounded-full px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-extrabold text-pink-200 shadow-lg transition active:scale-95">
+        <span class="text-xs sm:text-sm leading-none">🐾</span>
+        <span>Brzuch</span>
+        <span id="inventoryCountBadge" class="bg-pink-600 text-white rounded-full min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] px-1 flex items-center justify-center text-[10px] leading-none font-extrabold">0</span>
+      </button>
 
       <!-- Pasek aktywnego Celownika X/Y -->
       <div id="pickerModeBar" class="hidden absolute top-2 right-2 z-25 flex items-center gap-1.5 bg-amber-500/95 text-slate-950 border border-amber-200 rounded-xl px-2.5 py-1.5 text-xs font-extrabold shadow-lg">
@@ -332,11 +345,15 @@
     const VIDEO_FILENAME = "gemini_generated_video_d488ffbf.mp4";
     const OSADA_VIDEO_FILENAME = "osada_mamut_wyciaganie.mp4";
 
+    // Globalny mnożnik tempa animacji i reakcji wszystkich postaci (1.0 = pierwotne tempo, 0.4 = spokojne slow motion ~2.5x wolniej)
+    const CHAR_ANIM_SPEED = 0.4;
+
     function getAssetUrls(filename) {
+      const bust = "v=20261222c";
       return [
-        `./${filename}`,
-        `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}`,
-        `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}`
+        `./${filename}?${bust}`,
+        `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
+        `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`
       ];
     }
 
@@ -347,9 +364,30 @@
       bg_irkuck:      { file: "1797751076110.jpg", isSprite: false, label: "Tło: Irkuck" },
       chars_dworzec:  { file: "1797751629762.png", cols: 4, rows: 3, isSprite: true,  label: "Postaci: Dworzec" },
       bg_jakuck:      { file: "1797756113441.jpg", isSprite: false, label: "Tło: Jakuck" },
-      chars_irkuck:   { file: "1797759073435.png", cols: 4, rows: 3, isSprite: true,  autoDetectRows: true, fallbackSplits: [0, 0.50, 0.71, 1.0], label: "Postaci: Jakuck" },
+      chars_irkuck:   {
+        file: "1797759073435.png", cols: 4, rows: 3, isSprite: true,
+        autoDetectRows: true, fallbackSplits: [0, 0.47, 0.67, 1.0],
+        fixedCells: [
+          [[0.02691, 0.03877, 0.18837, 0.39468], [0.27431, 0.03762, 0.19227, 0.39641], [0.52083, 0.06076, 0.20399, 0.37326], [0.78168, 0.03935, 0.18707, 0.39410]],
+          [[0.01432, 0.49711, 0.22135, 0.14525], [0.26649, 0.50289, 0.22309, 0.13947], [0.51389, 0.49537, 0.22222, 0.14699], [0.76345, 0.50289, 0.22222, 0.13947]],
+          [[0.06554, 0.69676, 0.13194, 0.28067], [0.30122, 0.72222, 0.14410, 0.24711], [0.52908, 0.72512, 0.18967, 0.24190], [0.79470, 0.73495, 0.16189, 0.22917]]
+        ],
+        label: "Postaci: Jakuck"
+      },
+      kids_jakuck:    {
+        file: "kids_jakuck.png", cols: 4, rows: 1, isSprite: true, rawGrid: true,
+        label: "Dzieci: Zjeżdżalnia"
+      },
       bg_krater:      { file: "1797760131055.jpg", isSprite: false, label: "Tło: Krater" },
-      chars_krater:   { file: "1797760761579.png", cols: 4, rows: 3, isSprite: true,  label: "Postaci: Krater" },
+      chars_krater:   {
+        file: "1797760761579.png", cols: 4, rows: 3, isSprite: true,
+        fixedCells: [
+          [[0.0, 0.00231, 0.25, 0.32870], [0.25, 0.00231, 0.25, 0.32870], [0.5, 0.00231, 0.25, 0.32870], [0.75, 0.00231, 0.25, 0.32870]],
+          [[0.0, 0.33565, 0.25, 0.32870], [0.25, 0.33565, 0.25, 0.32870], [0.5, 0.33565, 0.25, 0.32870], [0.75, 0.33565, 0.25, 0.32870]],
+          [[0.0, 0.67824, 0.25, 0.32176], [0.25, 0.67824, 0.25, 0.32176], [0.5, 0.67824, 0.25, 0.32176], [0.75, 0.67824, 0.25, 0.32176]]
+        ],
+        label: "Postaci: Krater (Babcia)"
+      },
       bg_osada_przed: { file: "1797777333004.jpg", isSprite: false, label: "Tło: Osada (przed)" },
       bg_osada_po:    { file: "1797781311806.jpg", isSprite: false, label: "Tło: Osada (po)" },
       mamut:          { file: "1797777334186.png", cols: 4, rows: 3, isSprite: true,  label: "Mamut" }
@@ -727,7 +765,15 @@
       pdaOpen: false,
       pdaTab: "quests",
       cameraShake: 0,
-      inventory: [],
+      inventory: [
+        {
+          id: "black_hole",
+          icon: "🌀",
+          name: "Czarna dziura",
+          desc: "Przenośny portal podróży w stylu Hokus-Pokus — zawsze pod ręką do błyskawicznego przenoszenia się między mapami!",
+          permanent: true
+        }
+      ],
       selectedItem: null,
       particles: [],
       floatingTexts: [],
@@ -737,12 +783,11 @@
       pointer: { x: -100, y: -100, inside: false },
       hoveredHotspot: null,
 
-      // Spokojne zachowanie postaci pobocznych: stoją w miejscu, wolna i skoordynowana animacja co 7-10 sekund
+      // Spokojne zachowanie postaci pobocznych: stoją w miejscu, bardzo powolna animacja co 7.5–10.5 s
       npcIdle: {
         conductor:  createNpcIdleSlot("irkuck", 615, 608, 178, 7.2),
         local:      createNpcIdleSlot("irkuck", 785, 642, 134, 9.4),
-        guide:      createNpcIdleSlot("jakuck", 685, 625, 174, 7.6),
-        researcher: createNpcIdleSlot("krater", 955, 615, 180, 8.0)
+        guide:      createNpcIdleSlot("jakuck", 685, 625, 174, 7.6)
       },
 
       gag: {
@@ -768,7 +813,51 @@
         icon: "",
         startX: 0,
         startY: 0,
-        progress: 0
+        progress: 0,
+        popped: false
+      },
+
+      bellyInv: {
+        phase: "closed",
+        timer: 0,
+        portalAlpha: 0,
+        expandT: 0,
+        focusedId: null,
+        hoveredId: null,
+        hoveredBtn: null,
+        ringOffset: 0,
+        swallowAlpha: 0,
+        swallowFlash: 0,
+        motes: Array.from({ length: 28 }, (_, i) => ({
+          ang: (i / 28) * Math.PI * 2 + (i % 3) * 0.4,
+          dist: 0.16 + ((i * 37) % 74) / 100,
+          size: 1.5 + (i % 4) * 0.85,
+          speed: (i % 2 === 0 ? 1 : -1) * (0.08 + (i % 5) * 0.03),
+          phase: i * 1.13,
+          color: i % 3 === 0 ? "#f472b6" : (i % 3 === 1 ? "#fde047" : "#bae6fd")
+        }))
+      },
+
+      blackHole: {
+        phase: "closed",
+        timer: 0,
+        x: 560,
+        y: 635,
+        df: 1,
+        scale: 0,
+        menuExpandT: 0,
+        targetScene: null,
+        fromPos: { x: 560, y: 635 },
+        hoveredScene: null,
+        hoveredClose: false,
+        landPopDone: false,
+        suctionParticles: Array.from({ length: 18 }, (_, i) => ({
+          baseAng: (i / 18) * Math.PI * 2,
+          phase: (i * 0.17) % 1,
+          speed: 0.48 + (i % 4) * 0.12,
+          size: 2.2 + (i % 3) * 1.2,
+          color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#f0abfc" : "#fde047")
+        }))
       },
 
       pantera: {
@@ -776,7 +865,7 @@
         feetY: 635,
         targetX: 560,
         targetFeetY: 635,
-        speed: 315,
+        speed: 220,
         facingLeft: false,
         walkCycle: 0,
         lean: 0,
@@ -797,7 +886,10 @@
 
       jakuck: {
         hasCompass: false,
-        pendingAction: null
+        pendingAction: null,
+        slideKids: [],
+        slideQueue: [],
+        slideLaunchCooldown: 0.35
       },
 
       krater: {
@@ -817,7 +909,17 @@
         meteorScale: 1,
         bellyOpenAlpha: 0,
         catchBounce: 0,
-        pendingAction: null
+        pendingAction: null,
+        babcia: {
+          phase: "idle",
+          timer: 0,
+          pauseLeft: 1.6,
+          clipDuration: 4.4,
+          nailDropped: false,
+          fallingNail: null,
+          pileCount: 0,
+          pilePulse: 0
+        }
       },
 
       osada: {
@@ -903,27 +1005,29 @@
 
     function updateNpcIdleBehaviors(dt) {
       const sc = gameState.scene;
+      const slowMult = 0.4 / Math.max(0.1, CHAR_ANIM_SPEED);
       Object.entries(gameState.npcIdle).forEach(([id, slot]) => {
         if (slot.scene !== sc) return;
 
         if (slot.activeAction) {
           slot.elapsed += dt;
+          const u = Math.min(1, slot.elapsed / Math.max(0.1, slot.duration));
 
-          // Subtelne efekty cząsteczkowe zsynchronizowane ze spokojnym tempem animacji
-          if (slot.activeAction === "shiver" && slot.elapsed >= 0.7 && !(slot.stepMask & 1)) {
+          // Subtelne efekty cząsteczkowe zsynchronizowane z nowym, bardzo spokojnym tempem slow-motion
+          if (slot.activeAction === "shiver" && u >= 0.32 && !(slot.stepMask & 1)) {
             slot.stepMask |= 1;
-            const dir = (id === "local" || id === "researcher") ? -1 : 1;
+            const dir = id === "local" ? -1 : 1;
             spawnColdBreathPuff(slot.x, slot.feetY - slot.headOffsetY, dir);
-          } else if (slot.activeAction === "rub_hands" && slot.elapsed >= 1.0 && !(slot.stepMask & 1)) {
+          } else if (slot.activeAction === "rub_hands" && u >= 0.37 && !(slot.stepMask & 1)) {
             slot.stepMask |= 1;
-            const dir = (id === "local" || id === "researcher") ? -1 : 1;
+            const dir = id === "local" ? -1 : 1;
             spawnColdBreathPuff(slot.x, slot.feetY - slot.headOffsetY + 12, dir);
           } else if (slot.activeAction === "stomp") {
-            if (slot.elapsed >= 0.92 && !(slot.stepMask & 1)) {
+            if (u >= 0.42 && !(slot.stepMask & 1)) {
               slot.stepMask |= 1;
               spawnFootSnowDust(slot.x, slot.feetY);
             }
-            if (slot.elapsed >= 1.98 && !(slot.stepMask & 2)) {
+            if (u >= 0.86 && !(slot.stepMask & 2)) {
               slot.stepMask |= 2;
               spawnFootSnowDust(slot.x, slot.feetY);
             }
@@ -933,8 +1037,8 @@
             slot.activeAction = null;
             slot.elapsed = 0;
             slot.stepMask = 0;
-            // Następna mikro-animacja dopiero za 7 do 10 sekund
-            slot.cooldown = 7.0 + Math.random() * 3.0;
+            // Długa pauza bezruchu między cyklami (7.5–10.5 s)
+            slot.cooldown = 7.5 + Math.random() * 3.0;
           }
         } else {
           if (isAnyCinematicPlaying()) return;
@@ -944,7 +1048,9 @@
             slot.activeAction = pick;
             slot.elapsed = 0;
             slot.stepMask = 0;
-            slot.duration = pick === "stomp" ? 2.4 : (pick === "shiver" ? 2.2 : 2.7);
+            // Wydłużone 2–3x czasy trwania w trybie slow motion (zależne od CHAR_ANIM_SPEED)
+            const baseDur = pick === "stomp" ? 5.6 : (pick === "shiver" ? 5.2 : 6.0);
+            slot.duration = baseDur * slowMult;
           }
         }
       });
@@ -955,35 +1061,110 @@
       const res = { col: 0, dx: 0, dy: 0, scaleX: 1, scaleY: 1, lean: 0 };
       if (!slot || !slot.activeAction) return res;
 
-      const u = Math.min(1, slot.elapsed / slot.duration);
+      const u = Math.min(1, slot.elapsed / Math.max(0.1, slot.duration));
 
       if (slot.activeAction === "shiver") {
-        // Spokojne, naturalne wzdrygnięcie z zimna (2.2s)
+        // Bardzo spokojne, flegmatyczne wzdrygnięcie z zimna (~5.2 s)
         const env = Math.sin(u * Math.PI);
-        res.dx = Math.sin(slot.elapsed * 15) * 1.6 * env;
-        res.col = (u > 0.2 && u < 0.8) ? 1 : 0;
-        res.scaleY = 1 - 0.02 * env;
-        res.scaleX = 1 + 0.014 * env;
+        res.dx = Math.sin(slot.elapsed * (12.5 * CHAR_ANIM_SPEED)) * 1.4 * env;
+        res.col = (u > 0.24 && u < 0.76) ? 1 : 0;
+        res.scaleY = 1 - 0.018 * env;
+        res.scaleX = 1 + 0.012 * env;
       } else if (slot.activeAction === "rub_hands") {
-        // Powolne, skoordynowane rozgrzewanie dłoni (2.7s)
+        // Powolne, spokojne rozgrzewanie dłoni (~6.0 s)
         const env = Math.sin(u * Math.PI);
-        const phase = Math.floor(slot.elapsed * 1.8) % 2;
-        res.col = (u < 0.15 || u > 0.85) ? 0 : (phase === 0 ? 1 : 2);
-        res.lean = Math.sin(slot.elapsed * 3.4) * 0.016 * env;
-        res.scaleY = 1 + Math.sin(slot.elapsed * 3.4) * 0.008 * env;
+        const phase = Math.floor(slot.elapsed * (2.0 * CHAR_ANIM_SPEED)) % 2;
+        res.col = (u < 0.16 || u > 0.84) ? 0 : (phase === 0 ? 1 : 2);
+        res.lean = Math.sin(slot.elapsed * (3.5 * CHAR_ANIM_SPEED)) * 0.014 * env;
+        res.scaleY = 1 + Math.sin(slot.elapsed * (3.5 * CHAR_ANIM_SPEED)) * 0.007 * env;
       } else if (slot.activeAction === "stomp") {
-        // Dwa powolne, wyważone przestąpienia z nogi na nogę (2.4s)
-        const hop1 = (u >= 0.10 && u <= 0.44) ? Math.sin(((u - 0.10) / 0.34) * Math.PI) : 0;
-        const hop2 = (u >= 0.56 && u <= 0.90) ? Math.sin(((u - 0.56) / 0.34) * Math.PI) : 0;
+        // Dwa bardzo spokojne, miękkie przestąpienia rozciągnięte na ~5.6 s
+        const hop1 = (u >= 0.08 && u <= 0.44) ? Math.sin(((u - 0.08) / 0.36) * Math.PI) : 0;
+        const hop2 = (u >= 0.54 && u <= 0.90) ? Math.sin(((u - 0.54) / 0.36) * Math.PI) : 0;
         const hop = Math.max(hop1, hop2);
-        res.dy = -hop * 5.5;
-        res.lean = hop1 > 0 ? (-0.015 * hop1) : (0.015 * hop2);
-        res.col = hop > 0.32 ? 2 : 0;
-        res.scaleY = 1 + hop * 0.018;
-        res.scaleX = 1 - hop * 0.012;
+        res.dy = -hop * 4.5;
+        res.lean = hop1 > 0 ? (-0.012 * hop1) : (0.012 * hop2);
+        res.col = hop > 0.35 ? 2 : 0;
+        res.scaleY = 1 + hop * 0.015;
+        res.scaleX = 1 - hop * 0.010;
       }
 
       return res;
+    }
+
+    function updateBabciaNailClipping(dt) {
+      const bab = gameState.krater.babcia;
+      if (!bab) return;
+
+      if (bab.pilePulse > 0) {
+        bab.pilePulse = Math.max(0, bab.pilePulse - dt * 2.4);
+      }
+
+      // Aktualizacja powoli spadającego obciętego paznokcia
+      if (bab.fallingNail) {
+        bab.fallingNail.t += dt;
+        if (bab.fallingNail.t >= bab.fallingNail.dur) {
+          bab.fallingNail = null;
+          bab.pileCount = Math.min(8, bab.pileCount + 1);
+          bab.pilePulse = 1.0;
+          // Delikatny pyłek/iskierka na wierzchu stosu w momencie lądowania paznokcia
+          for (let i = 0; i < 4; i++) {
+            const ang = -Math.PI * (0.2 + Math.random() * 0.6);
+            gameState.particles.push({
+              x: 836 + (Math.random() - 0.5) * 16,
+              y: 594,
+              vx: Math.cos(ang) * (14 + Math.random() * 14),
+              vy: Math.sin(ang) * (14 + Math.random() * 14) - 8,
+              gravity: 95,
+              r: 1.8 + Math.random() * 1.4,
+              color: i % 2 === 0 ? "#fef9c3" : "#ffffff",
+              alpha: 0.85,
+              life: 0.45,
+              maxLife: 0.45
+            });
+          }
+        }
+      }
+
+      // Gdy Babcia mówi w dialogu lub trwa duża scenka w Kraterze, spokojnie wstrzymaj cykl cięcia
+      const isBabciaTalking = gameState.speech.timer > 0 && (gameState.speech.speaker === "Babcia" || gameState.speech.speaker === "Badacz");
+      if (isBabciaTalking || isAnyCinematicPlaying()) return;
+
+      const slowScale = Math.max(0.55, Math.min(1.6, CHAR_ANIM_SPEED / 0.4));
+      if (bab.phase === "idle") {
+        bab.pauseLeft -= dt;
+        if (bab.pauseLeft <= 0) {
+          bab.phase = "clipping";
+          bab.timer = 0;
+          bab.nailDropped = false;
+        }
+      } else if (bab.phase === "clipping") {
+        bab.timer += dt * slowScale;
+
+        // Moment oderwania obciętego paznokcia i rozpoczęcia jego powolnego lotu na stos (t = 2.45 s)
+        if (bab.timer >= 2.45 && !bab.nailDropped) {
+          bab.nailDropped = true;
+          const pileTopY = 594 - Math.min(8, bab.pileCount) * 0.9;
+          bab.fallingNail = {
+            t: 0,
+            dur: 1.35,
+            startX: 886,
+            startY: 468,
+            endX: 836 + (Math.random() - 0.5) * 14,
+            endY: pileTopY,
+            rot0: -0.4,
+            rot1: 2.3 + Math.random() * 0.8
+          };
+        }
+
+        if (bab.timer >= bab.clipDuration) {
+          bab.phase = "idle";
+          bab.timer = 0;
+          bab.nailDropped = false;
+          // Wyraźna pauza całkowitego bezruchu: 5.5–7.5 sekund przed kolejnym obcinaniem
+          bab.pauseLeft = 5.5 + Math.random() * 2.0;
+        }
+      }
     }
 
     // =========================================================================
@@ -1007,6 +1188,8 @@
       box.panelOpen = !box.panelOpen;
       const el = document.getElementById("devOverlay");
       if (box.panelOpen) {
+        if (typeof closeBellyInventory === "function") closeBellyInventory(true);
+        if (typeof isBlackHoleMenuActive === "function" && isBlackHoleMenuActive()) closeBlackHoleImmediate();
         if (gameState.pdaOpen) togglePdaModal();
         el.classList.remove("hidden");
         renderDevPanel();
@@ -1026,6 +1209,8 @@
       const box = window.__DEV_BOX__;
       box.pickerActive = enable;
       if (enable) {
+        if (typeof closeBellyInventory === "function") closeBellyInventory(true);
+        if (typeof isBlackHoleMenuActive === "function" && isBlackHoleMenuActive()) closeBlackHoleImmediate();
         box.showGrid = true;
         const btn = document.getElementById("btnToggleGrid");
         if (btn) btn.textContent = "📐 Siatka: ON";
@@ -1356,6 +1541,7 @@
 
     function isAnyCinematicPlaying() {
       if (gameState.gag.active) return true;
+      if (typeof isBlackHoleTeleporting === "function" && isBlackHoleTeleporting()) return true;
       if (gameState.scene === "krater" && gameState.krater.digStage !== "idle") return true;
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
@@ -1464,7 +1650,8 @@
             ? "Został tu tylko ciepły ślad po tym kosmicznym kamieniu."
             : "Nadal ciepły i twardy jak stal! Sama siła moich łap tu nie wystarczy..."
         });
-        list.push({ id: "npc_researcher", x: 880, y: 385, w: 150, h: 240, label: "Badacz meteorytów", type: "talk", look: "Notuje wszystko z wielkim przejęciem — może zna się na kosmicznych skałach!" });
+        list.push({ id: "nail_pile", x: 794, y: 578, w: 88, h: 54, label: "Stos obciętych paznokci", type: "look", look: "Solidna górka obciętych paznokci — Babcia pracuje nad tym z godną podziwu cierpliwością!" });
+        list.push({ id: "npc_researcher", x: 880, y: 385, w: 150, h: 240, label: "Babcia", type: "talk", look: "Babcia siedzi na pniu i w całkowitym spokoju obcina paznokcie. Na pewno dobrze zna okolicę krateru!" });
       } else if (sc === "osada") {
         const os = gameState.osada;
         list.push({ id: "exit_left", x: 20, y: 315, w: 130, h: 135, label: "Wróć do 3. Krateru", type: "exit", look: "Szlak z powrotem do krateru meteorytu." });
@@ -1487,6 +1674,7 @@
       if (s.includes("konduktor") || s.includes("zawiadowca")) return "🚂";
       if (s.includes("przewodnik")) return "🧭";
       if (s.includes("husky") || s.includes("pies")) return "🐺";
+      if (s.includes("babci")) return "👵";
       if (s.includes("badacz") || s.includes("naukowiec")) return "🔬";
       if (s.includes("podróżnicz")) return "👧";
       if (s.includes("podróżnik")) return "🧳";
@@ -1546,6 +1734,446 @@
       gameState.pocketAnim.startX = fromX;
       gameState.pocketAnim.startY = fromY;
       gameState.pocketAnim.progress = 0;
+      gameState.pocketAnim.popped = false;
+    }
+
+    function getPantherBellyPos() {
+      const p = gameState.pantera;
+      const df = getDepthFactor(gameState.scene, p.feetY);
+      const drawX = p.x + p.recoilX;
+      const xOffset = p.facingLeft ? -8 * df : 8 * df;
+      return {
+        x: drawX + xOffset,
+        y: p.feetY - 96 * df,
+        rx: 34 * df,
+        ry: 42 * df,
+        df
+      };
+    }
+
+    function isPointInPantherBelly(x, y) {
+      if (!gameState.loaded) return false;
+      const bp = getPantherBellyPos();
+      const nx = (x - bp.x) / bp.rx;
+      const ny = (y - bp.y) / bp.ry;
+      return (nx * nx + ny * ny) <= 1;
+    }
+
+    function isBellyInventoryActive() {
+      return gameState.bellyInv.phase !== "closed";
+    }
+
+    function openBellyInventory() {
+      if (!gameState.loaded || cutsceneActive || isAnyCinematicPlaying()) return;
+      if (gameState.pdaOpen || window.__DEV_BOX__.panelOpen || window.__DEV_BOX__.pickerActive) return;
+      if (isBlackHoleMenuActive()) closeBlackHoleMenu();
+      const bi = gameState.bellyInv;
+      if (bi.phase === "open" || bi.phase === "opening_portal" || bi.phase === "expanding") return;
+
+      // Zatrzymaj bieżący ruch Pantery, żeby spokojnie otworzyła brzuch
+      const p = gameState.pantera;
+      p.targetX = p.x;
+      p.targetFeetY = p.feetY;
+
+      bi.hoveredId = null;
+      bi.hoveredBtn = null;
+      if (gameState.inventory.length > 0) {
+        if (!bi.focusedId || !gameState.inventory.some(it => it.id === bi.focusedId)) {
+          bi.focusedId = gameState.selectedItem || gameState.inventory[0].id;
+        }
+      } else {
+        bi.focusedId = null;
+      }
+
+      if (bi.phase === "shrinking") {
+        bi.phase = "expanding";
+        bi.timer = bi.expandT * 0.34;
+      } else if (bi.phase === "closing_portal") {
+        bi.phase = "opening_portal";
+        bi.timer = bi.portalAlpha * 0.24;
+      } else {
+        bi.phase = "opening_portal";
+        bi.timer = 0;
+        bi.portalAlpha = 0;
+        bi.expandT = 0;
+      }
+      renderInventoryUI();
+    }
+
+    function closeBellyInventory(instant = false) {
+      const bi = gameState.bellyInv;
+      bi.hoveredId = null;
+      bi.hoveredBtn = null;
+      if (instant) {
+        bi.phase = "closed";
+        bi.timer = 0;
+        bi.portalAlpha = 0;
+        bi.expandT = 0;
+        renderInventoryUI();
+        return;
+      }
+      if (bi.phase === "closed" || bi.phase === "shrinking" || bi.phase === "closing_portal") return;
+      if (bi.phase === "opening_portal") {
+        bi.phase = "closing_portal";
+        bi.timer = (1 - bi.portalAlpha) * 0.20;
+      } else {
+        bi.phase = "shrinking";
+        bi.timer = (1 - bi.expandT) * 0.28;
+      }
+      renderInventoryUI();
+    }
+
+    function toggleBellyInventory() {
+      if (!gameState.loaded || cutsceneActive || isAnyCinematicPlaying()) return;
+      if (gameState.pdaOpen) togglePdaModal();
+      if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
+      if (window.__DEV_BOX__.pickerActive) toggleCoordPicker(false);
+      if (isBlackHoleMenuActive()) closeBlackHoleMenu();
+
+      const bi = gameState.bellyInv;
+      if (bi.phase === "open" || bi.phase === "opening_portal" || bi.phase === "expanding") {
+        closeBellyInventory(false);
+      } else {
+        openBellyInventory();
+      }
+    }
+
+    function updateBellyInventory(dt) {
+      const bi = gameState.bellyInv;
+      if (bi.phase === "closed") return;
+
+      bi.timer += dt;
+      if (bi.phase === "opening_portal") {
+        const dur = 0.24;
+        bi.portalAlpha = Math.min(1, bi.timer / dur);
+        if (bi.timer >= dur) {
+          bi.phase = "expanding";
+          bi.timer = 0;
+          bi.portalAlpha = 1;
+        }
+      } else if (bi.phase === "expanding") {
+        const dur = 0.34;
+        bi.expandT = Math.min(1, bi.timer / dur);
+        bi.portalAlpha = 1;
+        if (bi.timer >= dur) {
+          bi.phase = "open";
+          bi.timer = 0;
+          bi.expandT = 1;
+        }
+      } else if (bi.phase === "open") {
+        bi.portalAlpha = 1;
+        bi.expandT = 1;
+      } else if (bi.phase === "shrinking") {
+        const dur = 0.28;
+        bi.expandT = Math.max(0, 1 - bi.timer / dur);
+        bi.portalAlpha = 1;
+        if (bi.timer >= dur) {
+          bi.phase = "closing_portal";
+          bi.timer = 0;
+          bi.expandT = 0;
+        }
+      } else if (bi.phase === "closing_portal") {
+        const dur = 0.20;
+        bi.portalAlpha = Math.max(0, 1 - bi.timer / dur);
+        bi.expandT = 0;
+        if (bi.timer >= dur) {
+          bi.phase = "closed";
+          bi.timer = 0;
+          bi.portalAlpha = 0;
+          renderInventoryUI();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8B. STEROWANIE CZARNĄ DZIURĄ (PORTAL SZYBKIEJ PODRÓŻY + TELEPORTACJA)
+    // =========================================================================
+    function isBlackHoleMenuActive() {
+      const ph = gameState.blackHole.phase;
+      return ph === "opening_menu" || ph === "menu_open" || ph === "closing_menu";
+    }
+
+    function isBlackHoleTeleporting() {
+      const ph = gameState.blackHole.phase;
+      return ph === "jump_open" || ph === "jump_in" || ph === "jump_close" ||
+             ph === "arrive_open" || ph === "arrive_pop" || ph === "arrive_close";
+    }
+
+    function updatePortalButtonUI() {
+      const btn = document.getElementById("btn-portal");
+      if (!btn) return;
+      const active = isBlackHoleMenuActive() || isBlackHoleTeleporting();
+      if (active) {
+        btn.classList.add("ring-2", "ring-amber-300");
+      } else {
+        btn.classList.remove("ring-2", "ring-amber-300");
+      }
+    }
+
+    function closeBlackHoleImmediate() {
+      const bh = gameState.blackHole;
+      bh.phase = "closed";
+      bh.timer = 0;
+      bh.scale = 0;
+      bh.menuExpandT = 0;
+      bh.targetScene = null;
+      bh.hoveredScene = null;
+      bh.hoveredClose = false;
+      bh.landPopDone = false;
+      updatePortalButtonUI();
+      updateGagBadgeUI();
+    }
+
+    function bounceOpenScale(u) {
+      // Miękkie kreskówkowe otwarcie squash & stretch: 0 → 1.12 → 1.0
+      const clamped = Math.max(0, Math.min(1, u));
+      if (clamped < 0.70) {
+        const v = clamped / 0.70;
+        return 1.12 * (1 - Math.pow(1 - v, 3));
+      }
+      const v = (clamped - 0.70) / 0.30;
+      return 1.12 - 0.12 * (v * v * (3 - 2 * v));
+    }
+
+    function bounceCloseScale(u) {
+      // Szybkie "pyk!" przy zwijaniu: 1.0 → 1.08 → 0
+      const clamped = Math.max(0, Math.min(1, u));
+      if (clamped < 0.25) {
+        const v = clamped / 0.25;
+        return 1.0 + 0.08 * Math.sin(v * Math.PI * 0.5);
+      }
+      const v = (clamped - 0.25) / 0.75;
+      return Math.max(0, 1.08 * (1 - v * v));
+    }
+
+    function openBlackHoleMenu() {
+      if (!gameState.loaded || cutsceneActive || isAnyCinematicPlaying()) return;
+      if (window.__DEV_BOX__.pickerActive) toggleCoordPicker(false);
+      if (gameState.pdaOpen) togglePdaModal();
+      if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
+      if (isBellyInventoryActive()) closeBellyInventory(false);
+
+      const bh = gameState.blackHole;
+      if (bh.phase === "opening_menu" || bh.phase === "menu_open") return;
+
+      const p = gameState.pantera;
+      p.targetX = p.x;
+      p.targetFeetY = p.feetY;
+      clearDialogChoices();
+
+      const df = getDepthFactor(gameState.scene, p.feetY);
+      const side = p.facingLeft ? -1 : 1;
+      bh.x = Math.max(150, Math.min(WORLD_W - 150, p.x + side * 96 * df));
+      bh.y = Math.min(WORLD_H - 36, p.feetY + 6 * df);
+      bh.df = df;
+      bh.phase = "opening_menu";
+      bh.timer = 0;
+      bh.scale = 0;
+      bh.menuExpandT = 0;
+      bh.targetScene = null;
+      bh.hoveredScene = null;
+      bh.hoveredClose = false;
+
+      spawnSparks(bh.x, bh.y - 10 * df, 16, "#e81cff", 95);
+      spawnSparks(bh.x, bh.y - 10 * df, 8, "#fde047", 70);
+      spawnFloatingText("WIRRR...", bh.x, bh.y - 54 * df, "#f0abfc", 26, 1.25);
+      updatePortalButtonUI();
+    }
+
+    function closeBlackHoleMenu() {
+      const bh = gameState.blackHole;
+      if (!isBlackHoleMenuActive() || bh.phase === "closing_menu") return;
+      bh.hoveredScene = null;
+      bh.hoveredClose = false;
+      bh.phase = "closing_menu";
+      bh.timer = 0;
+      spawnFloatingText("PYK!", bh.x, bh.y - 48 * bh.df, "#fde047", 24, 0.9);
+      updatePortalButtonUI();
+    }
+
+    function toggleBlackHolePortal() {
+      if (!gameState.loaded || cutsceneActive || isAnyCinematicPlaying()) return;
+      if (isBlackHoleMenuActive()) {
+        closeBlackHoleMenu();
+      } else {
+        openBlackHoleMenu();
+      }
+    }
+
+    function travelViaBlackHole(sceneKey, options = {}) {
+      if (!sceneKey || !SCENE_META[sceneKey]) return;
+      if (!gameState.loaded || cutsceneActive) return;
+      if (isBlackHoleTeleporting()) return;
+      if (gameState.gag.active) stopGagSequence();
+      if (gameState.pdaOpen) togglePdaModal();
+      if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
+      if (window.__DEV_BOX__.pickerActive) toggleCoordPicker(false);
+      if (isBellyInventoryActive()) closeBellyInventory(true);
+      clearDialogChoices();
+
+      if (sceneKey === gameState.scene) {
+        closeBlackHoleMenu();
+        return;
+      }
+
+      const bh = gameState.blackHole;
+      const p = gameState.pantera;
+      const df = getDepthFactor(gameState.scene, p.feetY);
+
+      p.targetX = p.x;
+      p.targetFeetY = p.feetY;
+      bh.fromPos = { x: p.x, y: p.feetY };
+      bh.targetScene = sceneKey;
+      bh.hoveredScene = null;
+      bh.hoveredClose = false;
+      bh.menuExpandT = 0;
+      bh.landPopDone = false;
+
+      if (options.reuseOpenHole && bh.scale > 0.5) {
+        p.facingLeft = bh.x < p.x;
+        bh.phase = "jump_in";
+        bh.timer = 0;
+        bh.scale = 1;
+        spawnSparks(bh.x, bh.y - 12 * bh.df, 18, "#e81cff", 110);
+      } else {
+        const side = p.facingLeft ? -1 : 1;
+        bh.x = Math.max(140, Math.min(WORLD_W - 140, p.x + side * 66 * df));
+        bh.y = Math.min(WORLD_H - 34, p.feetY + 4 * df);
+        bh.df = df;
+        p.facingLeft = bh.x < p.x;
+        bh.phase = "jump_open";
+        bh.timer = 0;
+        bh.scale = 0;
+        spawnSparks(bh.x, bh.y - 10 * df, 16, "#e81cff", 95);
+        spawnFloatingText("WIRRR...", bh.x, bh.y - 54 * df, "#f0abfc", 26, 1.2);
+      }
+
+      updatePortalButtonUI();
+      updateGagBadgeUI();
+    }
+
+    function updateBlackHole(dt) {
+      const bh = gameState.blackHole;
+      if (bh.phase === "closed") return;
+
+      bh.timer += dt;
+
+      if (bh.phase === "opening_menu") {
+        const dur = 0.34;
+        const u = Math.min(1, bh.timer / dur);
+        bh.scale = bounceOpenScale(u);
+        bh.menuExpandT = Math.max(0, (u - 0.38) / 0.62) * 0.35;
+        if (bh.timer >= dur) {
+          bh.phase = "menu_open";
+          bh.timer = 0;
+          bh.scale = 1;
+        }
+      } else if (bh.phase === "menu_open") {
+        bh.scale = 1 + Math.sin(gameState.time * 3.2) * 0.025;
+        bh.menuExpandT = Math.min(1, bh.menuExpandT + dt / 0.24);
+      } else if (bh.phase === "closing_menu") {
+        const dur = 0.26;
+        const u = Math.min(1, bh.timer / dur);
+        bh.menuExpandT = Math.max(0, 1 - u * 1.45);
+        bh.scale = bounceCloseScale(u);
+        if (bh.timer >= dur) {
+          closeBlackHoleImmediate();
+        }
+      } else if (bh.phase === "jump_open") {
+        const dur = 0.34;
+        const u = Math.min(1, bh.timer / dur);
+        bh.scale = bounceOpenScale(u);
+        if (bh.timer >= dur) {
+          bh.phase = "jump_in";
+          bh.timer = 0;
+          bh.scale = 1;
+          spawnSparks(bh.x, bh.y - 12 * bh.df, 16, "#f472b6", 100);
+        }
+      } else if (bh.phase === "jump_in") {
+        const dur = 0.72;
+        bh.scale = 1 + Math.sin(bh.timer * 14) * 0.04;
+        if (Math.random() < 0.45) {
+          const ang = Math.random() * Math.PI * 2;
+          const distR = 45 + Math.random() * 55;
+          gameState.particles.push({
+            x: bh.x + Math.cos(ang) * distR,
+            y: bh.y + Math.sin(ang) * distR * 0.45 - 12,
+            vx: -Math.cos(ang) * 90,
+            vy: -Math.sin(ang) * 40 + 25,
+            gravity: 0,
+            r: 2.5 + Math.random() * 3,
+            color: Math.random() < 0.5 ? "#e81cff" : "#fde047",
+            alpha: 0.95,
+            life: 0.38,
+            maxLife: 0.38
+          });
+        }
+        if (bh.timer >= dur) {
+          bh.phase = "jump_close";
+          bh.timer = 0;
+          spawnSparks(bh.x, bh.y - 6 * bh.df, 22, "#e81cff", 115);
+          spawnSparks(bh.x, bh.y - 6 * bh.df, 10, "#fde047", 85);
+          spawnFloatingText("PLUM!", bh.x, bh.y - 58 * bh.df, "#fde047", 30, 1.1);
+        }
+      } else if (bh.phase === "jump_close") {
+        const dur = 0.26;
+        const u = Math.min(1, bh.timer / dur);
+        bh.scale = bounceCloseScale(u);
+        if (bh.timer >= dur) {
+          const dest = bh.targetScene || "salon";
+          goToScene(dest, { keepBlackHole: true });
+          const p = gameState.pantera;
+          const df = getDepthFactor(dest, p.feetY);
+          bh.x = p.x;
+          bh.y = p.feetY + 4 * df;
+          bh.df = df;
+          bh.phase = "arrive_open";
+          bh.timer = 0;
+          bh.scale = 0;
+          bh.landPopDone = false;
+          spawnSparks(bh.x, bh.y - 8 * df, 18, "#e81cff", 100);
+          updateGagBadgeUI();
+        }
+      } else if (bh.phase === "arrive_open") {
+        const dur = 0.34;
+        const u = Math.min(1, bh.timer / dur);
+        bh.scale = bounceOpenScale(u);
+        if (bh.timer >= dur) {
+          bh.phase = "arrive_pop";
+          bh.timer = 0;
+          bh.scale = 1;
+          bh.landPopDone = false;
+          spawnSparks(bh.x, bh.y - 16 * bh.df, 18, "#f472b6", 115);
+        }
+      } else if (bh.phase === "arrive_pop") {
+        const dur = 0.64;
+        bh.scale = 1 + Math.sin(bh.timer * 10) * 0.03;
+        if (bh.timer >= dur * 0.76 && !bh.landPopDone) {
+          bh.landPopDone = true;
+          const p = gameState.pantera;
+          const df = bh.df || 1;
+          gameState.cameraShake = 5;
+          if (gameState.scene === "salon") {
+            spawnSparks(p.x, p.feetY - 18 * df, 22, "#f472b6", 110);
+            spawnSparks(p.x, p.feetY - 18 * df, 12, "#fde047", 85);
+          } else {
+            spawnSnowBurst(p.x, p.feetY, 26, 0.92);
+            spawnSparks(p.x, p.feetY - 22 * df, 12, "#e81cff", 90);
+          }
+          spawnFloatingText("HOP!", p.x, p.feetY - 195 * df, "#fde047", 30, 1.25);
+        }
+        if (bh.timer >= dur) {
+          bh.phase = "arrive_close";
+          bh.timer = 0;
+        }
+      } else if (bh.phase === "arrive_close") {
+        const dur = 0.26;
+        const u = Math.min(1, bh.timer / dur);
+        bh.scale = bounceCloseScale(u);
+        if (bh.timer >= dur) {
+          closeBlackHoleImmediate();
+        }
+      }
     }
 
     function toggleLookMode() {
@@ -1577,6 +2205,10 @@
 
     function selectInventoryItem(item) {
       if (isAnyCinematicPlaying()) return;
+      if (item && item.id === "black_hole") {
+        openBlackHoleMenu();
+        return;
+      }
       gameState.lookMode = false;
       const lookBtn = document.getElementById("btn-look");
       lookBtn.classList.remove("nav-btn-active");
@@ -1585,7 +2217,7 @@
       if (gameState.selectedItem === item.id) {
         gameState.selectedItem = null;
         renderInventoryUI();
-        say("Różowa Pantera", `Schowałem ${item.icon} ${item.name} z powrotem do kieszeni.`);
+        say("Różowa Pantera", `Schowałem ${item.icon} ${item.name} z powrotem do brzucha.`);
         return;
       }
 
@@ -1594,9 +2226,9 @@
 
       if (item.id === "mammoth") {
         if (gameState.scene === "krater" && !gameState.krater.hasMeteorite) {
-          say("Różowa Pantera", "Wyciągam z kieszeni 🦣 Mamuta! Kliknij teraz w żarzący się meteoryt, żeby przekazać mu kilof!");
+          say("Różowa Pantera", "Wyciągam z brzucha 🦣 Mamuta! Kliknij teraz w żarzący się meteoryt, żeby przekazać mu kilof!");
         } else {
-          say("Różowa Pantera", "Wybrałem 🦣 Mamuta z kieszeni! Kliknij cel, przy którym przyjaciel ma mi pomóc.");
+          say("Różowa Pantera", "Wybrałem 🦣 Mamuta z brzucha! Kliknij cel, przy którym przyjaciel ma mi pomóc.");
         }
       } else if (item.id === "pickaxe") {
         if (gameState.scene === "krater" && !gameState.krater.hasMeteorite) {
@@ -1612,6 +2244,7 @@
     function addItem(id, icon, name, desc, animX, animY) {
       if (gameState.inventory.some(it => it.id === id)) return;
       gameState.inventory.push({ id, icon, name, desc });
+      gameState.bellyInv.focusedId = id;
       renderInventoryUI();
       if (animX !== undefined && animY !== undefined) {
         triggerPocketStuffAnimation(icon, animX, animY);
@@ -1619,37 +2252,32 @@
     }
 
     function removeItem(id) {
+      if (id === "black_hole") return; // Czarna dziura jest stałym elementem w brzuchu Pantery
       if (gameState.selectedItem === id) gameState.selectedItem = null;
+      if (gameState.bellyInv.focusedId === id) gameState.bellyInv.focusedId = null;
       gameState.inventory = gameState.inventory.filter(it => it.id !== id);
       renderInventoryUI();
     }
 
     function renderInventoryUI() {
       const bar = document.getElementById("inventoryBar");
-      const wrap = document.getElementById("inventoryItems");
+      const countBadge = document.getElementById("inventoryCountBadge");
       const badge = document.getElementById("selectedItemBadge");
       const badgeText = document.getElementById("selectedItemText");
 
-      if (gameState.inventory.length === 0) {
-        bar.classList.add("hidden");
-        wrap.innerHTML = "";
-      } else {
-        bar.classList.remove("hidden");
-        wrap.innerHTML = "";
-        for (const item of gameState.inventory) {
-          const isSel = gameState.selectedItem === item.id;
-          const btn = document.createElement("button");
-          btn.className = isSel
-            ? "flex items-center gap-1.5 bg-pink-600 text-white border-2 border-amber-300 rounded-lg px-2 py-1 text-xs font-bold shrink-0 shadow-md transition scale-105"
-            : "flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 rounded-lg px-2 py-1 text-xs font-semibold text-slate-100 shrink-0 transition";
-          btn.title = item.name;
-          btn.innerHTML = `<span class="text-sm leading-none">${item.icon}</span><span class="hidden sm:inline">${item.name}</span>`;
-          btn.onclick = (ev) => {
-            ev.stopPropagation();
-            selectInventoryItem(item);
-          };
-          wrap.appendChild(btn);
+      if (bar) {
+        if (gameState.loaded) bar.classList.remove("hidden");
+        const isOpen = gameState.bellyInv.phase === "open" || gameState.bellyInv.phase === "opening_portal" || gameState.bellyInv.phase === "expanding";
+        if (isOpen) {
+          bar.classList.add("ring-2", "ring-amber-300", "bg-pink-700/90");
+          bar.classList.remove("bg-slate-950/85");
+        } else {
+          bar.classList.remove("ring-2", "ring-amber-300", "bg-pink-700/90");
+          bar.classList.add("bg-slate-950/85");
         }
+      }
+      if (countBadge) {
+        countBadge.textContent = String(gameState.inventory.length);
       }
 
       const activeObj = gameState.inventory.find(it => it.id === gameState.selectedItem);
@@ -1668,6 +2296,8 @@
       gameState.pdaOpen = !gameState.pdaOpen;
       const el = document.getElementById("pdaOverlay");
       if (gameState.pdaOpen) {
+        closeBellyInventory(true);
+        if (isBlackHoleMenuActive()) closeBlackHoleImmediate();
         if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
         el.classList.remove("hidden");
         renderPdaContent();
@@ -1860,7 +2490,11 @@
             if (!settled) {
               settled = true;
               clearTimeout(timer);
-              resolve(img);
+              if (typeof img.decode === "function") {
+                img.decode().catch(() => {}).finally(() => resolve(img));
+              } else {
+                resolve(img);
+              }
             }
           };
           img.onerror = () => {
@@ -1880,6 +2514,68 @@
     function normalizeSpriteSheet(img, cfg) {
       const w = img.naturalWidth || img.width;
       const h = img.naturalHeight || img.height;
+
+      if (cfg.rawGrid) {
+        return buildUniformGrid(img, w, h, cfg.cols || 4, cfg.rows || 1, null);
+      }
+
+      if (cfg.fixedCells && Array.isArray(cfg.fixedCells)) {
+        // Dwuetapowe cięcie odporne na błąd podpróbkowania (subsampling) dużych PNG na Safari/mobile:
+        // 1) Rysujemy CAŁY obraz (bez sx/sy) na bufor pośredni <= 1152px,
+        // 2) Dopiero z niego wycinamy małe, czyste kafelki dla każdej klatki (bez flood-fill).
+        let baseSrc = img;
+        let bw = w;
+        let bh = h;
+        let tempBase = null;
+        try {
+          const baseScale = Math.min(1, 1152 / Math.max(w, h));
+          bw = Math.max(1, Math.round(w * baseScale));
+          bh = Math.max(1, Math.round(h * baseScale));
+          tempBase = document.createElement("canvas");
+          tempBase.width = bw;
+          tempBase.height = bh;
+          const bctx = tempBase.getContext("2d");
+          bctx.imageSmoothingEnabled = true;
+          bctx.imageSmoothingQuality = "high";
+          bctx.drawImage(img, 0, 0, bw, bh);
+          baseSrc = tempBase;
+        } catch (_) {
+          baseSrc = img;
+          bw = w;
+          bh = h;
+        }
+
+        const MAX_TILE_DIM = 360;
+        const cells = cfg.fixedCells.map(row =>
+          row.map(([fx, fy, fw, fh]) => {
+            const sx = Math.round(fx * bw);
+            const sy = Math.round(fy * bh);
+            const sw = Math.max(1, Math.round(fw * bw));
+            const sh = Math.max(1, Math.round(fh * bh));
+            try {
+              const scale = Math.min(1, MAX_TILE_DIM / Math.max(sw, sh));
+              const tw = Math.max(1, Math.round(sw * scale));
+              const th = Math.max(1, Math.round(sh * scale));
+              const tile = document.createElement("canvas");
+              tile.width = tw;
+              tile.height = th;
+              const tctx = tile.getContext("2d");
+              tctx.imageSmoothingEnabled = true;
+              tctx.imageSmoothingQuality = "high";
+              tctx.drawImage(baseSrc, sx, sy, sw, sh, 0, 0, tw, th);
+              return { sx: 0, sy: 0, sw: tw, sh: th, canvas: tile };
+            } catch (_) {
+              return { sx: Math.round(fx * w), sy: Math.round(fy * h), sw: Math.max(1, Math.round(fw * w)), sh: Math.max(1, Math.round(fh * h)) };
+            }
+          })
+        );
+        if (tempBase) {
+          tempBase.width = 0;
+          tempBase.height = 0;
+        }
+        return { image: img, cols: cfg.cols || 4, rows: cfg.rows || 3, cells };
+      }
+
       const off = document.createElement("canvas");
       off.width = w;
       off.height = h;
@@ -1987,7 +2683,13 @@
             const sy = Math.max(y0, minY - pad);
             const ex = Math.min(x1, maxX + pad);
             const ey = Math.min(y1, maxY + pad);
-            rowArr.push({ sx, sy, sw: Math.max(1, ex - sx), sh: Math.max(1, ey - sy) });
+            const sw = ex - sx;
+            const sh = ey - sy;
+            if (sw < 24 || sh < 24) {
+              rowArr.push({ sx: x0, sy: y0, sw: Math.max(1, x1 - x0), sh: Math.max(1, y1 - y0) });
+            } else {
+              rowArr.push({ sx, sy, sw, sh });
+            }
           }
         }
         cells.push(rowArr);
@@ -2104,6 +2806,8 @@
 
     function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback }) {
       stopGagSequence();
+      closeBellyInventory(true);
+      closeBlackHoleImmediate();
       MusicEngine.pauseForVideo();
       const urls = getAssetUrls(filename);
       videoUrlIdx = 0;
@@ -2361,7 +3065,7 @@
       goToScene("krater");
     }
 
-    function goToScene(sceneKey) {
+    function goToScene(sceneKey, opts = {}) {
       if (cutsceneActive) {
         cutsceneOnFinish = null;
         cutsceneOnFallback = null;
@@ -2369,6 +3073,10 @@
       }
 
       stopGagSequence();
+      closeBellyInventory(true);
+      if (!opts || !opts.keepBlackHole) {
+        closeBlackHoleImmediate();
+      }
       gameState.scene = sceneKey;
       gameState.visitedScenes[sceneKey] = true;
       MusicEngine.setScene(sceneKey);
@@ -2417,6 +3125,7 @@
       } else if (sceneKey === "jakuck") {
         p.x = 220; p.targetX = 220; p.feetY = 645; p.targetFeetY = 645; p.facingLeft = false;
         gameState.jakuck.pendingAction = null;
+        ensureJakuckSlideKidsInitialized();
         if (gameState.jakuck.hasCompass) {
           say("Różowa Pantera", "Kompas polarny wskazuje prosto na wschód — ruszajmy w stronę krateru meteorytu!");
         } else {
@@ -2436,7 +3145,13 @@
         } else if (gameState.osada.hasPickaxe) {
           say("Różowa Pantera", "Mam już kilof z osady! Kliknij w żarzący się głaz meteorytu, żeby spróbować go rozbić.");
         } else {
-          say("Różowa Pantera", "Niesamowite! To ten krater meteorytu. Kliknij w żarzący się głaz pośrodku albo porozmawiaj z Badaczem.");
+          say("Różowa Pantera", "Niesamowite! To ten krater meteorytu. Kliknij w żarzący się głaz pośrodku albo porozmawiaj z Babcią na pniu.");
+        }
+        if (gameState.krater.babcia) {
+          gameState.krater.babcia.fallingNail = null;
+          gameState.krater.babcia.phase = "idle";
+          gameState.krater.babcia.timer = 0;
+          gameState.krater.babcia.pauseLeft = 1.6;
         }
       } else if (sceneKey === "osada") {
         const os = gameState.osada;
@@ -2486,7 +3201,7 @@
 
       const p = gameState.pantera;
       if (Math.abs(p.recoilX) > 0.1) {
-        p.recoilX *= Math.pow(0.08, dt);
+        p.recoilX *= Math.pow(0.28, dt * (CHAR_ANIM_SPEED / 0.4));
       } else {
         p.recoilX = 0;
       }
@@ -2506,15 +3221,42 @@
       if (sp.timer > 0) sp.timer = Math.max(0, sp.timer - dt);
       if (sp.bubbleTimer > 0) sp.bubbleTimer = Math.max(0, sp.bubbleTimer - dt);
 
-      if (gameState.pocketAnim.active) {
-        gameState.pocketAnim.progress = Math.min(1, gameState.pocketAnim.progress + dt / 0.85);
-        if (gameState.pocketAnim.progress >= 1) {
-          gameState.pocketAnim.active = false;
-          const df = getDepthFactor(gameState.scene, p.feetY);
-          spawnSparks(p.x + 8, p.feetY - 105 * df, 16, "#f472b6", 90);
-          spawnFloatingText("SIUP!", p.x + 8, p.feetY - 185 * df, "#f472b6", 28, 1.3);
-        }
+      const bi = gameState.bellyInv;
+      if (bi.swallowFlash > 0) {
+        bi.swallowFlash = Math.max(0, bi.swallowFlash - dt * 3.8);
       }
+
+      if (gameState.pocketAnim.active) {
+        const pa = gameState.pocketAnim;
+        pa.progress = Math.min(1, pa.progress + dt / 0.96);
+        if (pa.progress < 0.18) {
+          bi.swallowAlpha = pa.progress / 0.18;
+        } else if (pa.progress < 0.80) {
+          bi.swallowAlpha = 1;
+        } else {
+          bi.swallowAlpha = Math.max(0, 1 - (pa.progress - 0.80) / 0.20);
+        }
+
+        if (pa.progress >= 0.78 && !pa.popped) {
+          pa.popped = true;
+          bi.swallowFlash = 1;
+          const bp = getPantherBellyPos();
+          spawnSparks(bp.x, bp.y, 18, "#f472b6", 95);
+          spawnSparks(bp.x, bp.y, 8, "#fde047", 70);
+          spawnFloatingText("SIUP!", bp.x, bp.y - 82 * bp.df, "#f472b6", 28, 1.3);
+        }
+
+        if (pa.progress >= 1) {
+          pa.active = false;
+          pa.popped = false;
+          bi.swallowAlpha = 0;
+        }
+      } else if (bi.swallowAlpha > 0) {
+        bi.swallowAlpha = Math.max(0, bi.swallowAlpha - dt * 4.5);
+      }
+
+      updateBellyInventory(dt);
+      updateBlackHole(dt);
 
       for (let i = gameState.flyingProps.length - 1; i >= 0; i--) {
         const fp = gameState.flyingProps[i];
@@ -2574,14 +3316,14 @@
           p.x += (dx / dist) * step;
           p.feetY += (dy / dist) * step;
           p.facingLeft = dx < -2;
-          p.walkCycle += dt * 8.5;
+          p.walkCycle += dt * (10.0 * CHAR_ANIM_SPEED);
 
-          const targetLean = p.facingLeft ? -0.055 : 0.055;
-          p.lean += (targetLean - p.lean) * Math.min(1, dt * 10);
+          const targetLean = p.facingLeft ? -0.042 : 0.042;
+          p.lean += (targetLean - p.lean) * Math.min(1, dt * (10.0 * CHAR_ANIM_SPEED));
         } else {
           p.x = p.targetX;
           p.feetY = p.targetFeetY;
-          p.lean += (0 - p.lean) * Math.min(1, dt * 12);
+          p.lean += (0 - p.lean) * Math.min(1, dt * (12.0 * CHAR_ANIM_SPEED));
         }
       }
 
@@ -2789,10 +3531,10 @@
             }
           ]);
         } else if (act === "exit_left") {
-          goToScene("salon");
+          travelViaBlackHole("salon");
           return;
         } else if (act === "exit_right") {
-          goToScene("jakuck");
+          travelViaBlackHole("jakuck");
           return;
         }
       }
@@ -2871,12 +3613,16 @@
             }
           ]);
         } else if (act === "exit_left") {
-          goToScene("irkuck");
+          travelViaBlackHole("irkuck");
           return;
         } else if (act === "exit_right") {
-          goToScene("krater");
+          travelViaBlackHole("krater");
           return;
         }
+      }
+
+      if (sc === "jakuck") {
+        updateJakuckSlideKids(dt);
       }
 
       // SCENA 3: KRATER
@@ -2884,6 +3630,8 @@
         const kr = gameState.krater;
         const m = getKraterMeteorCoords();
         const depthF = getDepthFactor("krater", p.feetY);
+
+        updateBabciaNailClipping(dt);
 
         if (kr.digStage === "idle" && !isLocked && dist <= 5 && kr.pendingAction) {
           const act = kr.pendingAction;
@@ -2920,27 +3668,30 @@
               spawnFloatingText("PYK!", p.x + 10, p.feetY - 175 * depthF, "#f472b6", 34, 1.4);
               say("Różowa Pantera", "Przyjacielu, wyskakuj z kieszeni! Czas pokazać temu kamieniowi prawdziwą syberyjską siłę!");
             }
+          } else if (act === "nail_pile") {
+            p.facingLeft = false;
+            say("Różowa Pantera", "Imponująca sterta obciętych paznokci... Babcia ewidentnie poświęca temu zajęciu całe popołudnia — bez żadnego pośpiechu!");
           } else if (act === "npc_researcher") {
             p.facingLeft = false;
             if (kr.hasMeteorite) {
-              say("Badacz", "Widziałem to na własne oczy!! Mamut wystrzelił go w stratosferę, a Ty złapałeś go prosto do brzucha! Nobel murowany!");
+              say("Babcia", "Widziałam to na własne oczy!! Mamut wystrzelił ten kamień w chmury, a Ty złapałeś go prosto do brzucha! Aż mi nożyczki zadrżały!");
             } else {
-              say("Badacz", "Ten meteoryt jest twardszy niż najtwardszy diament! O co chcesz zapytać?", false, [
+              say("Babcia", "Cii, nie przeszkadzaj, bo mi się paznokieć krzywo obetnie... Chcesz zapytać o ten kamień w kraterze?", false, [
                 {
-                  label: "⛏️ Jak mogę wydobyć ten kamień?",
-                  action: () => say("Badacz", "Będziesz potrzebować porządnego kilofa z 4. Osady po prawej — i kogoś o naprawdę mamuciej sile!")
+                  label: "⛏️ Jak mogę wydobyć ten meteoryt?",
+                  action: () => say("Babcia", "Twardy jak moje paznokcie u nóg! Będziesz potrzebować porządnego kilofa z 4. Osady po prawej — i kogoś o naprawdę mamuciej sile!")
                 },
                 {
                   label: "☄️ Czy ten meteoryt jest groźny?",
-                  action: () => say("Badacz", "Wcale! Lekko się żarzy, ale jest zupełnie bezpieczny — ba, niektórzy mówią, że świetnie grzeje w kieszeni!")
+                  action: () => say("Babcia", "Wcale! Lekko się żarzy i przyjemnie grzeje w stopy — idealne warunki do pedicure na świeżym powietrzu!")
                 }
               ]);
             }
           } else if (act === "exit_left") {
-            goToScene("jakuck");
+            travelViaBlackHole("jakuck");
             return;
           } else if (act === "exit_right") {
-            goToScene("osada");
+            travelViaBlackHole("osada");
             return;
           }
         } else if (kr.digStage === "panther_digging") {
@@ -3133,7 +3884,7 @@
           }
         } else if (kr.digStage === "meteor_caught") {
           kr.digTimer += dt;
-          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.15);
+          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.85);
 
           if (kr.digTimer >= 1.25 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
@@ -3182,7 +3933,7 @@
 
         if (os.pendingAction === "exit_left" && !isLocked && dist <= 5) {
           os.pendingAction = null;
-          goToScene("krater");
+          travelViaBlackHole("krater");
           return;
         }
 
@@ -3336,6 +4087,7 @@
       const r = Math.min(row, sheet.rows - 1);
       const c = Math.min(col, sheet.cols - 1);
       const cell = sheet.cells[r][c];
+      const srcImg = cell.canvas || sheet.image;
       const baseScale = targetHeight / cell.sh;
       const scaleX = baseScale * (opts.scaleX !== undefined ? opts.scaleX : (opts.scale !== undefined ? opts.scale : 1));
       const scaleY = baseScale * (opts.scaleY !== undefined ? opts.scaleY : (opts.scale !== undefined ? opts.scale : 1));
@@ -3344,14 +4096,489 @@
 
       ctx.save();
       ctx.translate(x, y);
+      if (opts.rotation) ctx.rotate(opts.rotation);
       if (opts.lean) ctx.transform(1, 0, opts.lean, 1, 0, 0);
       if (opts.flipX) ctx.scale(-1, 1);
       if (opts.anchorCenter) {
-        ctx.drawImage(sheet.image, cell.sx, cell.sy, cell.sw, cell.sh, -dw / 2, -dh / 2, dw, dh);
+        ctx.drawImage(srcImg, cell.sx, cell.sy, cell.sw, cell.sh, -dw / 2, -dh / 2, dw, dh);
       } else {
-        ctx.drawImage(sheet.image, cell.sx, cell.sy, cell.sw, cell.sh, -dw / 2, -dh, dw, dh);
+        ctx.drawImage(srcImg, cell.sx, cell.sy, cell.sw, cell.sh, -dw / 2, -dh, dw, dh);
       }
       ctx.restore();
+    }
+
+    // =========================================================================
+    // 14B. DZIECI NA ZJEŻDŻALNI W 2. JAKUCKU (KOLEJKA → ZJAZD → PODSKOK → POWRÓT)
+    // =========================================================================
+    const JAKUCK_SLIDE_QUEUE_SLOTS = [
+      { x: 742, y: 402 }, // Przód kolejki (czysto na lewo od słupa latarni, cały maluch widoczny)
+      { x: 706, y: 404 }, // 2. miejsce za zaspą zjeżdżalni
+      { x: 670, y: 406 }, // 3. miejsce (koniec kolejki, ponad głową Przewodnika)
+      { x: 634, y: 408 }  // 4. miejsce zapasowe
+    ];
+
+    const JAKUCK_SLIDE_RETURN_PATH = [
+      { x: 1018, y: 520 }, // Wyjście ze strefy zjazdu na płaski śnieg
+      { x: 916,  y: 526 }, // Ominięcie drewnianych sanek od przodu
+      { x: 814,  y: 504 }, // Przejście z przodu/obok zaspy zjeżdżalni
+      { x: 752,  y: 454 }, // Łuk wokół lewego boku zaspy (z dala od Przewodnika)
+      { x: 710,  y: 414 }  // Wejście na tyły za zaspę w stronę końca kolejki
+    ];
+
+    function getJakuckKidHeight(feetY, sizeScale = 1.0) {
+      const k = Math.max(0, Math.min(1, (feetY - 334) / (518 - 334)));
+      return (68 + k * 16) * sizeScale;
+    }
+
+    function ensureJakuckSlideKidsInitialized() {
+      const jk = gameState.jakuck;
+      if (jk.slideKids && jk.slideKids.length > 0) return;
+
+      const scales = [1.0, 0.95, 1.03, 0.97];
+      jk.slideKids = [
+        // Dziecko 0: już w trakcie radosnego zjazdu, aby scena od wejścia żyła
+        {
+          id: 0,
+          sizeScale: scales[0],
+          state: "sliding",
+          t: 0.66,
+          x: 984,
+          feetY: 408,
+          col: 2,
+          flipX: false,
+          rotation: 0.04,
+          lean: 0,
+          dy: 0,
+          scaleX: 1,
+          scaleY: 1,
+          walkPhase: 0,
+          waypointIdx: 0,
+          hopDustMask: 0
+        },
+        // Dzieci 1, 2, 3: wyraźna kolejka czekających za zjeżdżalnią
+        {
+          id: 1,
+          sizeScale: scales[1],
+          state: "queue",
+          t: 0,
+          x: JAKUCK_SLIDE_QUEUE_SLOTS[0].x,
+          feetY: JAKUCK_SLIDE_QUEUE_SLOTS[0].y,
+          col: 0,
+          flipX: false,
+          rotation: 0,
+          lean: 0,
+          dy: 0,
+          scaleX: 1,
+          scaleY: 1,
+          walkPhase: 0.8,
+          waypointIdx: 0,
+          hopDustMask: 0
+        },
+        {
+          id: 2,
+          sizeScale: scales[2],
+          state: "queue",
+          t: 0,
+          x: JAKUCK_SLIDE_QUEUE_SLOTS[1].x,
+          feetY: JAKUCK_SLIDE_QUEUE_SLOTS[1].y,
+          col: 0,
+          flipX: false,
+          rotation: 0,
+          lean: 0,
+          dy: 0,
+          scaleX: 1,
+          scaleY: 1,
+          walkPhase: 2.1,
+          waypointIdx: 0,
+          hopDustMask: 0
+        },
+        {
+          id: 3,
+          sizeScale: scales[3],
+          state: "queue",
+          t: 0,
+          x: JAKUCK_SLIDE_QUEUE_SLOTS[2].x,
+          feetY: JAKUCK_SLIDE_QUEUE_SLOTS[2].y,
+          col: 0,
+          flipX: false,
+          rotation: 0,
+          lean: 0,
+          dy: 0,
+          scaleX: 1,
+          scaleY: 1,
+          walkPhase: 3.4,
+          waypointIdx: 0,
+          hopDustMask: 0
+        }
+      ];
+      jk.slideQueue = [1, 2, 3];
+      jk.slideLaunchCooldown = 0.45;
+    }
+
+    function updateJakuckSlideKids(dt) {
+      dt = dt * Math.max(0.25, Math.min(1.25, CHAR_ANIM_SPEED * 1.35));
+      ensureJakuckSlideKidsInitialized();
+      const jk = gameState.jakuck;
+      const kids = jk.slideKids;
+
+      // Sprawdź, czy ślizg i schodki są wolne dla kolejnego dziecka z kolejki
+      const slideBusy = kids.some(
+        k => k.state === "climbing" || k.state === "slide_ready" || k.state === "sliding"
+      );
+
+      if (!slideBusy) {
+        jk.slideLaunchCooldown = Math.max(0, jk.slideLaunchCooldown - dt);
+        if (jk.slideLaunchCooldown <= 0 && jk.slideQueue.length > 0) {
+          const frontId = jk.slideQueue[0];
+          const frontKid = kids.find(k => k.id === frontId);
+          const slot0 = JAKUCK_SLIDE_QUEUE_SLOTS[0];
+          if (frontKid && Math.hypot(frontKid.x - slot0.x, frontKid.feetY - slot0.y) < 10) {
+            jk.slideQueue.shift();
+            frontKid.state = "climbing";
+            frontKid.t = 0;
+            frontKid.flipX = false;
+            frontKid.rotation = 0;
+            frontKid.dy = 0;
+            frontKid.scaleX = 1;
+            frontKid.scaleY = 1;
+            jk.slideLaunchCooldown = 0.55;
+          }
+        }
+      }
+
+      for (const kid of kids) {
+        kid.dy = 0;
+        kid.scaleX = 1;
+        kid.scaleY = 1;
+        kid.lean = 0;
+        kid.rotation = 0;
+
+        if (kid.state === "queue") {
+          const slotIdx = Math.max(0, Math.min(JAKUCK_SLIDE_QUEUE_SLOTS.length - 1, jk.slideQueue.indexOf(kid.id)));
+          const target = JAKUCK_SLIDE_QUEUE_SLOTS[slotIdx];
+          const dx = target.x - kid.x;
+          const dy = target.y - kid.feetY;
+          const dist = Math.hypot(dx, dy);
+
+          kid.col = 0;
+          kid.flipX = false;
+          if (dist > 1.5) {
+            const prevStep = Math.floor(kid.walkPhase);
+            kid.walkPhase += dt * 2.5;
+            const curStep = Math.floor(kid.walkPhase);
+            const u = kid.walkPhase - curStep;
+            const lift = Math.sin(u * Math.PI);
+            const strideMult = 0.45 + 1.05 * lift;
+            const step = Math.min(dist, 56 * strideMult * dt);
+            kid.x += (dx / dist) * step;
+            kid.feetY += (dy / dist) * step;
+            kid.dy = -lift * 4.2;
+            kid.lean = 0.02 + 0.03 * lift;
+            kid.rotation = ((curStep % 2 === 0) ? 1 : -1) * 0.025 * lift;
+            if (u < 0.14 || u > 0.86) {
+              kid.scaleY = 0.965;
+              kid.scaleX = 1.025;
+            } else {
+              kid.scaleY = 1 + lift * 0.022;
+              kid.scaleX = 1 - lift * 0.015;
+            }
+            if (curStep > prevStep && dist > 6) {
+              gameState.particles.push({
+                x: kid.x - 4, y: kid.feetY - 1,
+                vx: -8 - Math.random() * 10, vy: -8 - Math.random() * 8,
+                gravity: 110, r: 1.6 + Math.random() * 1.4,
+                color: "#ffffff", alpha: 0.65, life: 0.28, maxLife: 0.35
+              });
+            }
+          } else {
+            kid.x = target.x;
+            kid.feetY = target.y;
+            const breath = Math.sin(gameState.time * 2.1 + kid.id * 1.7) * 0.012;
+            kid.scaleY = 1 + breath;
+          }
+        } else if (kid.state === "climbing") {
+          kid.t += dt;
+          const approachDur = 0.34;
+          const stairDur = 1.38;
+          const deckDur = 1.02;
+          const totalDur = approachDur + stairDur + deckDur;
+          kid.col = 0;
+          kid.flipX = false;
+          kid.walkPhase += dt * 2.7;
+          const curStep = Math.floor(kid.walkPhase);
+          const uStep = kid.walkPhase - curStep;
+          const lift = Math.sin(uStep * Math.PI);
+          kid.dy = -lift * 3.6;
+          kid.rotation = ((curStep % 2 === 0) ? 1 : -1) * 0.022 * lift;
+
+          if (kid.t < approachDur) {
+            const u = kid.t / approachDur;
+            const e = u * u * (3 - 2 * u);
+            kid.x = 742 + (782 - 742) * e;
+            kid.feetY = 402 + (396 - 402) * e;
+            kid.lean = 0.03;
+          } else if (kid.t < approachDur + stairDur) {
+            const u = (kid.t - approachDur) / stairDur;
+            const e = u * u * (3 - 2 * u);
+            kid.x = 782 + (848 - 782) * e;
+            kid.feetY = 396 + (334 - 396) * e;
+            kid.lean = 0.04;
+          } else if (kid.t < totalDur) {
+            const u = (kid.t - approachDur - stairDur) / deckDur;
+            const e = u * u * (3 - 2 * u);
+            kid.x = 848 + (922 - 848) * e;
+            kid.feetY = 334;
+            kid.lean = 0.025;
+          } else {
+            kid.state = "slide_ready";
+            kid.t = 0;
+            kid.x = 922;
+            kid.feetY = 334;
+          }
+        } else if (kid.state === "slide_ready") {
+          kid.t += dt;
+          const dur = 0.42;
+          const u = Math.min(1, kid.t / dur);
+          const e = u * u * (3 - 2 * u);
+          kid.col = 1;
+          kid.flipX = false;
+          kid.x = 922 + (932 - 922) * e;
+          kid.feetY = 334 + (356 - 334) * e;
+          kid.rotation = 0.04 * e;
+
+          if (kid.t >= dur) {
+            kid.state = "sliding";
+            kid.t = 0;
+          }
+        } else if (kid.state === "sliding") {
+          kid.t += dt;
+          const rampDur = 1.32;
+          const glideDur = 0.36;
+          const totalDur = rampDur + glideDur;
+          kid.flipX = false;
+
+          if (kid.t < rampDur) {
+            const u = kid.t / rampDur;
+            const accel = u * u * (1.85 - 0.85 * u);
+            kid.x = 936 + (1058 - 936) * accel;
+            kid.feetY = 352 + (464 - 352) * accel;
+            kid.col = u < 0.24 ? 1 : 2;
+            kid.rotation = u < 0.24 ? 0.06 : 0.04;
+
+            if (Math.random() < 0.28) {
+              gameState.particles.push({
+                x: kid.x - 8 + (Math.random() - 0.5) * 8,
+                y: kid.feetY - 3,
+                vx: -16 - Math.random() * 18,
+                vy: -12 - Math.random() * 12,
+                gravity: 130,
+                r: 1.8 + Math.random() * 2.2,
+                color: "#ffffff",
+                alpha: 0.8,
+                life: 0.35 + Math.random() * 0.2,
+                maxLife: 0.55
+              });
+            }
+          } else if (kid.t < totalDur) {
+            const u = (kid.t - rampDur) / glideDur;
+            const decel = 1 - Math.pow(1 - u, 2);
+            kid.x = 1058 + (1082 - 1058) * decel;
+            kid.feetY = 464 + (492 - 464) * decel;
+            kid.col = 2;
+            kid.rotation = 0.04 * (1 - decel);
+          } else {
+            kid.state = "stand_up";
+            kid.t = 0;
+            kid.x = 1082;
+            kid.feetY = 492;
+            kid.hopDustMask = 0;
+            spawnFootSnowDust(1082, 492);
+          }
+        } else if (kid.state === "stand_up") {
+          // Radosny podskok na dole zjeżdżalni (col=3 z rękami w górze), a potem spokojne odwrócenie się i marsz do kolejki
+          kid.t += dt;
+          const hopDur = 0.62;
+          const turnDur = 0.28;
+          const totalDur = hopDur + turnDur;
+          kid.x = 1082;
+          kid.feetY = 492;
+
+          if (kid.t < hopDur) {
+            const p = kid.t / hopDur;
+            const arc = Math.sin(p * Math.PI);
+            kid.col = 3;
+            kid.flipX = false;
+            kid.dy = -arc * 22;
+            kid.scaleY = 1 + arc * 0.08 - (p < 0.14 || p > 0.86 ? 0.06 : 0);
+            kid.scaleX = 1 - arc * 0.05 + (p < 0.14 || p > 0.86 ? 0.05 : 0);
+            if (p >= 0.86 && !(kid.hopDustMask & 1)) {
+              kid.hopDustMask |= 1;
+              spawnFootSnowDust(1082, 492);
+            }
+          } else {
+            const p = Math.min(1, (kid.t - hopDur) / turnDur);
+            const rise = p * p * (3 - 2 * p);
+            kid.col = 0;
+            kid.flipX = true;
+            kid.dy = 0;
+            kid.scaleY = 0.94 + rise * 0.06;
+            kid.scaleX = 1.04 - rise * 0.04;
+          }
+
+          if (kid.t >= totalDur) {
+            kid.state = "returning";
+            kid.t = 0;
+            kid.waypointIdx = 0;
+            kid.walkPhase = 0;
+            kid.flipX = true;
+          }
+        } else if (kid.state === "returning") {
+          // Normalny, spokojny chód krok po kroku przed sankami i wokół zaspy na koniec kolejki
+          const backIdx = Math.min(JAKUCK_SLIDE_QUEUE_SLOTS.length - 1, jk.slideQueue.length);
+          const finalTarget = JAKUCK_SLIDE_QUEUE_SLOTS[backIdx];
+          const target = kid.waypointIdx < JAKUCK_SLIDE_RETURN_PATH.length
+            ? JAKUCK_SLIDE_RETURN_PATH[kid.waypointIdx]
+            : finalTarget;
+
+          const dx = target.x - kid.x;
+          const dy = target.y - kid.feetY;
+          const dist = Math.hypot(dx, dy);
+
+          kid.col = 0;
+          kid.flipX = dx < -1.5 ? true : (dx > 1.5 ? false : kid.flipX);
+
+          if (dist > 3) {
+            const prevStep = Math.floor(kid.walkPhase);
+            kid.walkPhase += dt * 2.55;
+            const curStep = Math.floor(kid.walkPhase);
+            const u = kid.walkPhase - curStep;
+            const lift = Math.sin(u * Math.PI);
+            const strideMult = 0.45 + 1.05 * lift;
+            const step = Math.min(dist, 64 * strideMult * dt);
+            kid.x += (dx / dist) * step;
+            kid.feetY += (dy / dist) * step;
+
+            const dir = kid.flipX ? -1 : 1;
+            const alt = (curStep % 2 === 0) ? 1 : -1;
+            kid.dy = -lift * 4.8;
+            kid.lean = dir * (0.02 + 0.032 * lift);
+            kid.rotation = alt * 0.032 * lift;
+
+            if (u < 0.14 || u > 0.86) {
+              kid.scaleY = 0.96;
+              kid.scaleX = 1.03;
+            } else {
+              kid.scaleY = 1 + lift * 0.026;
+              kid.scaleX = 1 - lift * 0.018;
+            }
+
+            // Delikatny pyłek śniegu spod buta przy każdym drugim kroku
+            if (curStep > prevStep && curStep % 2 === 0) {
+              for (let i = 0; i < 2; i++) {
+                gameState.particles.push({
+                  x: kid.x + (Math.random() - 0.5) * 8,
+                  y: kid.feetY - 1,
+                  vx: -dir * (10 + Math.random() * 14),
+                  vy: -8 - Math.random() * 10,
+                  gravity: 115,
+                  r: 1.6 + Math.random() * 1.5,
+                  color: "#ffffff",
+                  alpha: 0.7,
+                  life: 0.28 + Math.random() * 0.14,
+                  maxLife: 0.42
+                });
+              }
+            }
+          } else {
+            kid.x = target.x;
+            kid.feetY = target.y;
+            if (kid.waypointIdx < JAKUCK_SLIDE_RETURN_PATH.length) {
+              kid.waypointIdx++;
+            } else {
+              kid.state = "queue";
+              kid.t = 0;
+              kid.flipX = false;
+              if (!jk.slideQueue.includes(kid.id)) {
+                jk.slideQueue.push(kid.id);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function drawJakuckKid(kid) {
+      const h = getJakuckKidHeight(kid.feetY, kid.sizeScale);
+      const shadowScale = Math.max(0.55, 1 + kid.dy * 0.015);
+      const shadowRx = h * 0.25 * shadowScale;
+      const shadowAlpha = kid.state === "sliding" ? 0.20 : (0.26 * shadowScale);
+
+      drawGroundShadow(kid.x, kid.feetY, shadowRx, shadowAlpha);
+      const useDedicated = !!(ASSETS.kids_jakuck && ASSETS.kids_jakuck.cells);
+      drawGroundedSpriteEx(useDedicated ? "kids_jakuck" : "chars_irkuck", kid.col, useDedicated ? 0 : 2, kid.x, kid.feetY + kid.dy, h, {
+        flipX: kid.flipX,
+        lean: kid.lean,
+        rotation: kid.rotation,
+        scaleX: kid.scaleX,
+        scaleY: kid.scaleY
+      });
+    }
+
+    function drawJakuckQueueOccluder() {
+      // Niska przesłona podstawy zaspy śnieżnej — kolejka z tyłu jest w pełni widoczna bez ucinania postaci
+      if (!ASSETS.bg_jakuck) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(690, 466);
+      ctx.lineTo(744, 438);
+      ctx.lineTo(784, 412);
+      ctx.lineTo(818, 386);
+      ctx.lineTo(856, 378);
+      ctx.lineTo(902, 384);
+      ctx.lineTo(988, 468);
+      ctx.lineTo(1040, 488);
+      ctx.lineTo(1040, 496);
+      ctx.lineTo(690, 496);
+      ctx.closePath();
+      ctx.clip();
+      drawCoverImage(ASSETS.bg_jakuck);
+      ctx.restore();
+    }
+
+    function drawJakuckSlideFrontRailingMask() {
+      // Tylko smukła, dolna zewnętrzna burta zjeżdżalni — dzieci na schodkach, podeście i ślizgu są w 100% widoczne od stóp do głów
+      if (!ASSETS.bg_jakuck) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(904, 356);
+      ctx.lineTo(912, 356);
+      ctx.lineTo(996, 456);
+      ctx.lineTo(1040, 474);
+      ctx.lineTo(1040, 488);
+      ctx.lineTo(988, 468);
+      ctx.lineTo(904, 370);
+      ctx.closePath();
+      ctx.clip();
+      drawCoverImage(ASSETS.bg_jakuck);
+      ctx.restore();
+    }
+
+    function renderJakuckSlideKidsLayer(layer) {
+      ensureJakuckSlideKidsInitialized();
+      const kids = gameState.jakuck.slideKids;
+      const filtered = kids.filter(kid => {
+        if (layer === "behind") {
+          return kid.state === "queue" || (kid.state === "returning" && kid.feetY <= 430);
+        }
+        if (layer === "on_slide") {
+          return kid.state === "climbing" || kid.state === "slide_ready" || kid.state === "sliding";
+        }
+        return kid.state === "stand_up" || (kid.state === "returning" && kid.feetY > 430);
+      });
+      filtered.sort((a, b) => a.feetY - b.feetY);
+      for (const kid of filtered) {
+        drawJakuckKid(kid);
+      }
     }
 
     function drawComicSpeechOverlay(x, y, text, borderColor = "#ec4899") {
@@ -3542,15 +4769,18 @@
       ctx.restore();
     }
 
-    function drawPantherOpenBelly(x, y, alpha, depthF) {
+    function drawPantherOpenBelly(x, y, alpha, depthF, flash = 0) {
       if (alpha <= 0.02) return;
       ctx.save();
       ctx.translate(x, y);
-      ctx.globalAlpha = alpha;
-      const rx = 25 * depthF;
-      const ry = 31 * depthF;
+      ctx.globalAlpha = Math.min(1, alpha);
+      const rx = 25 * depthF * (0.45 + 0.55 * alpha);
+      const ry = 31 * depthF * (0.45 + 0.55 * alpha);
 
-      ctx.fillStyle = "#020617";
+      const grad = ctx.createRadialGradient(0, -4 * depthF, 3 * depthF, 0, 0, ry);
+      grad.addColorStop(0, "#0f172a");
+      grad.addColorStop(1, "#020617");
+      ctx.fillStyle = grad;
       ctx.strokeStyle = "#f472b6";
       ctx.lineWidth = 4 * depthF;
       ctx.beginPath();
@@ -3558,19 +4788,30 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+      if (flash > 0.02) {
+        ctx.fillStyle = `rgba(244, 114, 182, ${0.55 * flash})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.rotate(gameState.time * 0.55);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.88)";
       ctx.lineWidth = 2.5 * depthF;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
       ctx.ellipse(0, 0, rx + 8 * depthF, ry + 8 * depthF, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+
+      ctx.restore();
     }
 
     function drawDizzyStars(x, y, depthF) {
       ctx.save();
       for (let i = 0; i < 3; i++) {
-        const ang = gameState.time * 5 + (i * Math.PI * 2) / 3;
+        const ang = gameState.time * (5.0 * CHAR_ANIM_SPEED) + (i * Math.PI * 2) / 3;
         const sx = x + Math.cos(ang) * 34 * depthF;
         const sy = y + Math.sin(ang) * 11 * depthF;
         ctx.font = `${Math.round(22 * depthF)}px sans-serif`;
@@ -3644,9 +4885,204 @@
     function getSpeakerTalkBounce(speakerName) {
       const sp = gameState.speech;
       if (sp.timer > 0 && sp.speaker === speakerName) {
-        return Math.sin(gameState.time * 18) * 0.035;
+        return Math.sin(gameState.time * (13.5 * CHAR_ANIM_SPEED)) * 0.022;
       }
       return 0;
+    }
+
+    function getTalkSpriteCol(t) {
+      return Math.floor(t * (4.0 * CHAR_ANIM_SPEED)) % 4;
+    }
+
+    const BABCIA_NAIL_PILE_CHIPS = [
+      // Kilka rozsypanych pojedynczych paznokci obok podstawy dla natychmiastowej czytelności
+      { dx: -44, dy: 10, r: 9.2,  rot: -0.35, c: "#fef9c3" },
+      { dx: 41,  dy: 11, r: 8.8,  rot: 0.42,  c: "#fef3c7" },
+      { dx: -27, dy: 14, r: 8.5,  rot: 0.25,  c: "#fde68a" },
+      // Dolna warstwa stosu
+      { dx: -24, dy: 5,  r: 10.2, rot: -0.45, c: "#f5e1a4" },
+      { dx: -9,  dy: 7,  r: 10.8, rot: 0.28,  c: "#fef3c7" },
+      { dx: 8,   dy: 7,  r: 10.6, rot: -0.22, c: "#fef9c3" },
+      { dx: 23,  dy: 5,  r: 10.0, rot: 0.40,  c: "#f5e1a4" },
+      // Środkowa warstwa stosu
+      { dx: -17, dy: -2, r: 10.4, rot: 0.48,  c: "#fef9c3" },
+      { dx: -2,  dy: -1, r: 11.0, rot: -0.35, c: "#fffbeb" },
+      { dx: 14,  dy: -2, r: 10.2, rot: 0.30,  c: "#fef3c7" },
+      // Górna warstwa i czubek
+      { dx: -9,  dy: -10, r: 9.8, rot: -0.30, c: "#fef3c7" },
+      { dx: 6,   dy: -10, r: 10.0, rot: 0.42, c: "#fffbeb" },
+      { dx: -1,  dy: -17, r: 9.8, rot: 0.10,  c: "#fef9c3" },
+      // Dodatkowe paznokcie pojawiające się wraz ze wzrostem stosu (pileCount 1..5)
+      { dx: -12, dy: -16, r: 9.2, rot: -0.52, c: "#fffbeb" },
+      { dx: 10,  dy: -16, r: 9.0, rot: 0.48,  c: "#fef3c7" },
+      { dx: -4,  dy: -23, r: 9.5, rot: -0.18, c: "#fef9c3" },
+      { dx: 5,   dy: -22, r: 9.2, rot: 0.35,  c: "#fffbeb" },
+      { dx: 0,   dy: -27, r: 9.8, rot: -0.06, c: "#fef9c3" }
+    ];
+
+    function drawCartoonNailCrescent(x, y, radius, rot, fillColor, lineW = 1.25) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.fillStyle = fillColor;
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = lineW;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(-radius, radius * 0.28);
+      ctx.quadraticCurveTo(0, -radius * 1.18, radius, radius * 0.28);
+      ctx.quadraticCurveTo(0, -radius * 0.14, -radius, radius * 0.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBabciaNailPile(x, y, pileCount, pulse) {
+      const growth = 1 + Math.min(8, pileCount) * 0.022;
+      const bounceX = 1 + pulse * 0.08;
+      const bounceY = 1 - pulse * 0.06;
+
+      // Delikatny cień na śniegu pod stosem (stos osadzony naturalnie na linii ziemi)
+      drawGroundShadow(x, y + 7, 44 * growth, 0.28);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(growth * bounceX, growth * bounceY);
+
+      // Jasna kremowo-kościana podstawa kopczyka z ciepłym cieniowaniem u dołu
+      const grad = ctx.createLinearGradient(0, -24, 0, 11);
+      grad.addColorStop(0, "#fef9c3");
+      grad.addColorStop(0.65, "#f5e6b8");
+      grad.addColorStop(1, "#dfc68b");
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      ctx.moveTo(-34, 8);
+      ctx.quadraticCurveTo(-22, -20, 0, -24);
+      ctx.quadraticCurveTo(22, -20, 34, 8);
+      ctx.quadraticCurveTo(0, 13, -34, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Wyraźne, rysunkowe księżycowe obcinki paznokci
+      const visibleChips = Math.min(BABCIA_NAIL_PILE_CHIPS.length, 13 + Math.min(5, pileCount));
+      for (let i = 0; i < visibleChips; i++) {
+        const ch = BABCIA_NAIL_PILE_CHIPS[i];
+        drawCartoonNailCrescent(ch.dx, ch.dy, ch.r, ch.rot, ch.c, 1.2);
+      }
+
+      ctx.restore();
+    }
+
+    function drawFallingClippedNail(fn) {
+      if (!fn) return;
+      const u = Math.max(0, Math.min(1, fn.t / fn.dur));
+      // Powolny łuk paraboliczny z lekkim unoszeniem w górę po cięciu i opadaniem na stos
+      const e = u * u * (3 - 2 * u);
+      const nx = fn.startX + (fn.endX - fn.startX) * e;
+      const ny = fn.startY + (fn.endY - fn.startY) * (u * u) - Math.sin(u * Math.PI) * 34;
+      const rot = fn.rot0 + (fn.rot1 - fn.rot0) * u;
+      drawCartoonNailCrescent(nx, ny, 10.5, rot, "#fef9c3", 1.4);
+    }
+
+    function renderBabciaAndNailPile(t) {
+      const bab = gameState.krater.babcia;
+      const bx = 955;
+      const by = 615;
+      const pileX = 836;
+      const pileY = 612;
+
+      // 1. Trwały stos obciętych paznokci po LEWEJ stronie u stóp Babci
+      drawBabciaNailPile(pileX, pileY, bab.pileCount, bab.pilePulse);
+
+      // 2. Spokojna, bardzo powolna animacja Babci (odwrócona w LEWĄ stronę: flipX: false)
+      const bTalk = getSpeakerTalkBounce("Babcia") || getSpeakerTalkBounce("Badacz");
+      let col = 0;
+      let row = 0;
+      let lean = 0;
+      let scaleX = 1;
+      let scaleY = 1;
+      let glintAlpha = 0;
+
+      if (bTalk) {
+        // Delikatne mówienie bez gwałtownego skakania klatek
+        const talkPhase = Math.floor(t * (3.6 * CHAR_ANIM_SPEED)) % 2;
+        col = 1;
+        row = talkPhase;
+        scaleY = 1 + bTalk;
+      } else if (bab.phase === "clipping") {
+        const ct = bab.timer;
+        const smooth = (v) => {
+          const c = Math.max(0, Math.min(1, v));
+          return c * c * (3 - 2 * c);
+        };
+
+        if (ct < 1.15) {
+          // Faza 1 (1.15 s): powolne przymierzenie nożyczek i skupienie (lekkie pochylenie w lewo)
+          const p = smooth(ct / 1.15);
+          col = 0;
+          row = 0;
+          lean = -0.028 * p;
+          scaleY = 1 - 0.012 * p;
+        } else if (ct < 2.25) {
+          // Faza 2a (1.10 s): powolne zaciskanie ostrzy nożyczek nad paznokciem + subtelny błysk stali
+          const p = smooth((ct - 1.15) / 1.10);
+          col = 0;
+          row = 0;
+          lean = -0.028 - 0.012 * p;
+          scaleY = 0.988 - 0.008 * p;
+          glintAlpha = Math.sin(p * Math.PI) * 0.85;
+        } else if (ct < 3.10) {
+          // Faza 2b (0.85 s): moment powolnego przecięcia (klatka cięcia row=1, col=0)
+          const p = smooth((ct - 2.25) / 0.85);
+          col = 0;
+          row = 1;
+          lean = -0.040 + 0.014 * p;
+          scaleY = 0.980 + 0.012 * p;
+        } else {
+          // Faza 3 (1.30 s): bardzo spokojny powrót do pozycji wyjściowej, gdy paznokieć opada na stos
+          const p = smooth((ct - 3.10) / (bab.clipDuration - 3.10));
+          col = 0;
+          row = 0;
+          lean = -0.026 * (1 - p);
+          scaleY = 0.992 + 0.008 * p;
+        }
+      }
+      // W fazie "idle" (pauza 5.5–7.5 s): 100% całkowity bezruch (col=0, row=0, lean=0, scale=1)!
+
+      drawGroundShadow(bx + 12, by, 68, 0.30);
+      drawGroundedSpriteEx("chars_krater", col, row, bx, by, 232, {
+        flipX: false,
+        scaleX,
+        scaleY,
+        lean
+      });
+
+      // Subtelny, rysunkowy błysk na ostrzu nożyczek tuż przed cięciem (po lewej stronie Babci)
+      if (glintAlpha > 0.03) {
+        ctx.save();
+        ctx.globalAlpha = glintAlpha;
+        ctx.translate(bx - 64, by - 166);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
+        ctx.moveTo(0, -9); ctx.lineTo(0, 9);
+        ctx.stroke();
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3. Powoli spadający obcięty paznokieć (łukiem prosto na wierzch stosu)
+      if (bab.fallingNail) {
+        drawFallingClippedNail(bab.fallingNail);
+      }
     }
 
     function renderSceneBackgroundAndProps() {
@@ -3693,9 +5129,9 @@
       } else if (sc === "irkuck") {
         drawCoverImage(ASSETS.bg_irkuck);
 
-        // Zawiadowca stacji: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        // Zawiadowca stacji: stoi w miejscu, powolna animacja slow-motion co 7-10s (lub podczas rozmowy)
         const bCond = getSpeakerTalkBounce("Zawiadowca stacji");
-        const idleCond = bCond ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1 - bCond * 0.5, scaleY: 1 + bCond, lean: 0 } : getNpcIdleTransform("conductor");
+        const idleCond = bCond ? { col: getTalkSpriteCol(t), dx: 0, dy: 0, scaleX: 1 - bCond * 0.5, scaleY: 1 + bCond, lean: 0 } : getNpcIdleTransform("conductor");
         drawGroundShadow(615, 608, 44, 0.32);
         drawGroundedSpriteEx("chars_dworzec", idleCond.col, 1, 615 + idleCond.dx, 608 + idleCond.dy, 218, {
           flipX: false,
@@ -3704,10 +5140,10 @@
           lean: idleCond.lean
         });
 
-        // Mała Podróżniczka: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        // Mała Podróżniczka: stoi w miejscu, powolna animacja slow-motion co 7-10s (lub podczas rozmowy)
         const bGirl = getSpeakerTalkBounce("Mała Podróżniczka");
-        const gagShiverX = (gameState.gag.active && gameState.gag.id === "irkuck_local_gag") ? Math.sin(t * 36) * 2.5 : 0;
-        const idleGirl = bGirl ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1, scaleY: 1 + bGirl, lean: 0 } : getNpcIdleTransform("local");
+        const gagShiverX = (gameState.gag.active && gameState.gag.id === "irkuck_local_gag") ? Math.sin(t * (25 * CHAR_ANIM_SPEED)) * 1.8 : 0;
+        const idleGirl = bGirl ? { col: getTalkSpriteCol(t), dx: 0, dy: 0, scaleX: 1, scaleY: 1 + bGirl, lean: 0 } : getNpcIdleTransform("local");
         drawGroundShadow(785, 642, 34, 0.30);
         drawGroundedSpriteEx("chars_dworzec", idleGirl.col, 0, 785 + idleGirl.dx + gagShiverX, 642 + idleGirl.dy, 168, {
           flipX: true,
@@ -3721,9 +5157,20 @@
       } else if (sc === "jakuck") {
         drawCoverImage(ASSETS.bg_jakuck);
 
-        // Syberyjski Przewodnik: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        // Warstwa 1: Kolejka dzieci czekających za zjeżdżalnią (+ wejście z powrotem na koniec kolejki)
+        renderJakuckSlideKidsLayer("behind");
+        drawJakuckQueueOccluder();
+
+        // Warstwa 2: Dziecko wchodzące po schodkach i zjeżdżające po ślizgu (za przednią poręczą i burtą)
+        renderJakuckSlideKidsLayer("on_slide");
+        drawJakuckSlideFrontRailingMask();
+
+        // Warstwa 3: Dziecko wstające na dole oraz idące krok po kroku przed sankami na koniec kolejki
+        renderJakuckSlideKidsLayer("front");
+
+        // Syberyjski Przewodnik: stoi w miejscu, powolna animacja slow-motion co 7-10s (lub podczas rozmowy)
         const b1 = getSpeakerTalkBounce("Syberyjski Przewodnik");
-        const idleGuide = b1 ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1 - b1 * 0.5, scaleY: 1 + b1, lean: 0 } : getNpcIdleTransform("guide");
+        const idleGuide = b1 ? { col: getTalkSpriteCol(t), dx: 0, dy: 0, scaleX: 1 - b1 * 0.5, scaleY: 1 + b1, lean: 0 } : getNpcIdleTransform("guide");
         drawGroundShadow(685, 625, 44, 0.32);
         drawGroundedSpriteEx("chars_irkuck", idleGuide.col, 0, 685 + idleGuide.dx, 625 + idleGuide.dy, 212, {
           scaleX: idleGuide.scaleX,
@@ -3760,16 +5207,8 @@
           ctx.restore();
         }
 
-        // Badacz: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
-        const bRes = getSpeakerTalkBounce("Badacz");
-        const idleRes = bRes ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1, scaleY: 1 + bRes, lean: 0 } : getNpcIdleTransform("researcher");
-        drawGroundShadow(955, 615, 44, 0.32);
-        drawGroundedSpriteEx("chars_krater", idleRes.col, 0, 955 + idleRes.dx, 615 + idleRes.dy, 220, {
-          flipX: true,
-          scaleX: idleRes.scaleX,
-          scaleY: idleRes.scaleY,
-          lean: idleRes.lean
-        });
+        // Babcia obcinająca paznokcie (odwrócona w LEWO) + trwały stos obciętych paznokci po jej lewej stronie
+        renderBabciaAndNailPile(t);
 
         if (kr.digStage === "summon_mammoth" || kr.digStage === "mammoth_returning") {
           drawGroundedSpriteEx("mamut", 0, 0, kr.mammothX, kr.mammothY, mamHeight, {
@@ -3894,8 +5333,86 @@
       const p = gameState.pantera;
       const os = gameState.osada;
       const kr = gameState.krater;
+      const bh = gameState.blackHole;
 
       if (sc === "osada" && os.stage === "pull_3" && os.stageTimer > 0.2 && os.stageTimer < 1.05) {
+        return;
+      }
+
+      // Podczas zamknięcia/otwarcia czarnej dziury w trakcie skoku Pantera jest w tunelu
+      if (bh.phase === "jump_close" || bh.phase === "arrive_open") {
+        return;
+      }
+
+      const depthFactor = getDepthFactor(sc, p.feetY);
+      const pantherHeight = 245 * depthFactor;
+
+      // Animacja Fazy A: flegmatyczny skok i spiralne wpadnięcie do czarnej dziury
+      if (bh.phase === "jump_in") {
+        const u = Math.max(0, Math.min(1, bh.timer / 0.72));
+        let px, py, scVal = 1, rot = 0;
+        if (u < 0.28) {
+          const v = u / 0.28;
+          const e = v * v * (3 - 2 * v);
+          px = bh.fromPos.x + (bh.x - bh.fromPos.x) * e;
+          py = bh.fromPos.y + (bh.y - bh.fromPos.y) * e - Math.sin(v * Math.PI * 0.5) * 52 * depthFactor;
+          rot = (bh.x >= bh.fromPos.x ? 1 : -1) * 0.14 * v;
+        } else {
+          const v = (u - 0.28) / 0.72;
+          const easeIn = v * v;
+          px = bh.x;
+          py = (bh.y - 52 * depthFactor) + (58 * depthFactor) * easeIn;
+          scVal = Math.max(0.06, 1 - easeIn * 0.94);
+          rot = (bh.x >= bh.fromPos.x ? 1 : -1) * (0.14 + easeIn * 2.8);
+        }
+        ctx.save();
+        // Przytnij poniżej dolnej krawędzi dziury, żeby Pantera znikała w otchłani
+        ctx.beginPath();
+        ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
+        ctx.clip();
+        drawGroundedSpriteEx("pantera", 0, 0, px, py, pantherHeight, {
+          flipX: p.facingLeft,
+          rotation: rot,
+          scaleX: scVal,
+          scaleY: scVal * (1 + (1 - scVal) * 0.25)
+        });
+        ctx.restore();
+        return;
+      }
+
+      // Animacja Fazy B: sprężysty wyskok Pantery z wnętrza czarnej dziury w nowej lokacji
+      if (bh.phase === "arrive_pop") {
+        const u = Math.max(0, Math.min(1, bh.timer / 0.64));
+        let py = p.feetY;
+        let scX = 1, scY = 1, rot = 0;
+        if (u < 0.76) {
+          const v = u / 0.76;
+          const popScale = Math.min(1, 0.14 + Math.pow(v, 0.58) * 0.86);
+          const hopY = Math.sin(v * Math.PI) * 68 * depthFactor;
+          py = p.feetY - hopY + (1 - popScale) * 20 * depthFactor;
+          scX = popScale * (1 - Math.sin(v * Math.PI) * 0.08);
+          scY = popScale * (1 + Math.sin(v * Math.PI) * 0.12);
+          rot = (1 - v) * 0.75;
+        } else {
+          const v = (u - 0.76) / 0.24;
+          const sq = Math.sin(v * Math.PI);
+          scX = 1 + sq * 0.16;
+          scY = 1 - sq * 0.13;
+        }
+        drawGroundShadow(p.x, p.feetY, 48 * depthFactor * Math.min(1, u * 1.4), 0.30);
+        ctx.save();
+        if (u < 0.35) {
+          ctx.beginPath();
+          ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
+          ctx.clip();
+        }
+        drawGroundedSpriteEx("pantera", 0, 0, p.x, py, pantherHeight, {
+          flipX: p.facingLeft,
+          rotation: rot,
+          scaleX: scX,
+          scaleY: scY
+        });
+        ctx.restore();
         return;
       }
 
@@ -3912,15 +5429,12 @@
         col = 0;
       }
 
-      const depthFactor = getDepthFactor(sc, p.feetY);
-      const pantherHeight = 245 * depthFactor;
-
-      let walkBobY = isMoving ? -Math.abs(Math.sin(p.walkCycle * 1.5)) * 6 * depthFactor : 0;
+      let walkBobY = isMoving ? -Math.abs(Math.sin(p.walkCycle * 1.15)) * 4.2 * depthFactor : 0;
       let scaleX = 1.0;
       let scaleY = 1.0;
 
       if (sc === "krater" && kr.catchBounce > 0.01) {
-        const b = Math.sin(kr.catchBounce * Math.PI * 3.5) * kr.catchBounce * 0.18;
+        const b = Math.sin(kr.catchBounce * Math.PI * 2.0) * kr.catchBounce * 0.13;
         scaleX = 1.0 + b;
         scaleY = 1.0 - b * 0.7;
       }
@@ -3942,28 +5456,37 @@
         drawPickaxeSwing(drawX + 34 * depthFactor, p.feetY - 120 * depthFactor, kr.digTimer, depthFactor * 1.05);
       }
 
+      const krBellyAlpha = (sc === "krater" && kr.digStage === "meteor_flying") ? kr.bellyOpenAlpha : 0;
+      const bi = gameState.bellyInv;
+      const effectiveBellyAlpha = Math.max(krBellyAlpha, bi.portalAlpha, bi.swallowAlpha);
+      if (effectiveBellyAlpha > 0.02) {
+        const bp = getPantherBellyPos();
+        drawPantherOpenBelly(bp.x, bp.y, effectiveBellyAlpha, bp.df, bi.swallowFlash);
+      }
+
       if (sc === "krater" && kr.digStage === "meteor_flying") {
-        drawPantherOpenBelly(drawX + 8 * depthFactor, p.feetY - 96 * depthFactor, kr.bellyOpenAlpha, depthFactor);
         drawFlyingMeteorRock(kr.meteorX, kr.meteorY, kr.meteorRot, kr.meteorScale);
       }
 
       if (gameState.pocketAnim.active) {
         const pa = gameState.pocketAnim;
-        const u = pa.progress;
-        const e = u * u * (3 - 2 * u);
-        const tx = drawX + 8 * depthFactor;
-        const ty = p.feetY - 102 * depthFactor;
-        const ix = pa.startX + (tx - pa.startX) * e;
-        const iy = pa.startY + (ty - pa.startY) * e - Math.sin(u * Math.PI) * 75;
-        const isc = Math.max(0.25, 1.2 - u * 0.9);
-        ctx.save();
-        ctx.translate(ix, iy);
-        ctx.scale(isc, isc);
-        ctx.font = "46px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(pa.icon, 0, 0);
-        ctx.restore();
+        const flyT = Math.max(0, Math.min(1, (pa.progress - 0.14) / 0.66));
+        if (flyT > 0 && flyT < 1) {
+          const e = flyT * flyT * (3 - 2 * flyT);
+          const bp = getPantherBellyPos();
+          const ix = pa.startX + (bp.x - pa.startX) * e;
+          const iy = pa.startY + (bp.y - pa.startY) * e - Math.sin(flyT * Math.PI) * 78;
+          const isc = Math.max(0.18, 1.18 - flyT * 0.98);
+          ctx.save();
+          ctx.translate(ix, iy);
+          ctx.rotate(flyT * 0.65);
+          ctx.scale(isc, isc);
+          ctx.font = "46px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(pa.icon, 0, 0);
+          ctx.restore();
+        }
       }
     }
 
@@ -3988,7 +5511,7 @@
 
     function renderActiveSpeechBubble() {
       const sp = gameState.speech;
-      if (sp.bubbleTimer <= 0 || !sp.bubbleText || gameState.pdaOpen || window.__DEV_BOX__.panelOpen) return;
+      if (sp.bubbleTimer <= 0 || !sp.bubbleText || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || gameState.bellyInv.expandT > 0.35 || gameState.blackHole.menuExpandT > 0.35 || isBlackHoleTeleporting()) return;
       const sc = gameState.scene;
       const p = gameState.pantera;
       const df = getDepthFactor(sc, p.feetY);
@@ -4010,8 +5533,8 @@
         bx = 685; by = 405; color = "#38bdf8";
       } else if (who === "Syberyjski Husky") {
         bx = 602; by = 572; color = "#38bdf8";
-      } else if (who === "Badacz") {
-        bx = 955; by = 390; color = "#38bdf8";
+      } else if (who === "Badacz" || who === "Babcia") {
+        bx = 945; by = 390; color = "#38bdf8";
       } else if (who === "Kot") {
         bx = 165; by = 560; color = "#f59e0b";
       }
@@ -4020,7 +5543,7 @@
     }
 
     function renderSmartCursorTooltip() {
-      if (!gameState.pointer.inside || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || isAnyCinematicPlaying()) return;
+      if (!gameState.pointer.inside || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || isAnyCinematicPlaying() || isBellyInventoryActive() || isBlackHoleMenuActive()) return;
       if (window.__DEV_BOX__.pickerActive) return;
 
       const hs = gameState.hoveredHotspot;
@@ -4028,6 +5551,7 @@
       const py = gameState.pointer.y;
 
       const activeObj = gameState.inventory.find(it => it.id === gameState.selectedItem);
+      const onBelly = !hs && isPointInPantherBelly(px, py);
       let label = "";
       let icon = "";
 
@@ -4041,6 +5565,17 @@
         } else {
           icon = hs.type === "talk" ? "💬" : (hs.type === "take" ? "✋" : (hs.type === "exit" ? "➡️" : (hs.type === "look" ? "👁️" : "✨")));
           label = hs.label;
+        }
+      } else if (onBelly) {
+        if (gameState.lookMode) {
+          icon = "👁️";
+          label = "Obejrzyj: Brzuch Pantery";
+        } else if (activeObj) {
+          icon = "🐾";
+          label = `Schowaj ${activeObj.name} / Otwórz brzuch`;
+        } else {
+          icon = "🐾";
+          label = `Otwórz brzuch (${gameState.inventory.length})`;
         }
       } else if (activeObj) {
         icon = activeObj.icon;
@@ -4058,7 +5593,7 @@
       const ty = Math.max(12, py - 42);
 
       ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-      ctx.strokeStyle = activeObj ? "#f472b6" : "#38bdf8";
+      ctx.strokeStyle = (activeObj || onBelly) ? "#f472b6" : "#38bdf8";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(tx, ty, tw, th, 10);
@@ -4070,6 +5605,1213 @@
       ctx.textBaseline = "middle";
       ctx.fillText(full, tx + tw / 2, ty + th / 2);
       ctx.restore();
+    }
+
+    // =========================================================================
+    // 14C. OKRĄGŁY EKWIPUNEK W BRZUCHU PANTERY ("HAMMERSPACE PORTAL")
+    // =========================================================================
+    function getBellyInventoryLayout() {
+      const bi = gameState.bellyInv;
+      const bp = getPantherBellyPos();
+      const t = Math.max(0, Math.min(1, bi.expandT));
+      // Płynna krzywa ease-out-cubic (otwieranie) / ease-in-out (zamykanie)
+      const ease = bi.phase === "shrinking"
+        ? (t * t * (3 - 2 * t))
+        : (1 - Math.pow(1 - t, 3));
+
+      const targetX = WORLD_W / 2;
+      const targetY = WORLD_H / 2;
+      const targetR = 298;
+      const startR = 26 * bp.df;
+
+      const cx = bp.x + (targetX - bp.x) * ease;
+      const cy = bp.y + (targetY - bp.y) * ease;
+      const r = startR + (targetR - startR) * ease;
+
+      const closeBtn = { x: cx + 218, y: cy - 216, r: 23 };
+      const useBtn   = { x: cx - 134, y: cy + 206, w: 126, h: 38 };
+      const lookBtn  = { x: cx + 8,   y: cy + 206, w: 126, h: 38 };
+      const rotLeftBtn  = { x: cx - 246, y: cy - 48, r: 20 };
+      const rotRightBtn = { x: cx + 246, y: cy - 48, r: 20 };
+
+      const items = gameState.inventory;
+      const n = items.length;
+      const itemNodes = [];
+      const ringCy = cy - 54;
+
+      if (n === 1) {
+        itemNodes.push({ item: items[0], x: cx, y: ringCy + 6, orbR: 52, idx: 0 });
+      } else if (n === 2) {
+        itemNodes.push({ item: items[0], x: cx - 104, y: ringCy + 6, orbR: 48, idx: 0 });
+        itemNodes.push({ item: items[1], x: cx + 104, y: ringCy + 6, orbR: 48, idx: 1 });
+      } else if (n === 3) {
+        const angles = [-Math.PI / 2, Math.PI * 0.14, Math.PI * 0.86];
+        for (let i = 0; i < 3; i++) {
+          const ang = angles[i] + bi.ringOffset;
+          itemNodes.push({
+            item: items[i],
+            x: cx + Math.cos(ang) * 134,
+            y: ringCy + Math.sin(ang) * 80,
+            orbR: 46,
+            idx: i
+          });
+        }
+      } else if (n > 3) {
+        const rx = n <= 6 ? 156 : 168;
+        const ry = n <= 6 ? 86 : 92;
+        const orbR = n <= 6 ? 44 : 38;
+        const startAng = -Math.PI * 0.78;
+        for (let i = 0; i < n; i++) {
+          const ang = startAng + (i / n) * Math.PI * 2 + bi.ringOffset;
+          itemNodes.push({
+            item: items[i],
+            x: cx + Math.cos(ang) * rx,
+            y: ringCy + Math.sin(ang) * ry,
+            orbR,
+            idx: i
+          });
+        }
+      }
+
+      return { cx, cy, r, ease, closeBtn, useBtn, lookBtn, rotLeftBtn, rotRightBtn, itemNodes };
+    }
+
+    function drawBellyItemVisual(item, x, y, t, isFocused) {
+      ctx.save();
+      ctx.translate(x, y);
+      const pulse = isFocused ? 1.09 : 1.0;
+      ctx.scale(pulse, pulse);
+
+      if (item.id === "winter_gear") {
+        // Torba podróżna: lekkie kołysanie, subtelne wybrzuszanie + iskierka
+        const sway = Math.sin(t * 2.0) * 0.09;
+        const bulge = Math.sin(t * 2.8) * 0.055;
+        ctx.rotate(sway);
+        ctx.scale(1 + bulge, 1 - bulge * 0.8);
+
+        // Rączka torby
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(0, -14, 11, Math.PI, 0);
+        ctx.stroke();
+
+        // Korpus skórzanej torby
+        ctx.fillStyle = "#b45309";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.roundRect(-24, -13, 48, 34, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        // Paski pionowe i złota klamra
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(-14, -12, 5, 32);
+        ctx.fillRect(9, -12, 5, 32);
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-6, -2, 12, 9, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Mała gumowa kaczuszka wyglądająca z górnego suwaka
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(10, -15, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(14, -15); ctx.lineTo(19, -13.5); ctx.lineTo(14, -12); ctx.closePath();
+        ctx.fill();
+
+        // Subtelna iskierka w narożniku
+        const spA = 0.45 + 0.55 * Math.sin(t * 4.2);
+        ctx.fillStyle = `rgba(253, 224, 71, ${spA})`;
+        const sx = -20, sy = -18, sr = 4.5 + Math.sin(t * 4.2) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr); ctx.lineTo(sx + sr * 0.35, sy - sr * 0.35);
+        ctx.lineTo(sx + sr, sy); ctx.lineTo(sx + sr * 0.35, sy + sr * 0.35);
+        ctx.lineTo(sx, sy + sr); ctx.lineTo(sx - sr * 0.35, sy + sr * 0.35);
+        ctx.lineTo(sx - sr, sy); ctx.lineTo(sx - sr * 0.35, sy - sr * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      } else if (item.id === "ticket") {
+        // Bilet do Jakucka: falowanie kartki w powietrzu + błysk pieczęci
+        const waveRot = Math.sin(t * 2.1) * 0.13;
+        const tiltX = 0.90 + Math.cos(t * 1.9) * 0.10;
+        ctx.rotate(waveRot);
+        ctx.scale(tiltX, 1);
+
+        ctx.fillStyle = "#fef3c7";
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-27, -15, 54, 30, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Wycięcia po bokach biletu
+        ctx.fillStyle = "#060b1c";
+        ctx.beginPath(); ctx.arc(-27, 0, 5, -Math.PI / 2, Math.PI / 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(27, 0, 5, Math.PI / 2, Math.PI * 1.5); ctx.fill();
+
+        // Linie tekstu na bilecie
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(-18, -8, 22, 3);
+        ctx.fillRect(-18, -1, 16, 2.5);
+        ctx.fillRect(-18, 5, 19, 2.5);
+
+        // Czerwona pieczęć zawiadowcy + okresowy błysk
+        ctx.strokeStyle = "#e11d48";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(12, 1, 8.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(225, 29, 72, 0.28)";
+        ctx.fill();
+
+        const glintPhase = (t * 0.7) % 1;
+        if (glintPhase < 0.35) {
+          const gx = -24 + (glintPhase / 0.35) * 48;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+          ctx.beginPath();
+          ctx.moveTo(gx, -14); ctx.lineTo(gx + 7, -14);
+          ctx.lineTo(gx + 1, 14); ctx.lineTo(gx - 6, 14);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (item.id === "compass") {
+        // Kompas polarny: mosiężna tarcza + zwariowana kręcąca się / drgająca igła
+        ctx.fillStyle = "#ca8a04";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 1, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Uszko kompasu na górze
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -25, 5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Tarcza wewnętrzna
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(0, 1, 18.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Znaczniki kierunków N/E/S/W
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(-1, -16, 2, 4);
+        ctx.fillRect(-1, 14, 2, 4);
+        ctx.fillRect(-17, 0, 4, 2);
+        ctx.fillRect(13, 0, 4, 2);
+
+        // Kręcąca się i drgająca magnetycznie igła (gag z Jakucka!)
+        const needleAng = t * 1.55 + Math.sin(t * 7.8) * 0.42 + Math.cos(t * 3.1) * 0.25;
+        ctx.save();
+        ctx.translate(0, 1);
+        ctx.rotate(needleAng);
+        // Czerwony grot (Północ)
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.moveTo(0, -15); ctx.lineTo(4.2, 0); ctx.lineTo(-4.2, 0); ctx.closePath();
+        ctx.fill();
+        // Biały grot (Południe)
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(0, 15); ctx.lineTo(4.2, 0); ctx.lineTo(-4.2, 0); ctx.closePath();
+        ctx.fill();
+        // Środek
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (item.id === "pickaxe") {
+        // Solidny kilof: spokojny wahadłowy ruch + metaliczny odblask
+        const swing = Math.sin(t * 2.2) * 0.20;
+        ctx.rotate(-0.35 + swing);
+
+        // Drewniany trzonek
+        ctx.fillStyle = "#b45309";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-3.8, -14, 7.6, 38, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Stalowe ostrze kilofa
+        ctx.fillStyle = "#94a3b8";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-25, -4);
+        ctx.quadraticCurveTo(0, -24, 25, -4);
+        ctx.lineTo(20, 1);
+        ctx.quadraticCurveTo(0, -13, -20, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Przesuwający się metaliczny odblask
+        const sheen = (t * 0.85) % 1;
+        if (sheen < 0.45) {
+          const sx = -18 + (sheen / 0.45) * 36;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.beginPath();
+          ctx.ellipse(sx, -11 + Math.abs(sx) * 0.22, 4.5, 2.2, -0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (item.id === "mammoth") {
+        // Mamut w kieszeni: wykorzystanie sprite'a ASSETS.mamut + oddychanie + dymek Zzz...
+        const bob = Math.sin(t * 2.3) * 3.5;
+        const breath = Math.sin(t * 2.9) * 0.045;
+        if (ASSETS.mamut && ASSETS.mamut.cells) {
+          drawGroundedSpriteEx("mamut", 3, 0, 0, 26 + bob, 56, {
+            scaleX: 1 - breath * 0.5,
+            scaleY: 1 + breath
+          });
+        } else {
+          ctx.font = "44px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🦣", 0, bob);
+        }
+
+        // Co kilka sekund mały komiksowy dymek "Zzz..." unoszący się w górę
+        const zCycle = t % 4.8;
+        if (zCycle < 2.2) {
+          const zu = zCycle / 2.2;
+          const zAlpha = zu < 0.2 ? (zu / 0.2) : (zu > 0.75 ? ((1 - zu) / 0.25) : 1);
+          const zx = 18 + Math.sin(zu * 5) * 3;
+          const zy = -20 - zu * 14;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, zAlpha);
+          ctx.font = "800 12px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#bae6fd";
+          ctx.strokeStyle = "#020617";
+          ctx.lineWidth = 3;
+          ctx.strokeText("Zzz", zx, zy);
+          ctx.fillText("Zzz", zx, zy);
+          ctx.restore();
+        }
+      } else if (item.id === "meteorite") {
+        // Odłamek meteorytu: powolny obrót, żarząca się poświata i iskierki żaru (styl drawFlyingMeteorRock)
+        const pulseGlow = 0.7 + Math.sin(t * 3.6) * 0.25;
+        const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 38);
+        halo.addColorStop(0, `rgba(253, 224, 71, ${0.42 * pulseGlow})`);
+        halo.addColorStop(0.55, `rgba(249, 115, 22, ${0.32 * pulseGlow})`);
+        halo.addColorStop(1, "rgba(249, 115, 22, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawFlyingMeteorRock(0, 0, t * 0.55, 0.68);
+
+        // 4 małe krążące iskierki żaru
+        for (let i = 0; i < 4; i++) {
+          const a = t * 1.8 + (i * Math.PI) / 2;
+          const dist = 25 + Math.sin(t * 3 + i * 2) * 4;
+          ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#fb923c";
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * dist, Math.sin(a) * dist, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (item.id === "black_hole") {
+        // Przenośna Czarna dziura Hokus-Pokus: miniaturowy wirujący portal + złoty pierścień i iskierki
+        const breathe = 1 + Math.sin(t * 2.8) * 0.05;
+        ctx.scale(breathe, breathe);
+        drawHokusPokusVortexInterior(0, 0, 26, 26, t * 1.35);
+
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(-t * 0.9);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 31, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        for (let i = 0; i < 3; i++) {
+          const a = t * 2.1 + (i * Math.PI * 2) / 3;
+          const dr = 16 + Math.sin(t * 3 + i) * 6;
+          ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#f0abfc";
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * dr, Math.sin(a) * dr, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Fallback dla ewentualnych innych przedmiotów (np. kaczuszka, termos)
+        ctx.rotate(Math.sin(t * 2.2) * 0.1);
+        ctx.font = "40px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.icon || "✨", 0, 0);
+      }
+
+      ctx.restore();
+    }
+
+    function wrapCanvasLines(text, maxWidth, maxLines = 2) {
+      const words = String(text || "").split(" ");
+      const lines = [];
+      let cur = "";
+      for (const w of words) {
+        const test = cur ? (cur + " " + w) : w;
+        if (ctx.measureText(test).width > maxWidth && cur) {
+          lines.push(cur);
+          cur = w;
+          if (lines.length >= maxLines - 1) break;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+      if (lines.length === maxLines && words.join(" ").length > lines.join(" ").length) {
+        lines[maxLines - 1] = lines[maxLines - 1].replace(/\s+\S*$/, "") + "…";
+      }
+      return lines;
+    }
+
+    function renderBellyInventoryOverlay() {
+      const bi = gameState.bellyInv;
+      if (bi.phase === "closed" || bi.expandT <= 0.005) return;
+
+      const layout = getBellyInventoryLayout();
+      const { cx, cy, r, ease, closeBtn, useBtn, lookBtn, rotLeftBtn, rotRightBtn, itemNodes } = layout;
+      const t = gameState.time;
+
+      ctx.save();
+      // Przyciemnienie tła wokół portalu
+      ctx.fillStyle = `rgba(2, 6, 23, ${0.56 * ease})`;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Zewnętrzny, powoli obracający się złoty przerywany pierścień
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.22);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.88 * ease})`;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([12, 9]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11 * ease, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Główne koło portalu ("Hammerspace")
+      ctx.save();
+      const bgGrad = ctx.createRadialGradient(cx, cy - r * 0.15, r * 0.08, cx, cy, r);
+      bgGrad.addColorStop(0, "#172038");
+      bgGrad.addColorStop(0.55, "#090f24");
+      bgGrad.addColorStop(1, "#020617");
+      ctx.fillStyle = bgGrad;
+      ctx.shadowColor = "rgba(244, 114, 182, 0.55)";
+      ctx.shadowBlur = 28 * ease;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Przycięcie zawartości idealnie do wnętrza koła
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, r - 2), 0, Math.PI * 2);
+      ctx.clip();
+
+      // Subtelna pulsująca poświata w środku brzucha
+      const neb = ctx.createRadialGradient(cx, cy - 30, 10, cx, cy - 30, r * 0.85);
+      neb.addColorStop(0, `rgba(236, 72, 153, ${0.14 + Math.sin(t * 1.8) * 0.04})`);
+      neb.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = neb;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      // Unoszące się pyłki / iskierki (zero grawitacji)
+      for (const m of bi.motes) {
+        const mx = cx + Math.cos(m.ang + t * m.speed) * (m.dist * r);
+        const my = cy + Math.sin(m.ang + t * m.speed * 0.85) * (m.dist * r) + Math.sin(t * 1.6 + m.phase) * 7;
+        const ma = (0.28 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.5 + m.phase))) * ease;
+        ctx.fillStyle = m.color;
+        ctx.globalAlpha = ma;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Zawartość pełnego okrągłego okna widoczna płynnie w miarę powiększania
+      const contentAlpha = Math.max(0, Math.min(1, (ease - 0.32) / 0.68));
+      if (contentAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = contentAlpha;
+
+        // Nagłówek u góry koła
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "800 17px Inter, sans-serif";
+        ctx.fillStyle = "#f9a8d4";
+        ctx.fillText("🐾 BRZUCH RÓŻOWEJ PANTERY", cx, cy - 236);
+        ctx.font = "600 12px Inter, sans-serif";
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(
+          gameState.inventory.length === 0
+            ? "Przestrzeń kieszonkowa (pusta)"
+            : `Przedmioty w środku: ${gameState.inventory.length}`,
+          cx, cy - 214
+        );
+
+        if (gameState.inventory.length === 0) {
+          // Pusty brzuch — spokojna animacja i zabawny podpis
+          ctx.save();
+          ctx.translate(cx, cy - 34 + Math.sin(t * 1.9) * 8);
+          ctx.strokeStyle = "rgba(244, 114, 182, 0.35)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 54 + Math.sin(t * 2.1) * 4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = "44px sans-serif";
+          ctx.fillText("🦆", 0, -2);
+          ctx.restore();
+
+          ctx.font = "700 16px Inter, sans-serif";
+          ctx.fillStyle = "#e2e8f0";
+          const emptyLines = wrapCanvasLines("Pusto w brzuchu... nawet gumowa kaczuszka wyszła na spacer!", 370, 3);
+          emptyLines.forEach((ln, i) => {
+            ctx.fillText(ln, cx, cy + 72 + i * 24);
+          });
+          ctx.font = "500 12px Inter, sans-serif";
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillText("Zbieraj rzeczy po drodze — wpadną prosto tutaj!", cx, cy + 142);
+        } else {
+          // Upewnij się, że jakiś przedmiot jest podświetlony (domyślnie aktywny lub pierwszy)
+          if (!bi.focusedId || !gameState.inventory.some(it => it.id === bi.focusedId)) {
+            bi.focusedId = gameState.selectedItem || gameState.inventory[0].id;
+          }
+
+          // Strzałki obrotu pierścienia, jeśli przedmiotów > 6
+          if (gameState.inventory.length > 6) {
+            for (const [key, btn, sym] of [["rotLeft", rotLeftBtn, "◀"], ["rotRight", rotRightBtn, "▶"]]) {
+              const isHov = bi.hoveredBtn === key;
+              ctx.fillStyle = isHov ? "rgba(236, 72, 153, 0.85)" : "rgba(30, 41, 59, 0.85)";
+              ctx.strokeStyle = "#f472b6";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(btn.x, btn.y, btn.r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "800 15px Inter, sans-serif";
+              ctx.fillText(sym, btn.x, btn.y + 1);
+            }
+          }
+
+          // Pierścień unoszących się przedmiotów (zero grawitacji)
+          for (const node of itemNodes) {
+            const floatX = Math.sin(t * 1.15 + node.idx * 1.9) * 5;
+            const floatY = Math.cos(t * 1.45 + node.idx * 1.3) * 7;
+            const ix = node.x + floatX;
+            const iy = node.y + floatY;
+            node.drawX = ix;
+            node.drawY = iy;
+
+            const isFocused = bi.focusedId === node.item.id;
+            const isHovered = bi.hoveredId === node.item.id;
+            const isEquipped = gameState.selectedItem === node.item.id;
+
+            // Bańka / orb przedmiotu
+            ctx.save();
+            const orbGrad = ctx.createRadialGradient(ix, iy - 10, 6, ix, iy, node.orbR);
+            orbGrad.addColorStop(0, isFocused ? "rgba(236, 72, 153, 0.32)" : "rgba(30, 41, 59, 0.82)");
+            orbGrad.addColorStop(1, "rgba(15, 23, 42, 0.88)");
+            ctx.fillStyle = orbGrad;
+            ctx.strokeStyle = isEquipped ? "#4ade80" : (isFocused ? "#fde047" : (isHovered ? "#f472b6" : "rgba(244, 114, 182, 0.40)"));
+            ctx.lineWidth = (isFocused || isHovered || isEquipped) ? 3.2 : 1.8;
+            if (isFocused || isHovered) {
+              ctx.shadowColor = isFocused ? "rgba(253, 224, 71, 0.5)" : "rgba(244, 114, 182, 0.45)";
+              ctx.shadowBlur = 16;
+            }
+            ctx.beginPath();
+            ctx.arc(ix, iy, node.orbR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // Żywa animacja przedmiotu w środku orba
+            drawBellyItemVisual(node.item, ix, iy, t + node.idx * 0.9, isFocused || isHovered);
+
+            // Mała etykietka "AKTYWNY" przy aktualnie wybranym przedmiocie
+            if (isEquipped) {
+              ctx.save();
+              ctx.fillStyle = "#16a34a";
+              ctx.beginPath();
+              ctx.roundRect(ix - 30, iy + node.orbR - 11, 60, 16, 8);
+              ctx.fill();
+              ctx.font = "800 9px Inter, sans-serif";
+              ctx.fillStyle = "#ffffff";
+              ctx.fillText("WYBRANY", ix, iy + node.orbR - 3);
+              ctx.restore();
+            }
+          }
+
+          // Dolna strefa opisu + przyciski "Użyj" i "Obejrzyj"
+          const focusedItem = gameState.inventory.find(it => it.id === bi.focusedId) || gameState.inventory[0];
+          if (focusedItem) {
+            // Separator świetlny
+            const sepGrad = ctx.createLinearGradient(cx - 190, cy + 92, cx + 190, cy + 92);
+            sepGrad.addColorStop(0, "rgba(244, 114, 182, 0)");
+            sepGrad.addColorStop(0.5, "rgba(244, 114, 182, 0.55)");
+            sepGrad.addColorStop(1, "rgba(244, 114, 182, 0)");
+            ctx.strokeStyle = sepGrad;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - 190, cy + 94);
+            ctx.lineTo(cx + 190, cy + 94);
+            ctx.stroke();
+
+            ctx.font = "800 17px Inter, sans-serif";
+            ctx.fillStyle = "#fde047";
+            ctx.fillText(`${focusedItem.icon} ${focusedItem.name}`, cx, cy + 116);
+
+            ctx.font = "500 13px Inter, sans-serif";
+            ctx.fillStyle = "#cbd5e1";
+            const descLines = wrapCanvasLines(focusedItem.desc, 415, 3);
+            const descStartY = descLines.length >= 3 ? (cy + 140) : (cy + 146);
+            descLines.forEach((ln, i) => {
+              ctx.fillText(ln, cx, descStartY + i * 18);
+            });
+
+            // Przycisk "Użyj"
+            const hovUse = bi.hoveredBtn === "use";
+            ctx.save();
+            ctx.fillStyle = hovUse ? "#ec4899" : "#db2777";
+            ctx.strokeStyle = "#f9a8d4";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(useBtn.x, useBtn.y, useBtn.w, useBtn.h, 19);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = "800 14px Inter, sans-serif";
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(
+              focusedItem.id === "black_hole" ? "🌀 Otwórz" : "✨ Użyj",
+              useBtn.x + useBtn.w / 2,
+              useBtn.y + useBtn.h / 2 + 1
+            );
+            ctx.restore();
+
+            // Przycisk "Obejrzyj"
+            const hovLook = bi.hoveredBtn === "look";
+            ctx.save();
+            ctx.fillStyle = hovLook ? "#334155" : "#1e293b";
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(lookBtn.x, lookBtn.y, lookBtn.w, lookBtn.h, 19);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = "800 14px Inter, sans-serif";
+            ctx.fillStyle = "#e0f2fe";
+            ctx.fillText("👁️ Obejrzyj", lookBtn.x + lookBtn.w / 2, lookBtn.y + lookBtn.h / 2 + 1);
+            ctx.restore();
+          }
+        }
+
+        ctx.restore();
+      }
+      ctx.restore(); // koniec clip
+
+      // Wyraźna różowa obwódka portalu
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Przycisk zamykania "✕" na górnej prawej krawędzi koła (zawsze czytelny i niezasłonięty)
+      if (ease > 0.45) {
+        const hovClose = bi.hoveredBtn === "close";
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (ease - 0.45) / 0.55);
+        ctx.fillStyle = hovClose ? "#db2777" : "#0f172a";
+        ctx.strokeStyle = hovClose ? "#fde047" : "#f472b6";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(closeBtn.x, closeBtn.y, closeBtn.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 18px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✕", closeBtn.x, closeBtn.y + 1);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function updateBellyInventoryHover(x, y) {
+      const bi = gameState.bellyInv;
+      bi.hoveredId = null;
+      bi.hoveredBtn = null;
+      if (bi.phase !== "open") {
+        canvas.style.cursor = "default";
+        return;
+      }
+      const layout = getBellyInventoryLayout();
+      if (Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 4) {
+        bi.hoveredBtn = "close";
+        canvas.style.cursor = "pointer";
+        return;
+      }
+      if (gameState.inventory.length > 0) {
+        if (inBox(x, y, layout.useBtn.x, layout.useBtn.y, layout.useBtn.w, layout.useBtn.h)) {
+          bi.hoveredBtn = "use";
+          canvas.style.cursor = "pointer";
+          return;
+        }
+        if (inBox(x, y, layout.lookBtn.x, layout.lookBtn.y, layout.lookBtn.w, layout.lookBtn.h)) {
+          bi.hoveredBtn = "look";
+          canvas.style.cursor = "pointer";
+          return;
+        }
+        if (gameState.inventory.length > 6) {
+          if (Math.hypot(x - layout.rotLeftBtn.x, y - layout.rotLeftBtn.y) <= layout.rotLeftBtn.r + 4) {
+            bi.hoveredBtn = "rotLeft";
+            canvas.style.cursor = "pointer";
+            return;
+          }
+          if (Math.hypot(x - layout.rotRightBtn.x, y - layout.rotRightBtn.y) <= layout.rotRightBtn.r + 4) {
+            bi.hoveredBtn = "rotRight";
+            canvas.style.cursor = "pointer";
+            return;
+          }
+        }
+        const t = gameState.time;
+        for (const node of layout.itemNodes) {
+          const ix = node.x + Math.sin(t * 1.15 + node.idx * 1.9) * 5;
+          const iy = node.y + Math.cos(t * 1.45 + node.idx * 1.3) * 7;
+          if (Math.hypot(x - ix, y - iy) <= node.orbR + 6) {
+            bi.hoveredId = node.item.id;
+            canvas.style.cursor = "pointer";
+            return;
+          }
+        }
+      }
+      canvas.style.cursor = Math.hypot(x - layout.cx, y - layout.cy) > layout.r + 12 ? "pointer" : "default";
+    }
+
+    function handleBellyInventoryClick(x, y) {
+      const bi = gameState.bellyInv;
+      if (bi.phase !== "open") return;
+      const layout = getBellyInventoryLayout();
+
+      // 1. Przycisk zamykania ✕
+      if (Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 6) {
+        closeBellyInventory(false);
+        return;
+      }
+
+      // 2. Kliknięcie poza okręgiem → płynne zamknięcie do brzucha
+      if (Math.hypot(x - layout.cx, y - layout.cy) > layout.r + 14) {
+        closeBellyInventory(false);
+        return;
+      }
+
+      if (gameState.inventory.length === 0) return;
+
+      // 3. Strzałki obrotu, gdy jest więcej niż 6 przedmiotów
+      if (gameState.inventory.length > 6) {
+        if (Math.hypot(x - layout.rotLeftBtn.x, y - layout.rotLeftBtn.y) <= layout.rotLeftBtn.r + 6) {
+          bi.ringOffset -= 0.65;
+          return;
+        }
+        if (Math.hypot(x - layout.rotRightBtn.x, y - layout.rotRightBtn.y) <= layout.rotRightBtn.r + 6) {
+          bi.ringOffset += 0.65;
+          return;
+        }
+      }
+
+      const focusedItem = gameState.inventory.find(it => it.id === bi.focusedId) || gameState.inventory[0];
+
+      // 4. Przycisk "Użyj" → dla Czarnej dziury od razu otwiera portal podróży, dla reszty aktywuje przedmiot
+      if (focusedItem && inBox(x, y, layout.useBtn.x, layout.useBtn.y, layout.useBtn.w, layout.useBtn.h)) {
+        if (focusedItem.id === "black_hole") {
+          openBlackHoleMenu();
+          return;
+        }
+        if (gameState.selectedItem === focusedItem.id) {
+          // Już wybrany — po prostu zamknij okno z aktywnym paskiem
+          renderInventoryUI();
+        } else {
+          selectInventoryItem(focusedItem);
+        }
+        closeBellyInventory(false);
+        return;
+      }
+
+      // 5. Przycisk "Obejrzyj" → komentarz Pantery w panelu dialogowym
+      if (focusedItem && inBox(x, y, layout.lookBtn.x, layout.lookBtn.y, layout.lookBtn.w, layout.lookBtn.h)) {
+        say("Różowa Pantera", `${focusedItem.icon} ${focusedItem.name}: ${focusedItem.desc}`);
+        return;
+      }
+
+      // 6. Kliknięcie w przedmiot na pierścieniu → podświetlenie i wyświetlenie opisu
+      const t = gameState.time;
+      for (const node of layout.itemNodes) {
+        const ix = node.x + Math.sin(t * 1.15 + node.idx * 1.9) * 5;
+        const iy = node.y + Math.cos(t * 1.45 + node.idx * 1.3) * 7;
+        if (Math.hypot(x - ix, y - iy) <= node.orbR + 8) {
+          bi.focusedId = node.item.id;
+          return;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 14D. CZARNA DZIURA — PORTAL PODRÓŻY (STYL "HOKUS-POKUS RÓŻOWA PANTERA")
+    // =========================================================================
+    const BLACK_HOLE_DESTINATIONS = [
+      { key: "salon",  icon: "🏠", label: "Pokój Pantery", sub: "Prolog" },
+      { key: "irkuck", icon: "🚂", label: "1. Irkuck",     sub: "Dworzec" },
+      { key: "jakuck", icon: "❄️", label: "2. Jakuck",     sub: "Rynek" },
+      { key: "krater", icon: "☄️", label: "3. Krater",     sub: "Meteoryt" },
+      { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" }
+    ];
+
+    function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
+      // Kultowy fioletowo-magentowy wirujący tunel z "Hokus-Pokus Różowa Pantera"
+      // (jasny elektryczny róż/magenta przy krawędzi → głęboki fiolet/śliwka → czarno-fioletowa otchłań w środku)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 1. Bazowy głęboki gradient tunelu w przestrzeni znormalizowanej elipsy
+      ctx.save();
+      ctx.scale(Math.max(0.01, rx), Math.max(0.01, ry));
+      const baseGrad = ctx.createRadialGradient(0.04, 0.05, 0.04, 0, 0, 1.04);
+      baseGrad.addColorStop(0.00, "#05010d");
+      baseGrad.addColorStop(0.18, "#160327");
+      baseGrad.addColorStop(0.38, "#3b0764");
+      baseGrad.addColorStop(0.60, "#701a75");
+      baseGrad.addColorStop(0.80, "#c026d3");
+      baseGrad.addColorStop(0.94, "#e81cff");
+      baseGrad.addColorStop(1.00, "#f472b6");
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(-1.1, -1.1, 2.2, 2.2);
+
+      // 2. 7 organicznych, lekko falujących i wygiętych pierścieni tunelu wędrujących do środka
+      const ringCount = 7;
+      for (let k = 0; k < ringCount; k++) {
+        let u = ((k / ringCount) - (t * 0.36)) % 1;
+        if (u < 0) u += 1;
+        const rad = 0.08 + u * 0.94;
+        // Lekkie wygięcie osi tunelu jak na rysunkowym kadrze
+        const offX = Math.sin(t * 1.1 + k * 0.9) * 0.065 * (1 - u);
+        const offY = Math.cos(t * 0.95 + k * 1.1) * 0.055 * (1 - u);
+        const wobbleAng = t * (k % 2 === 0 ? 0.55 : -0.45) + k * 0.8;
+
+        ctx.save();
+        ctx.translate(offX, offY);
+        ctx.rotate(wobbleAng);
+
+        ctx.beginPath();
+        const segs = 28;
+        for (let s = 0; s <= segs; s++) {
+          const a = (s / segs) * Math.PI * 2;
+          const wob = 1 + Math.sin(a * 3 + k * 1.7 + t * 1.6) * 0.055 + Math.cos(a * 5 - t * 1.2) * 0.025;
+          const px = Math.cos(a) * rad * wob;
+          const py = Math.sin(a) * rad * wob;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        if (u > 0.72) {
+          ctx.strokeStyle = `rgba(240, 171, 252, ${0.42 * (1 - Math.abs(u - 0.86) * 3.5)})`;
+          ctx.lineWidth = 0.14;
+        } else if (u > 0.36) {
+          ctx.strokeStyle = `rgba(217, 70, 239, ${0.34})`;
+          ctx.lineWidth = 0.13;
+        } else {
+          ctx.strokeStyle = `rgba(88, 28, 135, ${0.48})`;
+          ctx.lineWidth = 0.11;
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. 4 malarskie magentowo-fioletowe wstęgi spiralne wciągające wzrok w głąb otchłani
+      for (let arm = 0; arm < 4; arm++) {
+        const baseA = (arm * Math.PI) / 2 + t * 1.25;
+        ctx.beginPath();
+        for (let step = 0; step <= 26; step++) {
+          const f = step / 26; // 0 = środek, 1 = krawędź
+          const rr = 0.05 + f * 0.96;
+          const ang = baseA + f * 3.2;
+          const sx = Math.cos(ang) * rr;
+          const sy = Math.sin(ang) * rr;
+          if (step === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.strokeStyle = arm % 2 === 0 ? "rgba(232, 28, 255, 0.34)" : "rgba(126, 34, 206, 0.42)";
+        ctx.lineWidth = 0.11;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      // 4. Malarskie plamki ciemnego fioletu w połowie tunelu (tekstura jak na ilustracji)
+      for (let b = 0; b < 6; b++) {
+        const ba = t * 0.45 + b * 1.05;
+        const br = 0.38 + (b % 3) * 0.14;
+        ctx.fillStyle = b % 2 === 0 ? "rgba(59, 7, 100, 0.35)" : "rgba(232, 28, 255, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(ba) * br, Math.sin(ba) * br, 0.19, 0.11, ba, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Głęboka czarna otchłań w samym sercu wiru
+      const core = ctx.createRadialGradient(0.03, 0.04, 0, 0.03, 0.04, 0.24);
+      core.addColorStop(0, "rgba(2, 6, 23, 0.96)");
+      core.addColorStop(0.55, "rgba(22, 3, 39, 0.72)");
+      core.addColorStop(1, "rgba(22, 3, 39, 0)");
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(0.03, 0.04, 0.24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawGroundBlackHolePortal() {
+      const bh = gameState.blackHole;
+      if (bh.phase === "closed" || bh.scale <= 0.01) return;
+
+      const t = gameState.time;
+      const df = bh.df || 1;
+      const rx = 86 * df * bh.scale;
+      const ry = 35 * df * bh.scale;
+
+      ctx.save();
+      // Miękki magentowy blask na śniegu/podłodze wokół dziury
+      const floorGlow = ctx.createRadialGradient(bh.x, bh.y, rx * 0.35, bh.x, bh.y, rx * 1.45);
+      floorGlow.addColorStop(0, "rgba(232, 28, 255, 0.42)");
+      floorGlow.addColorStop(0.6, "rgba(109, 40, 217, 0.20)");
+      floorGlow.addColorStop(1, "rgba(109, 40, 217, 0)");
+      ctx.fillStyle = floorGlow;
+      ctx.beginPath();
+      ctx.ellipse(bh.x, bh.y, rx * 1.45, ry * 1.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wnętrze czarnej dziury (dokładnie w stylu Hokus-Pokus!)
+      drawHokusPokusVortexInterior(bh.x, bh.y, rx, ry, t);
+
+      // Wyraźna różowa obwódka spójna z drawPantherOpenBelly
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = Math.max(2, 4.5 * df);
+      ctx.beginPath();
+      ctx.ellipse(bh.x, bh.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Delikatny złoty przerywany pierścień obracający się w perspektywie
+      ctx.save();
+      ctx.translate(bh.x, bh.y);
+      ctx.scale(1, ry / Math.max(1, rx));
+      ctx.rotate(t * 0.9);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.90)";
+      ctx.lineWidth = 2.6 * df;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rx + 9 * df, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cząsteczki śniegu, iskierki i pyłki zakrzywiające się po spirali do środka dziury
+      for (const sp of bh.suctionParticles) {
+        const lifeU = (sp.phase + t * sp.speed) % 1;
+        const inv = 1 - lifeU; // 1 = na zewnątrz, 0 = wciągnięte do środka
+        const ang = sp.baseAng + lifeU * 3.8;
+        const radX = rx * (0.14 + inv * 1.35);
+        const radY = ry * (0.14 + inv * 1.45);
+        const px = bh.x + Math.cos(ang) * radX;
+        const py = bh.y + Math.sin(ang) * radY - inv * 18 * df;
+        const alpha = Math.sin(lifeU * Math.PI) * Math.min(1, bh.scale);
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = Math.max(0, alpha * 0.9);
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1.2, sp.size * (0.4 + inv * 0.7) * df), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function getBlackHoleMenuLayout() {
+      const bh = gameState.blackHole;
+      const t = Math.max(0, Math.min(1, bh.menuExpandT));
+      const ease = bh.phase === "closing_menu"
+        ? (t * t * (3 - 2 * t))
+        : (1 - Math.pow(1 - t, 3));
+
+      const targetX = WORLD_W / 2;
+      const targetY = 356;
+      const targetR = 286;
+
+      const cx = bh.x + (targetX - bh.x) * ease;
+      const cy = bh.y + (targetY - bh.y) * ease;
+      const r = 34 + (targetR - 34) * ease;
+
+      const closeBtn = { x: cx + 210, y: cy - 208, r: 23 };
+      const closePill = { x: cx - 96, y: cy + 196, w: 192, h: 38 };
+
+      const btnW = 198;
+      const btnH = 54;
+      const gapX = 18;
+      const rowY1 = cy - 118;
+      const rowY2 = cy - 42;
+      const rowY3 = cy + 34;
+
+      const destButtons = [
+        { ...BLACK_HOLE_DESTINATIONS[0], x: cx - btnW - gapX / 2, y: rowY1, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[1], x: cx + gapX / 2,        y: rowY1, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[2], x: cx - btnW - gapX / 2, y: rowY2, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[3], x: cx + gapX / 2,        y: rowY2, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[4], x: cx - btnW / 2,        y: rowY3, w: btnW, h: btnH }
+      ];
+
+      return { cx, cy, r, ease, closeBtn, closePill, destButtons };
+    }
+
+    function renderBlackHoleMenuOverlay() {
+      const bh = gameState.blackHole;
+      if (!isBlackHoleMenuActive() || bh.menuExpandT <= 0.005) return;
+
+      const layout = getBlackHoleMenuLayout();
+      const { cx, cy, r, ease, closeBtn, closePill, destButtons } = layout;
+      const t = gameState.time;
+
+      ctx.save();
+      // Delikatne przyciemnienie kadru
+      ctx.fillStyle = `rgba(9, 2, 18, ${0.52 * ease})`;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Zewnętrzny złoty przerywany pierścień
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-t * 0.28);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.90 * ease})`;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([12, 9]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 11 * ease, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Magentowo-fioletowy tunel Hokus-Pokus wypełniający okrągłe okno portalu
+      ctx.save();
+      ctx.shadowColor = "rgba(232, 28, 255, 0.65)";
+      ctx.shadowBlur = 32 * ease;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#160327";
+      ctx.fill();
+      ctx.restore();
+
+      drawHokusPokusVortexInterior(cx, cy, r, r, t);
+
+      // Lekkie czytelne przyciemnienie centralnej strefy, żeby przyciski były super kontrastowe
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, r - 2), 0, Math.PI * 2);
+      ctx.clip();
+      const readShade = ctx.createRadialGradient(cx, cy, 20, cx, cy, r);
+      readShade.addColorStop(0, "rgba(9, 2, 18, 0.56)");
+      readShade.addColorStop(0.68, "rgba(22, 3, 39, 0.34)");
+      readShade.addColorStop(1, "rgba(22, 3, 39, 0.08)");
+      ctx.fillStyle = readShade;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      // Zawartość panelu wyboru lokacji
+      const contentAlpha = Math.max(0, Math.min(1, (ease - 0.32) / 0.68));
+      if (contentAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = contentAlpha;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.font = "800 18px Inter, sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+        ctx.shadowBlur = 8;
+        ctx.fillText("🌀 CZARNA DZIURA — PORTAL", cx, cy - 216);
+        ctx.shadowBlur = 0;
+
+        ctx.font = "600 12px Inter, sans-serif";
+        ctx.fillStyle = "#f5d0fe";
+        ctx.fillText("Wskocz do wiru i przenieś się w dowolny zakątek Syberii!", cx, cy - 190);
+
+        for (const btn of destButtons) {
+          const isCurrent = gameState.scene === btn.key;
+          const isHov = !isCurrent && bh.hoveredScene === btn.key;
+
+          ctx.save();
+          if (isCurrent) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
+          } else if (isHov) {
+            ctx.fillStyle = "rgba(219, 39, 119, 0.92)";
+            ctx.strokeStyle = "#fde047";
+            ctx.shadowColor = "rgba(253, 224, 71, 0.55)";
+            ctx.shadowBlur = 14;
+          } else {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+            ctx.strokeStyle = "rgba(244, 114, 182, 0.78)";
+          }
+          ctx.lineWidth = isHov ? 2.8 : 2;
+          ctx.beginPath();
+          ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 16);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          ctx.font = "800 15px Inter, sans-serif";
+          ctx.fillStyle = isCurrent ? "#cbd5e1" : "#ffffff";
+          ctx.fillText(`${btn.icon} ${btn.label}`, btn.x + btn.w / 2, btn.y + 21);
+
+          if (isCurrent) {
+            ctx.font = "800 11px Inter, sans-serif";
+            ctx.fillStyle = "#fde047";
+            ctx.fillText("📍 Tu jesteś", btn.x + btn.w / 2, btn.y + 40);
+          } else {
+            ctx.font = "600 11px Inter, sans-serif";
+            ctx.fillStyle = isHov ? "#fef08a" : "#f0abfc";
+            ctx.fillText(btn.sub + " →", btn.x + btn.w / 2, btn.y + 40);
+          }
+          ctx.restore();
+        }
+
+        // Dolny przycisk "✕ Zamknij"
+        const hovClose = bh.hoveredClose;
+        ctx.save();
+        ctx.fillStyle = hovClose ? "#db2777" : "rgba(15, 23, 42, 0.88)";
+        ctx.strokeStyle = hovClose ? "#fde047" : "#f472b6";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(closePill.x, closePill.y, closePill.w, closePill.h, 19);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = "800 14px Inter, sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("✕ Zamknij dziurę", closePill.x + closePill.w / 2, closePill.y + closePill.h / 2 + 1);
+        ctx.restore();
+
+        ctx.restore();
+      }
+      ctx.restore(); // koniec clip
+
+      // Różowa neonowa obwódka portalu
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Górny prawy przycisk "✕"
+      if (ease > 0.45) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (ease - 0.45) / 0.55);
+        ctx.fillStyle = bh.hoveredClose ? "#db2777" : "#0f172a";
+        ctx.strokeStyle = bh.hoveredClose ? "#fde047" : "#f472b6";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(closeBtn.x, closeBtn.y, closeBtn.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 18px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✕", closeBtn.x, closeBtn.y + 1);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function updateBlackHoleMenuHover(x, y) {
+      const bh = gameState.blackHole;
+      bh.hoveredScene = null;
+      bh.hoveredClose = false;
+      if (bh.phase !== "menu_open") {
+        canvas.style.cursor = "default";
+        return;
+      }
+      const layout = getBlackHoleMenuLayout();
+      if (
+        Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 5 ||
+        inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)
+      ) {
+        bh.hoveredClose = true;
+        canvas.style.cursor = "pointer";
+        return;
+      }
+      for (const btn of layout.destButtons) {
+        if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
+          if (btn.key !== gameState.scene) {
+            bh.hoveredScene = btn.key;
+            canvas.style.cursor = "pointer";
+          } else {
+            canvas.style.cursor = "default";
+          }
+          return;
+        }
+      }
+      canvas.style.cursor = Math.hypot(x - layout.cx, y - layout.cy) > layout.r + 12 ? "pointer" : "default";
+    }
+
+    function handleBlackHoleMenuClick(x, y) {
+      const bh = gameState.blackHole;
+      if (bh.phase !== "menu_open") return;
+      const layout = getBlackHoleMenuLayout();
+
+      if (
+        Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 6 ||
+        inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h) ||
+        Math.hypot(x - layout.cx, y - layout.cy) > layout.r + 14
+      ) {
+        closeBlackHoleMenu();
+        return;
+      }
+
+      for (const btn of layout.destButtons) {
+        if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
+          if (btn.key !== gameState.scene) {
+            travelViaBlackHole(btn.key, { reuseOpenHole: true });
+          }
+          return;
+        }
+      }
     }
 
     function renderOverlayEffects() {
@@ -4118,6 +6860,8 @@
 
       renderActiveSpeechBubble();
       renderSmartCursorTooltip();
+      renderBellyInventoryOverlay();
+      renderBlackHoleMenuOverlay();
       renderDevOverlayOnCanvas();
     }
 
@@ -4130,6 +6874,7 @@
       }
 
       renderSceneBackgroundAndProps();
+      drawGroundBlackHolePortal();
       renderPanther();
       renderOverlayEffects();
 
@@ -4184,15 +6929,44 @@
         return;
       }
 
+      // Gdy otwarte jest menu portalu czarnej dziury, kliknięcia trafiają wyłącznie do niego
+      if (isBlackHoleMenuActive()) {
+        if (!isRightClick) {
+          handleBlackHoleMenuClick(x, y);
+        } else {
+          closeBlackHoleMenu();
+        }
+        return;
+      }
+
+      // Gdy okrągły ekwipunek w brzuchu jest otwarty, kliknięcia trafiają wyłącznie do niego
+      if (isBellyInventoryActive()) {
+        if (!isRightClick) {
+          handleBellyInventoryClick(x, y);
+        } else {
+          closeBellyInventory(false);
+        }
+        return;
+      }
+
       if (isAnyCinematicPlaying()) return;
 
       if (isRightClick || gameState.lookMode) {
         const hs = findHotspotAt(x, y);
         if (hs && hs.look) {
           say("Różowa Pantera", hs.look);
+        } else if (isPointInPantherBelly(x, y)) {
+          say("Różowa Pantera", "Mój niezawodny kreskówkowy brzuch — zmieści się tu nawet mamut, kilof i mały fortepian!");
         } else {
           say("Różowa Pantera", "Nic nadzwyczajnego... ale warto rozglądać się dalej!");
         }
+        return;
+      }
+
+      // Kliknięcie w brzuch Pantery (tylko jeśli pod kursorem nie ma ważniejszego hotspotu sceny)
+      if (!findHotspotAt(x, y) && isPointInPantherBelly(x, y)) {
+        clearDialogChoices();
+        toggleBellyInventory();
         return;
       }
 
@@ -4310,8 +7084,13 @@
           }
           return;
         }
+        if (inBox(x, y, 794, 578, 88, 54)) {
+          p.targetX = 745; p.targetFeetY = 628;
+          gameState.krater.pendingAction = "nail_pile";
+          return;
+        }
         if (inBox(x, y, 880, 385, 150, 240)) {
-          p.targetX = 835; p.targetFeetY = 630;
+          p.targetX = 765; p.targetFeetY = 632;
           gameState.krater.pendingAction = "npc_researcher";
           return;
         }
@@ -4363,19 +7142,41 @@
       gameState.pointer.x = x;
       gameState.pointer.y = y;
       gameState.pointer.inside = true;
+      if (isBlackHoleMenuActive()) {
+        gameState.hoveredHotspot = null;
+        updateBlackHoleMenuHover(x, y);
+        return;
+      }
+      if (isBellyInventoryActive()) {
+        gameState.hoveredHotspot = null;
+        updateBellyInventoryHover(x, y);
+        return;
+      }
       gameState.hoveredHotspot = findHotspotAt(x, y);
       if (window.__DEV_BOX__.pickerActive) {
         canvas.style.cursor = "crosshair";
       } else {
-        canvas.style.cursor = (!isAnyCinematicPlaying() && gameState.hoveredHotspot) ? "pointer" : "default";
+        const onBelly = !gameState.hoveredHotspot && isPointInPantherBelly(x, y);
+        canvas.style.cursor = (!isAnyCinematicPlaying() && (gameState.hoveredHotspot || onBelly)) ? "pointer" : "default";
       }
     });
 
     canvas.addEventListener("mouseleave", () => {
       gameState.pointer.inside = false;
       gameState.hoveredHotspot = null;
+      gameState.bellyInv.hoveredId = null;
+      gameState.bellyInv.hoveredBtn = null;
+      gameState.blackHole.hoveredScene = null;
+      gameState.blackHole.hoveredClose = false;
       canvas.style.cursor = "default";
     });
+
+    canvas.addEventListener("wheel", (ev) => {
+      if (isBellyInventoryActive() && gameState.inventory.length > 6) {
+        ev.preventDefault();
+        gameState.bellyInv.ringOffset += ev.deltaY * 0.0025;
+      }
+    }, { passive: false });
 
     canvas.addEventListener("click", (ev) => {
       handleCanvasPointer(ev.clientX, ev.clientY, false);
@@ -4384,6 +7185,20 @@
     canvas.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
       handleCanvasPointer(ev.clientX, ev.clientY, true);
+    });
+
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        if (isBlackHoleMenuActive()) {
+          closeBlackHoleMenu();
+        } else if (isBellyInventoryActive()) {
+          closeBellyInventory(false);
+        } else if (gameState.pdaOpen) {
+          togglePdaModal();
+        } else if (window.__DEV_BOX__.panelOpen) {
+          toggleDevPanel();
+        }
+      }
     });
 
     // =========================================================================
