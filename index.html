@@ -330,6 +330,7 @@
     const GITHUB_REPO    = "irkuck-engine-assets";
     const GITHUB_BRANCH  = "main";
     const VIDEO_FILENAME = "gemini_generated_video_d488ffbf.mp4";
+    const OSADA_VIDEO_FILENAME = "osada_mamut_wyciaganie.mp4";
 
     function getAssetUrls(filename) {
       return [
@@ -1358,7 +1359,7 @@
       if (gameState.scene === "krater" && gameState.krater.digStage !== "idle") return true;
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
-        if (st === "inspect_mound" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
+        if (st === "inspect_mound" || st === "video_pull" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
           return true;
         }
       }
@@ -2065,7 +2066,7 @@
     }
 
     // =========================================================================
-    // 10. CUTSCENKA WIDEO — PODRÓŻ POCIĄGIEM NA SYBERIĘ
+    // 10. CUTSCENKI WIDEO (POCIĄG + WYCIĄGANIE MAMUTA W 4. OSADZIE)
     // =========================================================================
     const cutsceneOverlay = document.getElementById("cutsceneOverlay");
     const trainVideo = document.getElementById("trainVideo");
@@ -2073,6 +2074,9 @@
     const btnToggleMute = document.getElementById("btnToggleMute");
     let videoUrlIdx = 0;
     let cutsceneActive = false;
+    let cutsceneOnFinish = null;
+    let cutsceneOnFallback = null;
+    let cutsceneLoadTimeout = null;
 
     function updateMuteButtonUI() {
       btnToggleMute.textContent = trainVideo.muted ? "🔇 Wyciszony" : "🔊 Dźwięk";
@@ -2083,12 +2087,34 @@
       updateMuteButtonUI();
     }
 
-    function playTrainCutscene() {
+    function clearCutscenePlayer() {
+      if (cutsceneLoadTimeout !== null) {
+        clearTimeout(cutsceneLoadTimeout);
+        cutsceneLoadTimeout = null;
+      }
+      cutsceneActive = false;
+      trainVideo.pause();
+      trainVideo.oncanplay = null;
+      trainVideo.onended = null;
+      trainVideo.onerror = null;
+      cutsceneOverlay.classList.add("hidden");
+      videoLoadingMsg.classList.add("hidden");
+      MusicEngine.resumeFromVideo();
+    }
+
+    function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback }) {
       stopGagSequence();
       MusicEngine.pauseForVideo();
-      const urls = getAssetUrls(VIDEO_FILENAME);
+      const urls = getAssetUrls(filename);
       videoUrlIdx = 0;
       cutsceneActive = true;
+      cutsceneOnFinish = onFinish || null;
+      cutsceneOnFallback = onFallback || null;
+
+      trainVideo.className = fitMode === "cover"
+        ? "w-full h-full object-cover bg-black"
+        : "w-full h-full object-contain bg-black";
+      videoLoadingMsg.textContent = loadingText || "Buforowanie animacji...";
       cutsceneOverlay.classList.remove("hidden");
       videoLoadingMsg.classList.remove("hidden");
 
@@ -2097,29 +2123,55 @@
       trainVideo.currentTime = 0;
       updateMuteButtonUI();
 
+      let canPlayFired = false;
+      const triggerFallback = () => {
+        if (!cutsceneActive) return;
+        const fb = cutsceneOnFallback;
+        cutsceneOnFinish = null;
+        cutsceneOnFallback = null;
+        clearCutscenePlayer();
+        if (typeof fb === "function") fb();
+      };
+
+      const scheduleLoadGuard = () => {
+        if (cutsceneLoadTimeout !== null) clearTimeout(cutsceneLoadTimeout);
+        cutsceneLoadTimeout = setTimeout(() => {
+          if (!canPlayFired && cutsceneActive) {
+            triggerFallback();
+          }
+        }, 10000);
+      };
+
       trainVideo.oncanplay = () => {
+        canPlayFired = true;
+        if (cutsceneLoadTimeout !== null) {
+          clearTimeout(cutsceneLoadTimeout);
+          cutsceneLoadTimeout = null;
+        }
         videoLoadingMsg.classList.add("hidden");
       };
 
       trainVideo.onerror = () => {
+        if (!cutsceneActive) return;
         videoUrlIdx++;
         if (videoUrlIdx < urls.length) {
           trainVideo.src = urls[videoUrlIdx];
           trainVideo.load();
           startVideoPlayback();
+          scheduleLoadGuard();
         } else {
-          videoLoadingMsg.textContent = "Nie udało się załadować wideo — przechodzę do Irkucka...";
-          setTimeout(() => finishTrainCutscene(), 1200);
+          triggerFallback();
         }
       };
 
       trainVideo.onended = () => {
-        finishTrainCutscene();
+        finishActiveCutscene();
       };
 
       trainVideo.src = urls[0];
       trainVideo.load();
       startVideoPlayback();
+      scheduleLoadGuard();
     }
 
     function startVideoPlayback() {
@@ -2133,16 +2185,80 @@
       }
     }
 
-    function finishTrainCutscene() {
+    function finishActiveCutscene() {
       if (!cutsceneActive) return;
-      cutsceneActive = false;
-      trainVideo.pause();
-      trainVideo.onended = null;
-      trainVideo.onerror = null;
-      cutsceneOverlay.classList.add("hidden");
-      videoLoadingMsg.classList.add("hidden");
-      MusicEngine.resumeFromVideo();
-      goToScene("irkuck");
+      const doneCb = cutsceneOnFinish;
+      cutsceneOnFinish = null;
+      cutsceneOnFallback = null;
+      clearCutscenePlayer();
+      if (typeof doneCb === "function") doneCb();
+    }
+
+    function finishTrainCutscene() {
+      finishActiveCutscene();
+    }
+
+    function playTrainCutscene() {
+      playVideoCutscene({
+        filename: VIDEO_FILENAME,
+        loadingText: "Buforowanie animacji pociągu...",
+        fitMode: "contain",
+        onFinish: () => goToScene("irkuck"),
+        onFallback: () => goToScene("irkuck")
+      });
+    }
+
+    function startOsadaCanvasPullFallback() {
+      if (gameState.scene !== "osada") return;
+      const os = gameState.osada;
+      const p = gameState.pantera;
+      os.stage = "pull_1";
+      os.stageTimer = 0;
+      os.burstMask = 0;
+      gameState.cameraShake = 6;
+      p.recoilX = -14;
+      updateGagBadgeUI();
+      spawnSnowBurst(os.moundX - 20, os.moundY + 25, 24, 0.9);
+      spawnFloatingText("SZARP!", os.moundX - 25, os.moundY - 45, "#38bdf8", 32, 1.4);
+      say("Różowa Pantera", "Raz!! O rany, ale się mocno zaklinowałeś, przyjacielu!");
+    }
+
+    function finishOsadaMammothVideo() {
+      if (gameState.scene !== "osada") return;
+      const os = gameState.osada;
+      const p = gameState.pantera;
+      os.awakened = true;
+      os.flashAlpha = 0.18;
+      os.stageTimer = 0;
+      os.burstMask = 0;
+      p.x = OSADA_TALK_PANTHER_X;
+      p.feetY = OSADA_TALK_PANTHER_Y;
+      p.targetX = OSADA_TALK_PANTHER_X;
+      p.targetFeetY = OSADA_TALK_PANTHER_Y;
+      p.facingLeft = false;
+      p.lean = 0;
+      p.recoilX = 0;
+      os.mammothX = os.landX;
+      os.mammothFeetY = os.landY;
+      os.stage = "talking";
+      os.dialogIndex = 0;
+      updateGagBadgeUI();
+      showOsadaDialogStep(0);
+    }
+
+    function playOsadaMammothCutscene() {
+      const os = gameState.osada;
+      os.stage = "video_pull";
+      os.stageTimer = 0;
+      os.burstMask = 0;
+      updateGagBadgeUI();
+      playVideoCutscene({
+        filename: OSADA_VIDEO_FILENAME,
+        loadingText: "Ładowanie scenki z Mamutem...",
+        fitMode: "cover",
+        onFinish: finishOsadaMammothVideo,
+        onFallback: startOsadaCanvasPullFallback
+      });
     }
 
     // =========================================================================
@@ -2247,10 +2363,9 @@
 
     function goToScene(sceneKey) {
       if (cutsceneActive) {
-        cutsceneActive = false;
-        trainVideo.pause();
-        cutsceneOverlay.classList.add("hidden");
-        MusicEngine.resumeFromVideo();
+        cutsceneOnFinish = null;
+        cutsceneOnFallback = null;
+        clearCutscenePlayer();
       }
 
       stopGagSequence();
@@ -3110,14 +3225,7 @@
         } else if (os.stage === "inspect_mound") {
           os.stageTimer += dt;
           if (os.stageTimer >= 2.1) {
-            os.stage = "pull_1";
-            os.stageTimer = 0;
-            os.burstMask = 0;
-            gameState.cameraShake = 6;
-            p.recoilX = -14;
-            spawnSnowBurst(os.moundX - 20, os.moundY + 25, 24, 0.9);
-            spawnFloatingText("SZARP!", os.moundX - 25, os.moundY - 45, "#38bdf8", 32, 1.4);
-            say("Różowa Pantera", "Raz!! O rany, ale się mocno zaklinowałeś, przyjacielu!");
+            playOsadaMammothCutscene();
           }
         } else if (os.stage === "pull_1") {
           os.stageTimer += dt;
@@ -3745,7 +3853,7 @@
         } else if (os.stage === "pull_3") {
           if (os.awakened) {
             drawGroundShadow(os.landX, os.landY, 92, 0.35);
-            drawGroundedSpriteEx("mamut", 0, 0, os.landX, os.landY, 255, { flipX: true });
+            drawGroundedSpriteEx("mamut", 3, 0, os.landX, os.landY, 255, { flipX: false });
           }
           const u = Math.min(1, os.stageTimer / 2.2);
           const cx = (os.moundX - 30) + (os.landX - 70 - (os.moundX - 30)) * Math.min(1, u * 1.15);
@@ -3755,7 +3863,7 @@
         } else if (os.stage === "talking") {
           const bMam = getSpeakerTalkBounce("Mamut");
           drawGroundShadow(os.landX, os.landY, 92, 0.35);
-          drawGroundedSpriteEx("mamut", 0, 0, os.landX, os.landY, 255, { flipX: true, scaleY: 1 + bMam });
+          drawGroundedSpriteEx("mamut", 3, 0, os.landX, os.landY, 255, { flipX: false, scaleY: 1 + bMam });
         } else if (os.stage === "pocketing") {
           const u = os.pocketProgress;
           const e = u * u * (3 - 2 * u);
@@ -3763,8 +3871,8 @@
           const mx = os.landX + (p.x + 15 - os.landX) * e;
           const my = (os.landY - 110) + (p.feetY - 105 - (os.landY - 110)) * e - Math.sin(u * Math.PI) * 120;
           const mScale = Math.max(0.05, 1 - Math.pow(u, 1.3) * 0.95);
-          drawGroundedSpriteEx("mamut", 0, 0, mx, my, 255, {
-            flipX: true,
+          drawGroundedSpriteEx("mamut", 3, 0, mx, my, 255, {
+            flipX: false,
             scale: mScale,
             anchorCenter: true
           });
