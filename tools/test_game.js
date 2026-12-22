@@ -60,7 +60,7 @@ async function runTests() {
 
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
-    await page.waitForFunction(() => window.gameState && window.gameState.loaded === true, null, { timeout: 35000 });
+    await page.waitForFunction(() => (typeof gameState !== "undefined" && gameState.loaded === true) || (window.gameState && window.gameState.loaded === true), null, { timeout: 35000 });
     await page.waitForTimeout(500);
 
     const autoTest = await page.evaluate(() => {

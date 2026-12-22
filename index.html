@@ -1,0 +1,4305 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Irkuck — Silnik Teatralny | Różowa Pantera: Ekspedycja Syberia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #060913;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+    .nav-btn {
+      transition: all 0.18s ease;
+    }
+    .nav-btn:active {
+      transform: scale(0.95);
+    }
+    .nav-btn-active {
+      background: linear-gradient(135deg, #ec4899, #be185d);
+      color: #ffffff;
+      border-color: rgba(244, 114, 182, 0.75);
+      box-shadow: 0 4px 16px rgba(236, 72, 153, 0.35);
+    }
+    .nav-btn-idle {
+      background-color: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      border-color: rgba(71, 85, 105, 0.65);
+    }
+    .nav-btn-idle:hover {
+      background-color: rgba(51, 65, 85, 0.95);
+    }
+    .nav-btn-film {
+      background: linear-gradient(135deg, #4f46e5, #3730a3);
+      color: #ffffff;
+      border-color: rgba(129, 140, 248, 0.6);
+    }
+    .nav-btn-film:hover {
+      background: linear-gradient(135deg, #6366f1, #4338ca);
+    }
+    .nav-btn-pda {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+    .nav-btn-pda:hover {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    }
+    .nav-btn-dev {
+      background: linear-gradient(135deg, #334155, #1e293b);
+      color: #fde047;
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+    .nav-btn-dev:hover {
+      background: linear-gradient(135deg, #475569, #334155);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.35; transform: translateX(0); }
+      50% { opacity: 1; transform: translateX(3px); }
+    }
+    .advance-hint {
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+  </style>
+  <!-- Wczesna Czarna Skrzynka: łapie błędy już na etapie ładowania skryptu -->
+  <script>
+    window.__DEV_BOX__ = {
+      errors: [],
+      warnings: [],
+      assetStatus: {},
+      pickedPoints: [],
+      lastAutoTest: null,
+      pickerActive: false,
+      showGrid: false,
+      panelOpen: false
+    };
+
+    window.addEventListener("error", function (ev) {
+      window.__DEV_BOX__.errors.push({
+        time: new Date().toLocaleTimeString(),
+        msg: ev.message || "Nieznany błąd JS",
+        loc: (ev.lineno ? ("linia " + ev.lineno + (ev.colno ? ":" + ev.colno : "")) : "brak linii")
+      });
+      if (typeof window.updateDevBadgeUI === "function") window.updateDevBadgeUI();
+    });
+
+    window.addEventListener("unhandledrejection", function (ev) {
+      var reason = ev.reason ? (ev.reason.message || String(ev.reason)) : "Unhandled Promise Rejection";
+      window.__DEV_BOX__.errors.push({
+        time: new Date().toLocaleTimeString(),
+        msg: "Promise: " + reason,
+        loc: "async"
+      });
+      if (typeof window.updateDevBadgeUI === "function") window.updateDevBadgeUI();
+    });
+
+    (function () {
+      var origErr = console.error;
+      var origWarn = console.warn;
+      console.error = function () {
+        try {
+          var txt = Array.prototype.slice.call(arguments).map(function (a) {
+            return typeof a === "object" ? JSON.stringify(a) : String(a);
+          }).join(" ");
+          window.__DEV_BOX__.errors.push({ time: new Date().toLocaleTimeString(), msg: txt.slice(0, 220), loc: "console.error" });
+          if (typeof window.updateDevBadgeUI === "function") window.updateDevBadgeUI();
+        } catch (_) {}
+        if (origErr) origErr.apply(console, arguments);
+      };
+      console.warn = function () {
+        try {
+          var txt = Array.prototype.slice.call(arguments).map(function (a) {
+            return typeof a === "object" ? JSON.stringify(a) : String(a);
+          }).join(" ");
+          window.__DEV_BOX__.warnings.push({ time: new Date().toLocaleTimeString(), msg: txt.slice(0, 220) });
+        } catch (_) {}
+        if (origWarn) origWarn.apply(console, arguments);
+      };
+    })();
+  </script>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start py-3 px-2 sm:px-4 bg-[#060913] text-slate-100">
+
+  <!-- Główny kontener aplikacji -->
+  <div class="w-full max-w-5xl flex flex-col gap-3">
+
+    <!-- Górny panel nawigacji -->
+    <header class="w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl">
+      <div class="flex items-start sm:items-center justify-between gap-2 mb-3">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <div class="text-2xl sm:text-3xl leading-none select-none">🐾</div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
+              Różowa Pantera: Ekspedycja Syberia
+            </h1>
+            <p id="sceneSubtitle" class="text-xs sm:text-sm font-medium text-sky-400 truncate">
+              Prolog — Przytulny Pokój Różowej Pantery
+            </p>
+          </div>
+        </div>
+
+        <!-- PDA, Muzyka i Czarna Skrzynka Dev -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-pda" onclick="togglePdaModal()" title="PDA Podróżnika (Zadania i Encyklopedia)" class="nav-btn nav-btn-pda border rounded-full px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1">
+            <span>📱</span><span class="hidden sm:inline">PDA</span>
+          </button>
+          <button id="btn-music" onclick="toggleMusic()" title="Włącz / wycisz muzykę klimatyczną" class="nav-btn nav-btn-idle border rounded-full px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold flex items-center gap-1">
+            <span id="musicIcon">🎵</span><span id="musicLabel" class="hidden sm:inline">Muzyka</span>
+          </button>
+          <button id="btn-dev" onclick="toggleDevPanel()" title="Czarna Skrzynka: Auto-Test, Celownik X/Y i Raport dla AI" class="relative nav-btn nav-btn-dev border rounded-full px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1">
+            <span>🛠️</span><span class="hidden sm:inline">Dev</span>
+            <span id="devErrBadge" class="hidden absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] font-extrabold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center border border-slate-950">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Przyciski scen i narzędzi -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-salon"  onclick="goToScene('salon')"  class="nav-btn nav-btn-active border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">🏠 Pokój</button>
+        <button id="btn-film"   onclick="playTrainCutscene()" class="nav-btn nav-btn-film   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">🚂 Film</button>
+        <button id="btn-irkuck" onclick="goToScene('irkuck')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">1. Irkuck</button>
+        <button id="btn-jakuck" onclick="goToScene('jakuck')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">2. Jakuck</button>
+        <button id="btn-krater" onclick="goToScene('krater')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">3. Krater</button>
+        <button id="btn-osada"  onclick="goToScene('osada')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">4. Osada</button>
+        <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
+        <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
+      </div>
+    </header>
+
+    <!-- Scena teatralna (Canvas 16:9 + Nakładki UI) -->
+    <main class="relative w-full aspect-video bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl select-none">
+      <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+      <!-- Kieszeń Pantery (ekwipunek) -->
+      <div id="inventoryBar" class="hidden absolute top-2 left-2 z-20 flex items-center gap-1.5 bg-slate-950/85 backdrop-blur-md border border-pink-500/40 rounded-xl px-2.5 py-1.5 max-w-[78%] overflow-x-auto shadow-lg">
+        <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-pink-300 mr-0.5 shrink-0">Kieszeń:</span>
+        <div id="inventoryItems" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <!-- Pasek aktywnego Celownika X/Y -->
+      <div id="pickerModeBar" class="hidden absolute top-2 right-2 z-25 flex items-center gap-1.5 bg-amber-500/95 text-slate-950 border border-amber-200 rounded-xl px-2.5 py-1.5 text-xs font-extrabold shadow-lg">
+        <span>🎯 Klikaj punkty X/Y</span>
+        <button onclick="copyDevReport(true)" class="bg-slate-950 text-amber-300 hover:bg-slate-800 rounded-lg px-2 py-0.5 text-[11px]">📋 Kopiuj</button>
+        <button onclick="toggleCoordPicker(false)" class="bg-slate-950/20 hover:bg-slate-950/35 text-slate-950 rounded-lg px-2 py-0.5 text-[11px]">✕</button>
+      </div>
+
+      <!-- Pigułka aktywnego przedmiotu / trybu Obejrzyj -->
+      <div id="selectedItemBadge" class="hidden absolute bottom-2 left-2 z-20 flex items-center gap-2 bg-pink-600/95 text-white border border-pink-300/70 rounded-xl px-3 py-1.5 text-xs font-bold shadow-lg">
+        <span id="selectedItemText">Wybrano przedmiot</span>
+        <button onclick="clearSelectedItem()" class="bg-black/25 hover:bg-black/40 rounded-md px-1.5 py-0.5 text-[11px]">✕</button>
+      </div>
+
+      <!-- Informacja o aktywnej scence komediowej -->
+      <div id="gagActiveBadge" class="hidden absolute bottom-2 right-2 z-20 flex items-center gap-1.5 bg-slate-950/85 text-amber-300 border border-amber-400/50 rounded-xl px-3 py-1 text-xs font-bold shadow-lg pointer-events-none">
+        <span>🎬</span><span>Trwa scenka...</span>
+      </div>
+
+      <!-- Przyciski powtórki scenek w Osadzie / Kraterze -->
+      <button id="replayOsadaBtn" onclick="replayOsadaSequence()" class="hidden absolute top-2 right-2 z-20 bg-slate-900/85 hover:bg-pink-600 text-white border border-slate-600/80 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
+        ↺ Powtórz scenkę
+      </button>
+      <button id="replayKraterBtn" onclick="replayKraterSequence()" class="hidden absolute top-2 right-2 z-20 bg-slate-900/85 hover:bg-pink-600 text-white border border-slate-600/80 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
+        ↺ Powtórz wykopki
+      </button>
+
+      <!-- Ekran ładowania zasobów z GitHuba -->
+      <div id="loadingOverlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center">
+        <div class="text-3xl mb-3">🐾❄️🚂🦣</div>
+        <h2 class="text-lg sm:text-xl font-bold text-white mb-1">Irkuck — Silnik Teatralny</h2>
+        <p id="loadingStatus" class="text-xs sm:text-sm text-sky-300 mb-4">Łączenie z repozytorium GitHub...</p>
+        <div class="w-full max-w-xs h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+          <div id="loadingBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-all duration-200"></div>
+        </div>
+        <p id="loadingCounter" class="text-xs text-slate-400 mt-2">0 / 12</p>
+      </div>
+
+      <!-- Nakładka PDA Pantery -->
+      <div id="pdaOverlay" class="hidden absolute inset-0 z-35 bg-slate-950/90 backdrop-blur-md p-3 sm:p-5 flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between border-b border-sky-500/30 pb-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">📱</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-sky-300 tracking-wide uppercase">PDA Różowej Pantery — Ekspedycja Syberia</h3>
+          </div>
+          <button onclick="togglePdaModal()" class="bg-slate-800 hover:bg-pink-600 text-white rounded-lg px-2.5 py-1 text-xs font-bold transition">Zamknij ✕</button>
+        </div>
+
+        <div class="flex gap-2 mb-3">
+          <button id="pdaTabQuests" onclick="switchPdaTab('quests')" class="bg-sky-600 text-white rounded-lg px-3 py-1 text-xs font-bold">📋 Dziennik Misji</button>
+          <button id="pdaTabEncy"   onclick="switchPdaTab('ency')"   class="bg-slate-800 text-slate-300 hover:bg-slate-700 rounded-lg px-3 py-1 text-xs font-bold">📖 Encyklopedia Syberii</button>
+        </div>
+
+        <div id="pdaContent" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs sm:text-sm"></div>
+      </div>
+
+      <!-- Nakładka Czarnej Skrzynki (🛠️ Dev Panel) -->
+      <div id="devOverlay" class="hidden absolute inset-0 z-45 bg-slate-950/95 backdrop-blur-md p-3 sm:p-4 flex flex-col overflow-hidden select-text">
+        <div class="flex items-center justify-between border-b border-amber-500/30 pb-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">🛠️</span>
+            <h3 class="text-xs sm:text-sm font-extrabold text-amber-300 tracking-wide uppercase">Czarna Skrzynka Dev — Diagnostyka dla AI</h3>
+          </div>
+          <button onclick="toggleDevPanel()" class="bg-slate-800 hover:bg-pink-600 text-white rounded-lg px-2.5 py-1 text-xs font-bold transition">Zamknij ✕</button>
+        </div>
+
+        <!-- Pasek akcji Dev -->
+        <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+          <button onclick="runAutoTest()" class="bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold transition">🧪 Auto-Test</button>
+          <button onclick="toggleCoordPicker(true)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition">🎯 Celownik X/Y</button>
+          <button id="btnToggleGrid" onclick="toggleDevGrid()" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs font-bold transition">📐 Siatka: OFF</button>
+          <button onclick="copyDevReport(false)" class="bg-pink-600 hover:bg-pink-500 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold transition">📋 Kopiuj Raport dla AI</button>
+          <button onclick="clearDevLogs()" class="bg-slate-800 hover:bg-red-700 text-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition">🗑️ Wyczyść</button>
+          <span id="devCopyToast" class="hidden text-xs font-bold text-emerald-300 ml-1">✅ Skopiowano!</span>
+        </div>
+
+        <!-- Podsumowanie + gotowy tekst raportu -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1 min-h-0 overflow-hidden">
+          <div id="devStatusList" class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 overflow-y-auto text-xs space-y-1.5"></div>
+          <div class="flex flex-col min-h-0">
+            <div class="text-[11px] font-bold text-slate-400 mb-1">Gotowy raport (możesz też zaznaczyć i skopiować ręcznie):</div>
+            <textarea id="devReportTextarea" readonly class="flex-1 w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-[11px] font-mono text-emerald-200 resize-none focus:outline-none"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nakładka wideo — Cutscenka z podróży pociągiem -->
+      <div id="cutsceneOverlay" class="hidden absolute inset-0 z-40 bg-black flex flex-col items-center justify-center">
+        <video id="trainVideo" class="w-full h-full object-contain bg-black" playsinline preload="auto"></video>
+
+        <div id="videoLoadingMsg" class="hidden absolute inset-0 flex items-center justify-center bg-black/75 text-sky-300 text-sm font-semibold pointer-events-none">
+          Buforowanie animacji pociągu...
+        </div>
+
+        <!-- Przyciski sterowania filmikiem -->
+        <div class="absolute bottom-3 right-3 z-50 flex items-center gap-2">
+          <button id="btnToggleMute" onclick="toggleVideoMute()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold shadow-lg">
+            🔊 Dźwięk
+          </button>
+          <button onclick="finishTrainCutscene()" class="bg-pink-600/90 hover:bg-pink-500 text-white border border-pink-400/70 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-lg">
+            Pomiń ⏭️
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Dolny panel dialogowy z obsługą drzewka pytań NPC -->
+    <section id="dialogPanel" onclick="handleDialogPanelClick()" class="w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xl cursor-pointer transition hover:border-slate-700">
+      <div class="flex items-start gap-3">
+        <div id="speakerAvatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-pink-950/60 border border-pink-500/30 flex items-center justify-center text-xl sm:text-2xl shrink-0">
+          🐾
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="speakerName" class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-pink-400">
+              Różowa Pantera
+            </span>
+            <span id="dialogAdvanceHint" class="hidden text-[11px] font-semibold text-amber-300 advance-hint">
+              Kliknij, aby kontynuować ▸
+            </span>
+          </div>
+          <p id="dialogText" class="text-sm sm:text-base text-slate-100 leading-relaxed">
+            Ale przytulnie przy kominku... Zerknę do gazety na stoliku obok fotela — może na świecie dzieje się coś ciekawego?
+          </p>
+          <!-- Kontener opcji dialogowych -->
+          <div id="dialogChoices" class="hidden mt-3 flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURACJA REPOZYTORIUM GITHUB I ZASOBÓW (12 GRAFIK + 1 WIDEO)
+    // =========================================================================
+    const GITHUB_OWNER   = "tytanek17";
+    const GITHUB_REPO    = "irkuck-engine-assets";
+    const GITHUB_BRANCH  = "main";
+    const VIDEO_FILENAME = "gemini_generated_video_d488ffbf.mp4";
+
+    function getAssetUrls(filename) {
+      return [
+        `./${filename}`,
+        `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}`,
+        `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}`
+      ];
+    }
+
+    const ASSETS_CONFIG = {
+      bg_salon:       { file: "1797838926802.jpg", isSprite: false, label: "Tło: Pokój Pantery" },
+      pantera_dom:    { file: "1797838901017.png", cols: 4, rows: 3, isSprite: true,  label: "Pantera (zapas)" },
+      pantera:        { file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,  label: "Różowa Pantera" },
+      bg_irkuck:      { file: "1797751076110.jpg", isSprite: false, label: "Tło: Irkuck" },
+      chars_dworzec:  { file: "1797751629762.png", cols: 4, rows: 3, isSprite: true,  label: "Postaci: Dworzec" },
+      bg_jakuck:      { file: "1797756113441.jpg", isSprite: false, label: "Tło: Jakuck" },
+      chars_irkuck:   { file: "1797759073435.png", cols: 4, rows: 3, isSprite: true,  autoDetectRows: true, fallbackSplits: [0, 0.50, 0.71, 1.0], label: "Postaci: Jakuck" },
+      bg_krater:      { file: "1797760131055.jpg", isSprite: false, label: "Tło: Krater" },
+      chars_krater:   { file: "1797760761579.png", cols: 4, rows: 3, isSprite: true,  label: "Postaci: Krater" },
+      bg_osada_przed: { file: "1797777333004.jpg", isSprite: false, label: "Tło: Osada (przed)" },
+      bg_osada_po:    { file: "1797781311806.jpg", isSprite: false, label: "Tło: Osada (po)" },
+      mamut:          { file: "1797777334186.png", cols: 4, rows: 3, isSprite: true,  label: "Mamut" }
+    };
+
+    const ASSETS = {};
+
+    // =========================================================================
+    // 2. KLIMATYCZNA MUZYKA KULTUROWA (STYL MIDI Z GIER O RÓŻOWEJ PANTERZE)
+    // =========================================================================
+    function playSfx() {
+      // Celowo wyciszone — brak irytujących efektów dźwiękowych SFX
+    }
+
+    const MusicEngine = {
+      ctx: null,
+      masterGain: null,
+      filter: null,
+      enabled: true,
+      pausedForVideo: false,
+      started: false,
+      currentScene: "salon",
+      stepIndex: 0,
+      timerId: null,
+
+      midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      },
+
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return true;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        this.ctx = new AC();
+        this.filter = this.ctx.createBiquadFilter();
+        this.filter.type = "lowpass";
+        this.filter.frequency.value = 1650;
+        this.filter.Q.value = 0.7;
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.16;
+
+        this.filter.connect(this.masterGain);
+        this.masterGain.connect(this.ctx.destination);
+        this.started = true;
+        return true;
+      },
+
+      playNote(midi, durationSec, volume, instrument = "pluck", delaySec = 0) {
+        if (!this.ctx || !this.enabled || this.pausedForVideo || midi === null || midi === undefined) return;
+        try {
+          const now = this.ctx.currentTime + delaySec;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const freq = this.midiToFreq(midi);
+          osc.frequency.setValueAtTime(freq, now);
+
+          if (instrument === "bass") {
+            osc.type = "triangle";
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+          } else if (instrument === "balalaika") {
+            osc.type = "triangle";
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + Math.min(durationSec, 0.36));
+          } else if (instrument === "accordion") {
+            osc.type = "sine";
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.08);
+            gain.gain.linearRampToValueAtTime(volume * 0.75, now + durationSec * 0.7);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+          } else if (instrument === "vibe") {
+            osc.type = "sine";
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.018);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec * 1.15);
+          } else if (instrument === "celesta") {
+            osc.type = "sine";
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0006, now + durationSec * 1.4);
+          } else {
+            osc.type = "sine";
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+          }
+
+          osc.connect(gain);
+          gain.connect(this.filter);
+          osc.start(now);
+          osc.stop(now + durationSec * 1.5 + 0.05);
+        } catch (_) {}
+      },
+
+      TRACKS: {
+        salon: {
+          stepMs: 310,
+          bass:   [40, null, 43, null, 45, null, 46, null, 47, null, 45, null, 43, null, 39, null],
+          chords: [
+            [52, 55, 59], null, null, null, [57, 60, 64], null, null, null,
+            [59, 62, 66], null, null, null, [55, 59, 62], null, [54, 57, 63], null
+          ],
+          melody: [null, 63, 64, null, null, 66, 67, null, null, 71, 69, null, 67, null, 64, null],
+          leadInst: "vibe",
+          chordInst: "vibe",
+          leadVol: 0.16,
+          chordVol: 0.075,
+          bassVol: 0.24
+        },
+        irkuck: {
+          stepMs: 280,
+          bass:   [38, null, 45, null, 38, null, 45, null, 43, null, 38, null, 45, null, 38, null],
+          chords: [
+            null, [50, 53, 57], null, [50, 53, 57], null, [50, 53, 57], null, [50, 53, 57],
+            null, [55, 58, 62], null, [50, 53, 57], null, [52, 55, 61], null, [50, 53, 57]
+          ],
+          melody: [62, null, 65, 69, 67, null, 65, 64, 67, null, 65, 62, 61, 64, 62, null],
+          leadInst: "balalaika",
+          chordInst: "accordion",
+          leadVol: 0.19,
+          chordVol: 0.075,
+          bassVol: 0.22
+        },
+        jakuck: {
+          stepMs: 370,
+          bass:   [45, null, null, null, 40, null, null, null, 41, null, null, null, 40, null, 44, null],
+          chords: [
+            [57, 60, 64], null, null, null, [52, 57, 60], null, null, null,
+            [53, 57, 60], null, null, null, [52, 56, 59], null, null, null
+          ],
+          melody: [76, null, 72, null, 71, 69, null, null, 72, null, 69, null, 68, null, 69, null],
+          leadInst: "celesta",
+          chordInst: "accordion",
+          leadVol: 0.14,
+          chordVol: 0.07,
+          bassVol: 0.20
+        },
+        krater: {
+          stepMs: 430,
+          bass:   [36, null, null, null, 36, null, null, null, 39, null, null, null, 38, null, null, null],
+          chords: [
+            [48, 55], null, null, null, null, null, [51, 58], null,
+            [50, 55], null, null, null, [47, 53], null, null, null
+          ],
+          melody: [72, null, null, 75, null, null, 74, null, 70, null, null, 67, null, null, 71, null],
+          leadInst: "celesta",
+          chordInst: "pad",
+          leadVol: 0.13,
+          chordVol: 0.075,
+          bassVol: 0.22
+        },
+        osada: {
+          stepMs: 300,
+          bass:   [43, null, 50, null, 43, null, 50, null, 48, null, 43, null, 50, null, 43, null],
+          chords: [
+            null, [55, 58, 62], null, [55, 58, 62], null, [55, 58, 62], null, [55, 58, 62],
+            null, [60, 63, 67], null, [55, 58, 62], null, [54, 57, 62], null, [55, 58, 62]
+          ],
+          melody: [67, 70, 74, null, 72, 70, 69, null, 72, null, 70, 67, 66, 69, 67, null],
+          leadInst: "balalaika",
+          chordInst: "accordion",
+          leadVol: 0.18,
+          chordVol: 0.075,
+          bassVol: 0.22
+        }
+      },
+
+      tick() {
+        if (!this.enabled || this.pausedForVideo || !this.ctx) return;
+        const track = this.TRACKS[this.currentScene] || this.TRACKS.salon;
+        const idx = this.stepIndex % track.bass.length;
+        const dur = (track.stepMs / 1000) * 1.65;
+
+        const bassNote = track.bass[idx];
+        if (bassNote !== null && bassNote !== undefined) {
+          this.playNote(bassNote, dur * 1.25, track.bassVol, "bass");
+        }
+
+        const chord = track.chords[idx];
+        if (Array.isArray(chord)) {
+          chord.forEach((n, i) => {
+            this.playNote(n, dur * 1.1, track.chordVol, track.chordInst, i * 0.015);
+          });
+        }
+
+        const leadNote = track.melody[idx];
+        if (leadNote !== null && leadNote !== undefined) {
+          this.playNote(leadNote, dur * 0.95, track.leadVol, track.leadInst);
+        }
+
+        this.stepIndex++;
+      },
+
+      startLoop() {
+        this.stopLoop();
+        if (!this.enabled || this.pausedForVideo) return;
+        if (!this.init()) return;
+        const track = this.TRACKS[this.currentScene] || this.TRACKS.salon;
+        this.timerId = setInterval(() => this.tick(), track.stepMs);
+      },
+
+      stopLoop() {
+        if (this.timerId !== null) {
+          clearInterval(this.timerId);
+          this.timerId = null;
+        }
+      },
+
+      setScene(sceneKey) {
+        const nextScene = this.TRACKS[sceneKey] ? sceneKey : "salon";
+        if (this.currentScene === nextScene && this.timerId !== null) return;
+        this.currentScene = nextScene;
+        this.stepIndex = 0;
+        if (this.started && this.enabled && !this.pausedForVideo) {
+          this.startLoop();
+        }
+      },
+
+      unlockAndStart() {
+        if (!this.enabled || this.pausedForVideo) return;
+        if (!this.started) {
+          this.init();
+          this.startLoop();
+        } else if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+          if (this.timerId === null) this.startLoop();
+        }
+      },
+
+      pauseForVideo() {
+        this.pausedForVideo = true;
+        this.stopLoop();
+      },
+
+      resumeFromVideo() {
+        this.pausedForVideo = false;
+        if (this.enabled && this.started) {
+          this.startLoop();
+        }
+      },
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.init();
+          if (!this.pausedForVideo) this.startLoop();
+        } else {
+          this.stopLoop();
+        }
+        updateMusicButtonUI();
+      }
+    };
+
+    function updateMusicButtonUI() {
+      const icon = document.getElementById("musicIcon");
+      const label = document.getElementById("musicLabel");
+      const btn = document.getElementById("btn-music");
+      if (MusicEngine.enabled) {
+        icon.textContent = "🎵";
+        label.textContent = "Muzyka";
+        btn.classList.remove("opacity-60");
+      } else {
+        icon.textContent = "🔇";
+        label.textContent = "Cisza";
+        btn.classList.add("opacity-60");
+      }
+    }
+
+    function toggleMusic() {
+      MusicEngine.toggle();
+    }
+
+    document.addEventListener("pointerdown", () => {
+      MusicEngine.unlockAndStart();
+    }, { passive: true });
+
+    // =========================================================================
+    // 3. DIALOGI I ENCYKLOPEDIA PDA
+    // =========================================================================
+    const OSADA_DIALOG_SCRIPT = [
+      { speaker: "Różowa Pantera", text: "Kupa lat, przyjacielu! Nie widziałem Cię wieki — ale się tu głęboko zakopałeś!" },
+      { speaker: "Mamut",          text: "TRUUUU... Kupa lat, Różowa Pantero! Uff, ależ mnie zasypało — myślałem, że będę tu stał do kolejnej epoki lodowcowej!" },
+      { speaker: "Różowa Pantera", text: "Co słychać w tej mroźnej krainie? Nie zmarzłeś za bardzo pod tą zaspą?" },
+      { speaker: "Mamut",          text: "Trochę mi trąbę przewiało, ale czuję się jak nowo narodzony! A co Ciebie sprowadza aż na Syberię?" },
+      { speaker: "Różowa Pantera", text: "Trafiłem na trop tajemniczego meteorytu i będziesz mi bardzo potrzebny, przyjacielu! Pomożesz mi go wykopać?" },
+      { speaker: "Mamut",          text: "Jasna sprawa, zawsze możesz na mnie liczyć! Tylko... jak mnie ze sobą zabierzesz? Nie zmieszczę się na sanki!" },
+      { speaker: "Różowa Pantera", text: "Starym kreskówkowym sposobem! Wskakuj do mojej kieszeni — mam tam jeszcze mnóstwo miejsca obok gumowej kaczuszki!" }
+    ];
+
+    const ENCYCLOPEDIA_ENTRIES = [
+      {
+        id: "transsib",
+        scene: "salon",
+        title: "🚂 Kolej Transsyberyjska",
+        body: "Najdłuższa linia kolejowa świata (ponad 9288 km!). Podróż z Moskwy aż na daleki wschód trwa cały tydzień — choć Różowa Pantera zdecydowanie nie poleca jazdy na dachu w śnieżycy."
+      },
+      {
+        id: "irkuck",
+        scene: "irkuck",
+        title: "🏙️ Irkuck — Brama nad Bajkał",
+        body: "Historyczne miasto w sercu Syberii, położone tuż obok najgłębszego jeziora świata — Bajkału. Słynne z pięknych drewnianych domów z rzeźbionymi okiennicami."
+      },
+      {
+        id: "jakuck",
+        scene: "jakuck",
+        title: "❄️ Jakuck — Najzimniejsze Miasto",
+        body: "Stolica Jakucji zbudowana w całości na wiecznej zmarzlinie. Zimą temperatury spadają tu poniżej -45°C, a tutejsze psy husky czują się wtedy jak w raju!"
+      },
+      {
+        id: "krater",
+        scene: "krater",
+        title: "☄️ Tajemniczy Meteoryt Syberyjski",
+        body: "Syberia słynie z kosmicznych przybyszów (jak słynny bolid tunguski z 1908 r.). Nasz meteoryt nadal lekko się żarzy i jest twardszy niż najtwardsza skała."
+      },
+      {
+        id: "mamut",
+        scene: "osada",
+        title: "🦣 Mamut Włochaty",
+        body: "Pradawny kuzyn słonia z epoki lodowcowej, którego szczątki odnajduje się właśnie w syberyjskiej wiecznej zmarzlinie. Nasz przyjaciel przetrwał w zaspie i ma siłę stu traperów!"
+      }
+    ];
+
+    const SCENE_META = {
+      salon:  { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",       btnId: "btn-salon"  },
+      irkuck: { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",             btnId: "btn-irkuck" },
+      jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                btnId: "btn-jakuck" },
+      krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",        btnId: "btn-krater" },
+      osada:  { subtitle: "Finał — Syberyjska Osada i Spotkanie z Mamutem", btnId: "btn-osada"  }
+    };
+
+    // =========================================================================
+    // 4. STAN GRY (GAME STATE) + SYSTEM SPOKOJNYCH MIKRO-ANIMACJI NPC (7-10s)
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const WORLD_W = 1280;
+    const WORLD_H = 720;
+
+    const OSADA_PULL_X         = 875;
+    const OSADA_PULL_Y         = 510;
+    const OSADA_TALK_PANTHER_X = 755;
+    const OSADA_TALK_PANTHER_Y = 605;
+
+    const NPC_IDLE_ACTIONS = ["shiver", "rub_hands", "stomp"];
+
+    function createNpcIdleSlot(scene, x, feetY, headOffsetY, initialDelay) {
+      return {
+        scene,
+        x,
+        feetY,
+        headOffsetY,
+        cooldown: initialDelay,
+        activeAction: null,
+        elapsed: 0,
+        duration: 1.25,
+        stepMask: 0
+      };
+    }
+
+    const gameState = {
+      loaded: false,
+      scene: "salon",
+      visitedScenes: { salon: true },
+      time: 0,
+      showHotspots: false,
+      lookMode: false,
+      pdaOpen: false,
+      pdaTab: "quests",
+      cameraShake: 0,
+      inventory: [],
+      selectedItem: null,
+      particles: [],
+      floatingTexts: [],
+      flyingProps: [],
+      snowflakes: [],
+
+      pointer: { x: -100, y: -100, inside: false },
+      hoveredHotspot: null,
+
+      // Spokojne zachowanie postaci pobocznych: stoją w miejscu, wolna i skoordynowana animacja co 7-10 sekund
+      npcIdle: {
+        conductor:  createNpcIdleSlot("irkuck", 615, 608, 178, 7.2),
+        local:      createNpcIdleSlot("irkuck", 785, 642, 134, 9.4),
+        guide:      createNpcIdleSlot("jakuck", 685, 625, 174, 7.6),
+        researcher: createNpcIdleSlot("krater", 955, 615, 180, 8.0)
+      },
+
+      gag: {
+        active: false,
+        id: null,
+        step: 0,
+        timer: 0,
+        steps: []
+      },
+
+      speech: {
+        speaker: "Różowa Pantera",
+        fullText: "",
+        shownChars: 0,
+        timer: 0,
+        bubbleText: "",
+        bubbleSpeaker: null,
+        bubbleTimer: 0
+      },
+
+      pocketAnim: {
+        active: false,
+        icon: "",
+        startX: 0,
+        startY: 0,
+        progress: 0
+      },
+
+      pantera: {
+        x: 560,
+        feetY: 635,
+        targetX: 560,
+        targetFeetY: 635,
+        speed: 315,
+        facingLeft: false,
+        walkCycle: 0,
+        lean: 0,
+        recoilX: 0,
+        dizzyTimer: 0
+      },
+
+      salon: {
+        readNewspaper: false,
+        packedBag: false,
+        pendingAction: null
+      },
+
+      irkuck: {
+        hasTicket: false,
+        pendingAction: null
+      },
+
+      jakuck: {
+        hasCompass: false,
+        pendingAction: null
+      },
+
+      krater: {
+        hasMeteorite: false,
+        triedPickaxe: false,
+        digStage: "idle",
+        digTimer: 0,
+        digBurstMask: 0,
+        mammothX: 765,
+        mammothY: 388,
+        mammothScale: 0.05,
+        pickaxeX: 0,
+        pickaxeY: 0,
+        meteorX: 0,
+        meteorY: 0,
+        meteorRot: 0,
+        meteorScale: 1,
+        bellyOpenAlpha: 0,
+        catchBounce: 0,
+        pendingAction: null
+      },
+
+      osada: {
+        stage: "hidden",
+        awakened: false,
+        inPocket: false,
+        hasPickaxe: false,
+        flashAlpha: 0,
+        moundX: 1012,
+        moundY: 388,
+        landX: 955,
+        landY: 605,
+        mammothX: 955,
+        mammothFeetY: 605,
+        stageTimer: 0,
+        burstMask: 0,
+        pocketProgress: 0,
+        dialogIndex: 0,
+        activeSpeaker: null,
+        pendingAction: null
+      }
+    };
+
+    for (let i = 0; i < 95; i++) {
+      gameState.snowflakes.push({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * WORLD_H,
+        r: 1.5 + Math.random() * 3.2,
+        vy: 35 + Math.random() * 55,
+        vx: -18 - Math.random() * 30,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function resetSceneNpcIdleTimers(sceneKey) {
+      let stagger = 0;
+      Object.values(gameState.npcIdle).forEach((slot) => {
+        if (slot.scene === sceneKey) {
+          slot.activeAction = null;
+          slot.elapsed = 0;
+          slot.stepMask = 0;
+          slot.cooldown = 7.0 + stagger * 1.5 + Math.random() * 1.5;
+          stagger++;
+        }
+      });
+    }
+
+    function spawnColdBreathPuff(x, y, dirX = 1) {
+      for (let i = 0; i < 4; i++) {
+        gameState.particles.push({
+          x: x + dirX * (6 + i * 5),
+          y: y - i * 2,
+          vx: dirX * (16 + Math.random() * 16),
+          vy: -18 - Math.random() * 14,
+          gravity: -6,
+          r: 4 + i * 1.6,
+          color: "rgba(224, 242, 254, 0.85)",
+          alpha: 0.72,
+          life: 0.7 + i * 0.1,
+          maxLife: 1.0
+        });
+      }
+    }
+
+    function spawnFootSnowDust(x, y) {
+      for (let i = 0; i < 6; i++) {
+        const ang = -Math.PI * (0.15 + Math.random() * 0.7);
+        const spd = 24 + Math.random() * 36;
+        gameState.particles.push({
+          x: x + (Math.random() - 0.5) * 26,
+          y: y - 2,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 12,
+          gravity: 150,
+          r: 2.5 + Math.random() * 3,
+          color: "#ffffff",
+          alpha: 0.85,
+          life: 0.45 + Math.random() * 0.2,
+          maxLife: 0.65
+        });
+      }
+    }
+
+    function updateNpcIdleBehaviors(dt) {
+      const sc = gameState.scene;
+      Object.entries(gameState.npcIdle).forEach(([id, slot]) => {
+        if (slot.scene !== sc) return;
+
+        if (slot.activeAction) {
+          slot.elapsed += dt;
+
+          // Subtelne efekty cząsteczkowe zsynchronizowane ze spokojnym tempem animacji
+          if (slot.activeAction === "shiver" && slot.elapsed >= 0.7 && !(slot.stepMask & 1)) {
+            slot.stepMask |= 1;
+            const dir = (id === "local" || id === "researcher") ? -1 : 1;
+            spawnColdBreathPuff(slot.x, slot.feetY - slot.headOffsetY, dir);
+          } else if (slot.activeAction === "rub_hands" && slot.elapsed >= 1.0 && !(slot.stepMask & 1)) {
+            slot.stepMask |= 1;
+            const dir = (id === "local" || id === "researcher") ? -1 : 1;
+            spawnColdBreathPuff(slot.x, slot.feetY - slot.headOffsetY + 12, dir);
+          } else if (slot.activeAction === "stomp") {
+            if (slot.elapsed >= 0.92 && !(slot.stepMask & 1)) {
+              slot.stepMask |= 1;
+              spawnFootSnowDust(slot.x, slot.feetY);
+            }
+            if (slot.elapsed >= 1.98 && !(slot.stepMask & 2)) {
+              slot.stepMask |= 2;
+              spawnFootSnowDust(slot.x, slot.feetY);
+            }
+          }
+
+          if (slot.elapsed >= slot.duration) {
+            slot.activeAction = null;
+            slot.elapsed = 0;
+            slot.stepMask = 0;
+            // Następna mikro-animacja dopiero za 7 do 10 sekund
+            slot.cooldown = 7.0 + Math.random() * 3.0;
+          }
+        } else {
+          if (isAnyCinematicPlaying()) return;
+          slot.cooldown -= dt;
+          if (slot.cooldown <= 0) {
+            const pick = NPC_IDLE_ACTIONS[Math.floor(Math.random() * NPC_IDLE_ACTIONS.length)];
+            slot.activeAction = pick;
+            slot.elapsed = 0;
+            slot.stepMask = 0;
+            slot.duration = pick === "stomp" ? 2.4 : (pick === "shiver" ? 2.2 : 2.7);
+          }
+        }
+      });
+    }
+
+    function getNpcIdleTransform(id) {
+      const slot = gameState.npcIdle[id];
+      const res = { col: 0, dx: 0, dy: 0, scaleX: 1, scaleY: 1, lean: 0 };
+      if (!slot || !slot.activeAction) return res;
+
+      const u = Math.min(1, slot.elapsed / slot.duration);
+
+      if (slot.activeAction === "shiver") {
+        // Spokojne, naturalne wzdrygnięcie z zimna (2.2s)
+        const env = Math.sin(u * Math.PI);
+        res.dx = Math.sin(slot.elapsed * 15) * 1.6 * env;
+        res.col = (u > 0.2 && u < 0.8) ? 1 : 0;
+        res.scaleY = 1 - 0.02 * env;
+        res.scaleX = 1 + 0.014 * env;
+      } else if (slot.activeAction === "rub_hands") {
+        // Powolne, skoordynowane rozgrzewanie dłoni (2.7s)
+        const env = Math.sin(u * Math.PI);
+        const phase = Math.floor(slot.elapsed * 1.8) % 2;
+        res.col = (u < 0.15 || u > 0.85) ? 0 : (phase === 0 ? 1 : 2);
+        res.lean = Math.sin(slot.elapsed * 3.4) * 0.016 * env;
+        res.scaleY = 1 + Math.sin(slot.elapsed * 3.4) * 0.008 * env;
+      } else if (slot.activeAction === "stomp") {
+        // Dwa powolne, wyważone przestąpienia z nogi na nogę (2.4s)
+        const hop1 = (u >= 0.10 && u <= 0.44) ? Math.sin(((u - 0.10) / 0.34) * Math.PI) : 0;
+        const hop2 = (u >= 0.56 && u <= 0.90) ? Math.sin(((u - 0.56) / 0.34) * Math.PI) : 0;
+        const hop = Math.max(hop1, hop2);
+        res.dy = -hop * 5.5;
+        res.lean = hop1 > 0 ? (-0.015 * hop1) : (0.015 * hop2);
+        res.col = hop > 0.32 ? 2 : 0;
+        res.scaleY = 1 + hop * 0.018;
+        res.scaleX = 1 - hop * 0.012;
+      }
+
+      return res;
+    }
+
+    // =========================================================================
+    // 5. CZARNA SKRZYNKA DEV (AUTO-TEST, CELOWNIK X/Y, RAPORT DLA AI)
+    // =========================================================================
+    function updateDevBadgeUI() {
+      const badge = document.getElementById("devErrBadge");
+      if (!badge) return;
+      const errCount = window.__DEV_BOX__.errors.length;
+      if (errCount > 0) {
+        badge.textContent = errCount > 9 ? "9+" : String(errCount);
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+    window.updateDevBadgeUI = updateDevBadgeUI;
+
+    function toggleDevPanel() {
+      const box = window.__DEV_BOX__;
+      box.panelOpen = !box.panelOpen;
+      const el = document.getElementById("devOverlay");
+      if (box.panelOpen) {
+        if (gameState.pdaOpen) togglePdaModal();
+        el.classList.remove("hidden");
+        renderDevPanel();
+      } else {
+        el.classList.add("hidden");
+      }
+    }
+
+    function toggleDevGrid() {
+      const box = window.__DEV_BOX__;
+      box.showGrid = !box.showGrid;
+      const btn = document.getElementById("btnToggleGrid");
+      if (btn) btn.textContent = box.showGrid ? "📐 Siatka: ON" : "📐 Siatka: OFF";
+    }
+
+    function toggleCoordPicker(enable) {
+      const box = window.__DEV_BOX__;
+      box.pickerActive = enable;
+      if (enable) {
+        box.showGrid = true;
+        const btn = document.getElementById("btnToggleGrid");
+        if (btn) btn.textContent = "📐 Siatka: ON";
+        if (box.panelOpen) toggleDevPanel();
+      }
+      const bar = document.getElementById("pickerModeBar");
+      if (bar) {
+        if (box.pickerActive) bar.classList.remove("hidden");
+        else bar.classList.add("hidden");
+      }
+    }
+
+    function clearDevLogs() {
+      const box = window.__DEV_BOX__;
+      box.errors = [];
+      box.warnings = [];
+      box.pickedPoints = [];
+      box.lastAutoTest = null;
+      updateDevBadgeUI();
+      renderDevPanel();
+    }
+
+    function runAutoTest() {
+      const box = window.__DEV_BOX__;
+      const results = [];
+
+      const keys = Object.keys(ASSETS_CONFIG);
+      let loadedOk = 0;
+      const missingAssets = [];
+      for (const k of keys) {
+        const st = box.assetStatus[k];
+        if (st && st.ok && ASSETS[k]) {
+          loadedOk++;
+        } else {
+          missingAssets.push(k + (ASSETS_CONFIG[k].file ? (" (" + ASSETS_CONFIG[k].file + ")") : " (brak nazwy)"));
+        }
+      }
+      results.push({
+        ok: loadedOk === keys.length,
+        name: "Zasoby GitHub",
+        detail: `${loadedOk}/${keys.length} załadowanych` + (missingAssets.length ? ` | Braki: ${missingAssets.join(", ")}` : "")
+      });
+
+      let spriteBroken = [];
+      for (const k of keys) {
+        if (ASSETS_CONFIG[k].isSprite && ASSETS[k]) {
+          const sh = ASSETS[k];
+          if (!sh.cells || sh.cells.length < sh.rows || !sh.image) {
+            spriteBroken.push(k);
+          }
+        }
+      }
+      results.push({
+        ok: spriteBroken.length === 0,
+        name: "Normalizacja sprite'ów",
+        detail: spriteBroken.length === 0 ? "Wszystkie siatki klatek OK" : ("Błędne: " + spriteBroken.join(", "))
+      });
+
+      const prevScene = gameState.scene;
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada"];
+      let sceneErrors = [];
+      let hotspotCounts = [];
+      for (const sc of scenes) {
+        try {
+          gameState.scene = sc;
+          const hs = getSceneHotspots(sc);
+          hotspotCounts.push(`${sc}:${hs.length}`);
+          renderGame();
+        } catch (err) {
+          sceneErrors.push(`${sc}: ${err.message || err}`);
+        }
+      }
+      gameState.scene = prevScene;
+      try { renderGame(); } catch (_) {}
+
+      results.push({
+        ok: sceneErrors.length === 0,
+        name: "Render 5 scen + Hotspoty",
+        detail: sceneErrors.length === 0 ? `OK (${hotspotCounts.join(", ")})` : sceneErrors.join(" | ")
+      });
+
+      results.push({
+        ok: box.errors.length === 0,
+        name: "Błędy runtime JS",
+        detail: box.errors.length === 0 ? "0 błędów" : `${box.errors.length} błędów wykrytych`
+      });
+
+      results.push({
+        ok: true,
+        name: "Silnik muzyczny",
+        detail: MusicEngine.enabled ? (MusicEngine.started ? "Aktywny" : "Gotowy (czeka na klik)") : "Wyciszony"
+      });
+
+      box.lastAutoTest = {
+        time: new Date().toLocaleTimeString(),
+        results
+      };
+      renderDevPanel();
+    }
+
+    function buildDevReportText() {
+      const box = window.__DEV_BOX__;
+      const p = gameState.pantera;
+      const inv = gameState.inventory.map(it => it.id).join(", ") || "brak";
+      const lines = [];
+      lines.push("=== RAPORT DEV (IRKUCK SILNIK TEATRALNY) ===");
+      lines.push(`Scena: ${gameState.scene} | Pantera: (${Math.round(p.x)}, ${Math.round(p.feetY)}) | Ekwipunek: [${inv}]`);
+      lines.push(`Stan: osada=${gameState.osada.stage} (kilof:${gameState.osada.hasPickaxe}, kieszeń:${gameState.osada.inPocket}) | krater=${gameState.krater.digStage} (meteoryt:${gameState.krater.hasMeteorite})`);
+
+      if (box.lastAutoTest) {
+        lines.push(`--- AUTO-TEST (${box.lastAutoTest.time}) ---`);
+        for (const r of box.lastAutoTest.results) {
+          lines.push(`${r.ok ? "[OK]" : "[BŁĄD]"} ${r.name}: ${r.detail}`);
+        }
+      }
+
+      if (box.errors.length > 0) {
+        lines.push(`--- BŁĘDY JS (${box.errors.length}) ---`);
+        box.errors.slice(-8).forEach(e => {
+          lines.push(`- [${e.time}] (${e.loc}) ${e.msg}`);
+        });
+      } else {
+        lines.push("Błędy JS: 0");
+      }
+
+      const failedAssets = Object.entries(box.assetStatus).filter(([, v]) => !v.ok);
+      if (failedAssets.length > 0) {
+        lines.push(`--- BRAKUJĄCE ZASOBY (${failedAssets.length}) ---`);
+        failedAssets.forEach(([k, v]) => lines.push(`- ${k}: ${v.file || "brak"} (${v.error || "fail"})`));
+      }
+
+      if (box.pickedPoints.length > 0) {
+        lines.push(`--- ZAZNACZONE PUNKTY X/Y (${box.pickedPoints.length}) ---`);
+        box.pickedPoints.forEach((pt, idx) => {
+          lines.push(`#${idx + 1} [${pt.scene}] x:${pt.x}, y:${pt.y}${pt.hotspot ? (" (nad: " + pt.hotspot + ")") : ""}`);
+        });
+      }
+      return lines.join("\n");
+    }
+
+    function renderDevPanel() {
+      const box = window.__DEV_BOX__;
+      const listEl = document.getElementById("devStatusList");
+      const ta = document.getElementById("devReportTextarea");
+      if (!listEl || !ta) return;
+
+      let html = "";
+      if (box.lastAutoTest) {
+        html += `<div class="font-bold text-emerald-300 mb-1">🧪 Wyniki Auto-Testu (${box.lastAutoTest.time}):</div>`;
+        for (const r of box.lastAutoTest.results) {
+          html += `<div class="p-1.5 rounded-lg border ${r.ok ? 'border-emerald-500/30 bg-emerald-950/30 text-emerald-200' : 'border-red-500/40 bg-red-950/40 text-red-200'}">
+            <span class="font-bold">${r.ok ? "✅" : "❌"} ${r.name}:</span> ${r.detail}
+          </div>`;
+        }
+      } else {
+        html += `<div class="text-slate-400">Kliknij <b class="text-emerald-300">🧪 Auto-Test</b>, aby sprawdzić wszystkie 12 zasobów i 5 scen.</div>`;
+      }
+
+      if (box.errors.length > 0) {
+        html += `<div class="font-bold text-red-400 mt-2">❌ Błędy (${box.errors.length}):</div>`;
+        box.errors.slice(-5).forEach(e => {
+          html += `<div class="p-1.5 rounded-lg bg-red-950/40 border border-red-500/30 text-red-200 font-mono text-[11px]">[${e.loc}] ${e.msg}</div>`;
+        });
+      }
+
+      if (box.pickedPoints.length > 0) {
+        html += `<div class="font-bold text-amber-300 mt-2">🎯 Zaznaczone punkty X/Y (${box.pickedPoints.length}):</div>`;
+        box.pickedPoints.slice(-6).forEach((pt, i) => {
+          html += `<div class="p-1 rounded bg-slate-800/80 text-amber-200 font-mono text-[11px]">#${i + 1} [${pt.scene}] x: ${pt.x}, y: ${pt.y}</div>`;
+        });
+      }
+
+      listEl.innerHTML = html;
+      ta.value = buildDevReportText();
+    }
+
+    function copyDevReport(fromFloatingBar) {
+      const report = buildDevReportText();
+      const ta = document.getElementById("devReportTextarea");
+      if (ta) ta.value = report;
+
+      const showCopiedFeedback = () => {
+        const toast = document.getElementById("devCopyToast");
+        if (toast) {
+          toast.classList.remove("hidden");
+          setTimeout(() => toast.classList.add("hidden"), 2000);
+        }
+        if (fromFloatingBar) {
+          spawnFloatingText("📋 RAPORT SKOPIOWANY!", WORLD_W / 2, 110, "#4ade80", 28, 1.5);
+        }
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(report).then(showCopiedFeedback).catch(() => {
+          fallbackCopyText(report, showCopiedFeedback);
+        });
+      } else {
+        fallbackCopyText(report, showCopiedFeedback);
+      }
+    }
+
+    function fallbackCopyText(text, onDone) {
+      try {
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        tmp.style.position = "fixed";
+        tmp.style.opacity = "0";
+        document.body.appendChild(tmp);
+        tmp.focus();
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+        if (onDone) onDone();
+      } catch (_) {}
+    }
+
+    function renderDevOverlayOnCanvas() {
+      const box = window.__DEV_BOX__;
+      if (!box.showGrid && !box.pickerActive) return;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.font = "600 11px monospace";
+      ctx.fillStyle = "rgba(186, 230, 253, 0.85)";
+
+      for (let x = 100; x < WORLD_W; x += 100) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, WORLD_H);
+        ctx.stroke();
+        ctx.fillText(String(x), x + 3, 14);
+      }
+      for (let y = 100; y < WORLD_H; y += 100) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(WORLD_W, y);
+        ctx.stroke();
+        ctx.fillText(String(y), 4, y - 4);
+      }
+
+      const scenePts = box.pickedPoints
+        .map((pt, idx) => ({ ...pt, num: idx + 1 }))
+        .filter(pt => pt.scene === gameState.scene);
+
+      for (const pt of scenePts) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pt.x - 16, pt.y); ctx.lineTo(pt.x + 16, pt.y);
+        ctx.moveTo(pt.x, pt.y - 16); ctx.lineTo(pt.x, pt.y + 16);
+        ctx.stroke();
+
+        const lbl = `#${pt.num} (${pt.x}, ${pt.y})`;
+        ctx.font = "700 13px monospace";
+        const tw = ctx.measureText(lbl).width + 12;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.beginPath();
+        ctx.roundRect(pt.x + 12, pt.y - 24, tw, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.fillText(lbl, pt.x + 18, pt.y - 9);
+      }
+
+      if (box.pickerActive && gameState.pointer.inside) {
+        const px = Math.round(gameState.pointer.x);
+        const py = Math.round(gameState.pointer.y);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.7)";
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(px, 0); ctx.lineTo(px, WORLD_H);
+        ctx.moveTo(0, py); ctx.lineTo(WORLD_W, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 6. REŻYSER KOMEDIOWYCH SCENEK (CZYTELNE TEMPO + ZASADA TRZECH KROKÓW)
+    // =========================================================================
+    function startGagSequence(id, steps) {
+      gameState.gag.active = true;
+      gameState.gag.id = id;
+      gameState.gag.steps = steps;
+      gameState.gag.step = 0;
+      gameState.gag.timer = 0;
+      clearDialogChoices();
+      updateGagBadgeUI();
+      if (steps.length > 0 && steps[0].onEnter) {
+        steps[0].onEnter();
+      }
+    }
+
+    function stopGagSequence() {
+      gameState.gag.active = false;
+      gameState.gag.id = null;
+      gameState.gag.steps = [];
+      gameState.gag.step = 0;
+      gameState.gag.timer = 0;
+      updateGagBadgeUI();
+    }
+
+    function updateGagSequence(dt) {
+      if (!gameState.gag.active) return;
+      const g = gameState.gag;
+      const cur = g.steps[g.step];
+      if (!cur) {
+        stopGagSequence();
+        return;
+      }
+      g.timer += dt;
+      if (cur.onUpdate) cur.onUpdate(g.timer, dt);
+      if (g.timer >= cur.duration) {
+        g.step++;
+        g.timer = 0;
+        const next = g.steps[g.step];
+        if (next) {
+          if (next.onEnter) next.onEnter();
+        } else {
+          stopGagSequence();
+        }
+      }
+    }
+
+    function isAnyCinematicPlaying() {
+      if (gameState.gag.active) return true;
+      if (gameState.scene === "krater" && gameState.krater.digStage !== "idle") return true;
+      if (gameState.scene === "osada") {
+        const st = gameState.osada.stage;
+        if (st === "inspect_mound" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function updateGagBadgeUI() {
+      const badge = document.getElementById("gagActiveBadge");
+      if (isAnyCinematicPlaying()) {
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function spawnFlyingProp(icon, fromX, fromY, toX, toY, duration = 1.0, arcHeight = 85, spin = 0, scaleStart = 1.0, scaleEnd = 0.5) {
+      gameState.flyingProps.push({
+        icon, fromX, fromY, toX, toY,
+        duration, arcHeight, spin, scaleStart, scaleEnd,
+        elapsed: 0
+      });
+    }
+
+    // =========================================================================
+    // 7. MAPOWANIE TŁA I WSPÓŁRZĘDNYCH HOTSPOTÓW
+    // =========================================================================
+    function getBgCoverRect(img) {
+      if (!img) return { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
+      const iw = img.naturalWidth || img.width || WORLD_W;
+      const ih = img.naturalHeight || img.height || WORLD_H;
+      const scale = Math.max(WORLD_W / iw, WORLD_H / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      return { x: (WORLD_W - dw) / 2, y: (WORLD_H - dh) / 2, w: dw, h: dh };
+    }
+
+    function getKraterMeteorCoords() {
+      const r = getBgCoverRect(ASSETS.bg_krater);
+      const cx = r.x + r.w * 0.498;
+      const cy = r.y + r.h * 0.435;
+      const boxW = r.w * 0.145;
+      const boxH = r.h * 0.145;
+      return {
+        cx,
+        cy,
+        boxX: cx - boxW / 2,
+        boxY: cy - boxH / 2,
+        boxW,
+        boxH,
+        pantherX: cx - r.w * 0.088,
+        pantherFeetY: cy + r.h * 0.090,
+        mammothX: cx + r.w * 0.098,
+        mammothFeetY: cy + r.h * 0.092
+      };
+    }
+
+    function getDepthFactor(scene, feetY) {
+      if (scene === "krater") {
+        return Math.max(0.60, Math.min(1.0, 0.62 + ((feetY - 380) / 260) * 0.38));
+      }
+      if (scene === "osada") {
+        return Math.max(0.82, Math.min(1.0, 0.82 + ((feetY - 505) / 140) * 0.18));
+      }
+      if (scene === "salon") {
+        return Math.max(0.94, Math.min(1.08, 0.94 + ((feetY - 575) / 105) * 0.14));
+      }
+      return Math.max(0.88, Math.min(1.02, 0.88 + ((feetY - 585) / 100) * 0.14));
+    }
+
+    function getSceneHotspots(sc) {
+      const list = [];
+      if (sc === "salon") {
+        if (gameState.salon.packedBag) {
+          list.push({ id: "exit_train", x: 20, y: 325, w: 130, h: 135, label: "Wyjdź na dworzec", type: "exit", look: "Drzwi wyjściowe! Pociąg na Syberię zaraz odjeżdża!" });
+        }
+        list.push({ id: "newspaper", x: 910, y: 470, w: 155, h: 115, label: "Poranna gazeta", type: "use", look: "Na pierwszej stronie wielki nagłówek o syberyjskim meteorycie!" });
+        list.push({ id: "bag",       x: 955, y: 560, w: 225, h: 145, label: "Torba podróżna", type: "take", look: "Moja wierna skórzana torba — wygląda na małą, ale mieści nawet mały fortepian!" });
+        list.push({ id: "cat",       x: 55,  y: 570, w: 205, h: 120, label: "Śpiący kotek",   type: "talk", look: "Słodko chrapie przy kominku. Ten to ma dobrze!" });
+        list.push({ id: "fireplace", x: 165, y: 320, w: 210, h: 220, label: "Kominek",        type: "use",  look: "Płomienie tańczą wesoło. Idealne miejsce na szybką piankę z ogniska!" });
+        list.push({ id: "window",    x: 565, y: 165, w: 365, h: 225, label: "Okno",           type: "look", look: "Za szybą już prószy biały puch. Idealna pogoda na wielką wyprawę!" });
+        list.push({ id: "armchair",  x: 675, y: 425, w: 225, h: 215, label: "Zielony fotel",  type: "look", look: "Najwygodniejszy fotel w mieście — ale tajemnica nie poczeka." });
+      } else if (sc === "irkuck") {
+        list.push({ id: "exit_left",     x: 20,           y: 325, w: 130, h: 135, label: "Wróć do Pokoju",     type: "exit", look: "Powrót do mojego ciepłego salonu." });
+        list.push({ id: "exit_right",    x: WORLD_W - 150, y: 325, w: 130, h: 135, label: "Idź do 2. Jakucka",  type: "exit", look: "Droga na północ, prosto do mroźnego Jakucka." });
+        list.push({ id: "npc_conductor", x: 545,          y: 390, w: 140, h: 220, label: "Zawiadowca stacji",  type: "talk", look: "Pan Zawiadowca w pełnym mundurze — wygląda na kogoś, kto ma największy stempel na całej Syberii!" });
+        list.push({ id: "npc_local",     x: 725,          y: 465, w: 120, h: 180, label: "Mała Podróżniczka",  type: "talk", look: "Ciepło ubrana dziewczynka przy straganie z obwarzankami — chyba słyszała ciekawe plotki!" });
+      } else if (sc === "jakuck") {
+        list.push({ id: "exit_left",  x: 20,           y: 325, w: 130, h: 135, label: "Wróć do 1. Irkucka",    type: "exit", look: "Kierunek z powrotem na dworzec w Irkucku." });
+        list.push({ id: "exit_right", x: WORLD_W - 150, y: 325, w: 130, h: 135, label: "Idź do 3. Krateru",     type: "exit", look: "Śnieżny szlak prowadzący w stronę tajemniczego krateru." });
+        list.push({ id: "npc_husky",  x: 532,          y: 575, w: 140, h: 88,  label: "Syberyjski Husky",      type: "talk", look: "Puszysty pies zaprzęgowy z beczułką ratunkową! Wygląda na bardzo mądrego przewodnika." });
+        list.push({ id: "npc_guide",  x: 620,          y: 410, w: 135, h: 220, label: "Syberyjski Przewodnik", type: "talk", look: "Ma przy pasie zwariowany kompas polarny i zna tajgę jak własną kieszeń." });
+      } else if (sc === "krater") {
+        const m = getKraterMeteorCoords();
+        list.push({ id: "exit_left",      x: 20,           y: 325, w: 130, h: 135, label: "Wróć do 2. Jakucka", type: "exit", look: "Powrót na rynek w Jakucku." });
+        list.push({ id: "exit_right",     x: WORLD_W - 150, y: 325, w: 130, h: 135, label: "Idź do 4. Osady",    type: "exit", look: "Widać dym z ogniska — tam leży syberyjska osada!" });
+        list.push({
+          id: "meteorite",
+          x: m.boxX, y: m.boxY, w: m.boxW, h: m.boxH,
+          label: gameState.krater.hasMeteorite ? "Pusty krater" : "Żarzący się meteoryt",
+          type: "use",
+          look: gameState.krater.hasMeteorite
+            ? "Został tu tylko ciepły ślad po tym kosmicznym kamieniu."
+            : "Nadal ciepły i twardy jak stal! Sama siła moich łap tu nie wystarczy..."
+        });
+        list.push({ id: "npc_researcher", x: 880, y: 385, w: 150, h: 240, label: "Badacz meteorytów", type: "talk", look: "Notuje wszystko z wielkim przejęciem — może zna się na kosmicznych skałach!" });
+      } else if (sc === "osada") {
+        const os = gameState.osada;
+        list.push({ id: "exit_left", x: 20, y: 315, w: 130, h: 135, label: "Wróć do 3. Krateru", type: "exit", look: "Szlak z powrotem do krateru meteorytu." });
+        if (!os.hasPickaxe) {
+          list.push({ id: "pickaxe", x: 325, y: 395, w: 145, h: 115, label: "Solidny kilof", type: "take", look: "Porządny stalowy kilof traperów — ciężki, ale w sam raz na kosmiczną skałę!" });
+        }
+        if (os.stage === "hidden") {
+          list.push({ id: "mound", x: 910, y: 310, w: 250, h: 220, label: "Zaspa z zieloną trąbą", type: "use", look: "Chwileczkę... Ta zielona trąba wystająca ze śniegu właśnie chrapie!" });
+        }
+      }
+      return list;
+    }
+
+    // =========================================================================
+    // 8. UI: DIALOGI, WYBORY NPC, KIESZEŃ PANTERY I PDA
+    // =========================================================================
+    function getSpeakerAvatar(speaker) {
+      const s = (speaker || "").toLowerCase();
+      if (s.includes("mamut")) return "🦣";
+      if (s.includes("konduktor") || s.includes("zawiadowca")) return "🚂";
+      if (s.includes("przewodnik")) return "🧭";
+      if (s.includes("husky") || s.includes("pies")) return "🐺";
+      if (s.includes("badacz") || s.includes("naukowiec")) return "🔬";
+      if (s.includes("podróżnicz")) return "👧";
+      if (s.includes("podróżnik")) return "🧳";
+      if (s.includes("kot")) return "🐱";
+      return "🐾";
+    }
+
+    function clearDialogChoices() {
+      const box = document.getElementById("dialogChoices");
+      box.innerHTML = "";
+      box.classList.add("hidden");
+    }
+
+    function showDialogChoices(choices) {
+      const box = document.getElementById("dialogChoices");
+      box.innerHTML = "";
+      if (!choices || choices.length === 0) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      for (const ch of choices) {
+        const btn = document.createElement("button");
+        btn.className = "bg-slate-800 hover:bg-pink-600 text-slate-100 border border-slate-600 hover:border-pink-400 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold transition text-left";
+        btn.textContent = ch.label;
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          clearDialogChoices();
+          ch.action();
+        };
+        box.appendChild(btn);
+      }
+    }
+
+    function say(speaker, text, showAdvance = false, choices = null) {
+      document.getElementById("speakerName").textContent = speaker;
+      document.getElementById("speakerAvatar").textContent = getSpeakerAvatar(speaker);
+      const hint = document.getElementById("dialogAdvanceHint");
+      if (showAdvance) hint.classList.remove("hidden");
+      else hint.classList.add("hidden");
+
+      gameState.speech.speaker = speaker;
+      gameState.speech.fullText = text;
+      gameState.speech.shownChars = 0;
+      gameState.speech.timer = Math.max(2.6, Math.min(6.0, text.length * 0.055));
+      gameState.speech.bubbleText = text;
+      gameState.speech.bubbleSpeaker = speaker;
+      gameState.speech.bubbleTimer = Math.max(3.0, Math.min(6.4, text.length * 0.062));
+
+      document.getElementById("dialogText").textContent = "";
+      showDialogChoices(choices);
+    }
+
+    function triggerPocketStuffAnimation(icon, fromX, fromY) {
+      gameState.pocketAnim.active = true;
+      gameState.pocketAnim.icon = icon;
+      gameState.pocketAnim.startX = fromX;
+      gameState.pocketAnim.startY = fromY;
+      gameState.pocketAnim.progress = 0;
+    }
+
+    function toggleLookMode() {
+      gameState.lookMode = !gameState.lookMode;
+      if (gameState.lookMode) {
+        gameState.selectedItem = null;
+      }
+      const btn = document.getElementById("btn-look");
+      if (gameState.lookMode) {
+        btn.classList.remove("nav-btn-idle");
+        btn.classList.add("nav-btn-active");
+      } else {
+        btn.classList.remove("nav-btn-active");
+        btn.classList.add("nav-btn-idle");
+      }
+      renderInventoryUI();
+    }
+
+    function clearSelectedItem() {
+      gameState.selectedItem = null;
+      if (gameState.lookMode) {
+        gameState.lookMode = false;
+        const btn = document.getElementById("btn-look");
+        btn.classList.remove("nav-btn-active");
+        btn.classList.add("nav-btn-idle");
+      }
+      renderInventoryUI();
+    }
+
+    function selectInventoryItem(item) {
+      if (isAnyCinematicPlaying()) return;
+      gameState.lookMode = false;
+      const lookBtn = document.getElementById("btn-look");
+      lookBtn.classList.remove("nav-btn-active");
+      lookBtn.classList.add("nav-btn-idle");
+
+      if (gameState.selectedItem === item.id) {
+        gameState.selectedItem = null;
+        renderInventoryUI();
+        say("Różowa Pantera", `Schowałem ${item.icon} ${item.name} z powrotem do kieszeni.`);
+        return;
+      }
+
+      gameState.selectedItem = item.id;
+      renderInventoryUI();
+
+      if (item.id === "mammoth") {
+        if (gameState.scene === "krater" && !gameState.krater.hasMeteorite) {
+          say("Różowa Pantera", "Wyciągam z kieszeni 🦣 Mamuta! Kliknij teraz w żarzący się meteoryt, żeby przekazać mu kilof!");
+        } else {
+          say("Różowa Pantera", "Wybrałem 🦣 Mamuta z kieszeni! Kliknij cel, przy którym przyjaciel ma mi pomóc.");
+        }
+      } else if (item.id === "pickaxe") {
+        if (gameState.scene === "krater" && !gameState.krater.hasMeteorite) {
+          say("Różowa Pantera", "Trzymam ⛏️ Solidny kilof! Kliknij w meteoryt, żeby spróbować go rozbić.");
+        } else {
+          say("Różowa Pantera", `${item.icon} ${item.name}: ${item.desc}`);
+        }
+      } else {
+        say("Różowa Pantera", `${item.icon} ${item.name}: ${item.desc}`);
+      }
+    }
+
+    function addItem(id, icon, name, desc, animX, animY) {
+      if (gameState.inventory.some(it => it.id === id)) return;
+      gameState.inventory.push({ id, icon, name, desc });
+      renderInventoryUI();
+      if (animX !== undefined && animY !== undefined) {
+        triggerPocketStuffAnimation(icon, animX, animY);
+      }
+    }
+
+    function removeItem(id) {
+      if (gameState.selectedItem === id) gameState.selectedItem = null;
+      gameState.inventory = gameState.inventory.filter(it => it.id !== id);
+      renderInventoryUI();
+    }
+
+    function renderInventoryUI() {
+      const bar = document.getElementById("inventoryBar");
+      const wrap = document.getElementById("inventoryItems");
+      const badge = document.getElementById("selectedItemBadge");
+      const badgeText = document.getElementById("selectedItemText");
+
+      if (gameState.inventory.length === 0) {
+        bar.classList.add("hidden");
+        wrap.innerHTML = "";
+      } else {
+        bar.classList.remove("hidden");
+        wrap.innerHTML = "";
+        for (const item of gameState.inventory) {
+          const isSel = gameState.selectedItem === item.id;
+          const btn = document.createElement("button");
+          btn.className = isSel
+            ? "flex items-center gap-1.5 bg-pink-600 text-white border-2 border-amber-300 rounded-lg px-2 py-1 text-xs font-bold shrink-0 shadow-md transition scale-105"
+            : "flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 rounded-lg px-2 py-1 text-xs font-semibold text-slate-100 shrink-0 transition";
+          btn.title = item.name;
+          btn.innerHTML = `<span class="text-sm leading-none">${item.icon}</span><span class="hidden sm:inline">${item.name}</span>`;
+          btn.onclick = (ev) => {
+            ev.stopPropagation();
+            selectInventoryItem(item);
+          };
+          wrap.appendChild(btn);
+        }
+      }
+
+      const activeObj = gameState.inventory.find(it => it.id === gameState.selectedItem);
+      if (activeObj) {
+        badge.classList.remove("hidden");
+        badgeText.textContent = `Używasz: ${activeObj.icon} ${activeObj.name} — kliknij cel`;
+      } else if (gameState.lookMode) {
+        badge.classList.remove("hidden");
+        badgeText.textContent = `👁️ Tryb Obejrzyj — kliknij dowolny obiekt`;
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function togglePdaModal() {
+      gameState.pdaOpen = !gameState.pdaOpen;
+      const el = document.getElementById("pdaOverlay");
+      if (gameState.pdaOpen) {
+        if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
+        el.classList.remove("hidden");
+        renderPdaContent();
+      } else {
+        el.classList.add("hidden");
+      }
+    }
+
+    function switchPdaTab(tab) {
+      gameState.pdaTab = tab;
+      document.getElementById("pdaTabQuests").className = tab === "quests"
+        ? "bg-sky-600 text-white rounded-lg px-3 py-1 text-xs font-bold"
+        : "bg-slate-800 text-slate-300 hover:bg-slate-700 rounded-lg px-3 py-1 text-xs font-bold";
+      document.getElementById("pdaTabEncy").className = tab === "ency"
+        ? "bg-sky-600 text-white rounded-lg px-3 py-1 text-xs font-bold"
+        : "bg-slate-800 text-slate-300 hover:bg-slate-700 rounded-lg px-3 py-1 text-xs font-bold";
+      renderPdaContent();
+    }
+
+    function renderPdaContent() {
+      const box = document.getElementById("pdaContent");
+      if (gameState.pdaTab === "quests") {
+        const tasks = [
+          { done: gameState.salon.readNewspaper, text: "Przeczytaj poranną gazetę w Pokoju Pantery" },
+          { done: gameState.salon.packedBag,     text: "Spakuj zimowy ekwipunek (i kaczuszkę!) do torby" },
+          { done: gameState.irkuck.hasTicket,    text: "Zdobądź podstemplowany bilet od Zawiadowcy w Irkucku" },
+          { done: gameState.jakuck.hasCompass,   text: "Zdobądź zwariowany kompas od Przewodnika w Jakucku" },
+          { done: gameState.osada.hasPickaxe,    text: "Zabierz solidny kilof z 4. Osady" },
+          { done: gameState.osada.inPocket,      text: "Wyciągnij Mamuta z zaspy i schowaj go do kieszeni" },
+          { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta w 3. Kraterze i złap go!" }
+        ];
+        box.innerHTML = tasks.map(t => `
+          <div class="flex items-center gap-2.5 bg-slate-900/80 border ${t.done ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-700 text-slate-200'} rounded-xl px-3 py-2">
+            <span class="text-base">${t.done ? "✅" : "⬜"}</span>
+            <span class="${t.done ? 'line-through opacity-80' : 'font-medium'}">${t.text}</span>
+          </div>
+        `).join("");
+      } else {
+        box.innerHTML = ENCYCLOPEDIA_ENTRIES.map(e => {
+          const unlocked = !!gameState.visitedScenes[e.scene];
+          return `
+            <div class="bg-slate-900/85 border ${unlocked ? 'border-sky-500/40' : 'border-slate-800 opacity-60'} rounded-xl p-3">
+              <div class="font-bold text-sky-300 mb-1">${unlocked ? e.title : "🔒 Nieodkryty wpis"}</div>
+              <p class="text-slate-300 leading-relaxed">${unlocked ? e.body : "Odwiedź odpowiednią lokację na Syberii, aby odblokować tę stronę PDA!"}</p>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function updateNavButtons() {
+      Object.entries(SCENE_META).forEach(([key, meta]) => {
+        const btn = document.getElementById(meta.btnId);
+        if (!btn) return;
+        if (key === gameState.scene) {
+          btn.classList.remove("nav-btn-idle");
+          btn.classList.add("nav-btn-active");
+        } else {
+          btn.classList.remove("nav-btn-active");
+          btn.classList.add("nav-btn-idle");
+        }
+      });
+      const meta = SCENE_META[gameState.scene];
+      if (meta) {
+        document.getElementById("sceneSubtitle").textContent = meta.subtitle;
+      }
+    }
+
+    function updateReplayButtonUI() {
+      const btnOsada = document.getElementById("replayOsadaBtn");
+      const btnKrater = document.getElementById("replayKraterBtn");
+
+      if (gameState.scene === "osada" && (gameState.osada.inPocket || gameState.osada.stage === "pocketed") && !window.__DEV_BOX__.pickerActive) {
+        btnOsada.classList.remove("hidden");
+      } else {
+        btnOsada.classList.add("hidden");
+      }
+
+      if (gameState.scene === "krater" && gameState.krater.hasMeteorite && gameState.krater.digStage === "idle" && !window.__DEV_BOX__.pickerActive) {
+        btnKrater.classList.remove("hidden");
+      } else {
+        btnKrater.classList.add("hidden");
+      }
+    }
+
+    function toggleHotspots() {
+      gameState.showHotspots = !gameState.showHotspots;
+      const btn = document.getElementById("btn-hints");
+      if (gameState.showHotspots) {
+        btn.classList.remove("nav-btn-idle");
+        btn.classList.add("nav-btn-active");
+      } else {
+        btn.classList.remove("nav-btn-active");
+        btn.classList.add("nav-btn-idle");
+      }
+    }
+
+    // =========================================================================
+    // 9. ŁADOWANIE ZASOBÓW Z GITHUBA I NORMALIZACJA SPRITE'ÓW
+    // =========================================================================
+    async function resolveDynamicGitHubFilenames() {
+      if (Object.values(ASSETS_CONFIG).every(c => !!c.file)) return;
+      const CACHE_KEY = "irkuck_engine_resolved_files_v1";
+      try {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed.bg_krater && parsed.chars_krater && parsed.bg_osada_przed && parsed.bg_osada_po && parsed.mamut) {
+            Object.keys(parsed).forEach(k => {
+              if (ASSETS_CONFIG[k] && !ASSETS_CONFIG[k].file) {
+                ASSETS_CONFIG[k].file = parsed[k];
+              }
+            });
+            return;
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const resp = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents`);
+        if (!resp.ok) throw new Error("GitHub API status " + resp.status);
+        const list = await resp.json();
+        const names = list.map(item => item.name).filter(Boolean);
+
+        const extractTs = (name) => {
+          const m = name.match(/^(\d{10,16})\.(jpg|jpeg|png)$/i);
+          return m ? Number(m[1]) : null;
+        };
+
+        const knownFiles = new Set(
+          Object.values(ASSETS_CONFIG).map(c => c.file).filter(Boolean)
+        );
+
+        const middleJpgs = names
+          .filter(n => !knownFiles.has(n) && /\.(jpg|jpeg)$/i.test(n))
+          .map(n => ({ name: n, ts: extractTs(n) }))
+          .filter(o => o.ts !== null && o.ts > 1797759073435 && o.ts < 1797838901017)
+          .sort((a, b) => a.ts - b.ts);
+
+        const middlePngs = names
+          .filter(n => !knownFiles.has(n) && /\.png$/i.test(n))
+          .map(n => ({ name: n, ts: extractTs(n) }))
+          .filter(o => o.ts !== null && o.ts > 1797759073435 && o.ts < 1797838901017)
+          .sort((a, b) => a.ts - b.ts);
+
+        const kraterObj = middleJpgs.find(o => o.name.endsWith("1055.jpg")) || middleJpgs[0];
+        const osadaJpgs = middleJpgs.filter(o => kraterObj && o.name !== kraterObj.name);
+
+        if (kraterObj) ASSETS_CONFIG.bg_krater.file = kraterObj.name;
+        if (osadaJpgs[0]) ASSETS_CONFIG.bg_osada_przed.file = osadaJpgs[0].name;
+        if (osadaJpgs[1]) ASSETS_CONFIG.bg_osada_po.file = osadaJpgs[1].name;
+        if (middlePngs[0]) ASSETS_CONFIG.chars_krater.file = middlePngs[0].name;
+        if (middlePngs[1]) ASSETS_CONFIG.mamut.file = middlePngs[1].name;
+
+        const resolvedMap = {
+          bg_krater: ASSETS_CONFIG.bg_krater.file,
+          chars_krater: ASSETS_CONFIG.chars_krater.file,
+          bg_osada_przed: ASSETS_CONFIG.bg_osada_przed.file,
+          bg_osada_po: ASSETS_CONFIG.bg_osada_po.file,
+          mamut: ASSETS_CONFIG.mamut.file
+        };
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(resolvedMap));
+        } catch (_) {}
+      } catch (err) {
+        console.warn("Nie udało się pobrać listy plików z API GitHuba:", err);
+      }
+    }
+
+    function loadImageWithFallback(urls, timeoutMs = 12000) {
+      return new Promise((resolve, reject) => {
+        let idx = 0;
+        function tryNext() {
+          if (idx >= urls.length) {
+            reject(new Error("Wszystkie źródła zawiodły"));
+            return;
+          }
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              idx++;
+              tryNext();
+            }
+          }, timeoutMs);
+
+          img.onload = () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(img);
+            }
+          };
+          img.onerror = () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              idx++;
+              tryNext();
+            }
+          };
+          img.src = urls[idx];
+        }
+        tryNext();
+      });
+    }
+
+    function normalizeSpriteSheet(img, cfg) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const off = document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext("2d", { willReadFrequently: true });
+      octx.drawImage(img, 0, 0);
+
+      let imgData;
+      try {
+        imgData = octx.getImageData(0, 0, w, h);
+      } catch (_) {
+        return buildUniformGrid(img, w, h, cfg.cols || 4, cfg.rows || 3, cfg.fallbackSplits);
+      }
+
+      const data = imgData.data;
+      const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h - 1) * w + (w - 1)) * 4];
+      const opaqueCorners = corners.filter(i => data[i + 3] > 235);
+      if (opaqueCorners.length >= 3) {
+        const bgR = data[opaqueCorners[0]];
+        const bgG = data[opaqueCorners[0] + 1];
+        const bgB = data[opaqueCorners[0] + 2];
+        const tol = 38;
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let head = 0, tail = 0;
+
+        const enqueueIfMatch = (px, py) => {
+          const pIdx = py * w + px;
+          if (visited[pIdx]) return;
+          const dIdx = pIdx * 4;
+          if (data[dIdx + 3] < 20) {
+            visited[pIdx] = 1;
+            return;
+          }
+          const dr = Math.abs(data[dIdx] - bgR);
+          const dg = Math.abs(data[dIdx + 1] - bgG);
+          const db = Math.abs(data[dIdx + 2] - bgB);
+          if (dr <= tol && dg <= tol && db <= tol) {
+            visited[pIdx] = 1;
+            queue[tail++] = pIdx;
+          }
+        };
+
+        for (let x = 0; x < w; x++) {
+          enqueueIfMatch(x, 0);
+          enqueueIfMatch(x, h - 1);
+        }
+        for (let y = 0; y < h; y++) {
+          enqueueIfMatch(0, y);
+          enqueueIfMatch(w - 1, y);
+        }
+
+        while (head < tail) {
+          const cur = queue[head++];
+          const dIdx = cur * 4;
+          data[dIdx + 3] = 0;
+          const cx = cur % w;
+          const cy = (cur - cx) / w;
+          if (cx > 0) enqueueIfMatch(cx - 1, cy);
+          if (cx < w - 1) enqueueIfMatch(cx + 1, cy);
+          if (cy > 0) enqueueIfMatch(cx, cy - 1);
+          if (cy < h - 1) enqueueIfMatch(cx, cy + 1);
+        }
+        octx.putImageData(imgData, 0, 0);
+      }
+
+      const cols = cfg.cols || 4;
+      const rows = cfg.rows || 3;
+
+      let rowSplits = [];
+      if (cfg.autoDetectRows && cfg.fallbackSplits && cfg.fallbackSplits.length === rows + 1) {
+        rowSplits = cfg.fallbackSplits.map(f => Math.round(f * h));
+      } else {
+        for (let r = 0; r <= rows; r++) {
+          rowSplits.push(Math.round((r / rows) * h));
+        }
+      }
+
+      const cells = [];
+      for (let r = 0; r < rows; r++) {
+        const rowArr = [];
+        const y0 = rowSplits[r];
+        const y1 = rowSplits[r + 1];
+        for (let c = 0; c < cols; c++) {
+          const x0 = Math.round((c / cols) * w);
+          const x1 = Math.round(((c + 1) / cols) * w);
+
+          let minX = x1, maxX = x0, minY = y1, maxY = y0;
+          let found = false;
+          for (let py = y0; py < y1; py += 2) {
+            for (let px = x0; px < x1; px += 2) {
+              if (data[(py * w + px) * 4 + 3] > 28) {
+                if (px < minX) minX = px;
+                if (px > maxX) maxX = px;
+                if (py < minY) minY = py;
+                if (py > maxY) maxY = py;
+                found = true;
+              }
+            }
+          }
+          if (!found) {
+            rowArr.push({ sx: x0, sy: y0, sw: Math.max(1, x1 - x0), sh: Math.max(1, y1 - y0) });
+          } else {
+            const pad = 3;
+            const sx = Math.max(x0, minX - pad);
+            const sy = Math.max(y0, minY - pad);
+            const ex = Math.min(x1, maxX + pad);
+            const ey = Math.min(y1, maxY + pad);
+            rowArr.push({ sx, sy, sw: Math.max(1, ex - sx), sh: Math.max(1, ey - sy) });
+          }
+        }
+        cells.push(rowArr);
+      }
+
+      return { image: off, cols, rows, cells };
+    }
+
+    function buildUniformGrid(img, w, h, cols, rows, fallbackSplits) {
+      const cells = [];
+      const rowSplits = (fallbackSplits && fallbackSplits.length === rows + 1)
+        ? fallbackSplits.map(f => Math.round(f * h))
+        : Array.from({ length: rows + 1 }, (_, r) => Math.round((r / rows) * h));
+      for (let r = 0; r < rows; r++) {
+        const rowArr = [];
+        for (let c = 0; c < cols; c++) {
+          const x0 = Math.round((c / cols) * w);
+          const x1 = Math.round(((c + 1) / cols) * w);
+          rowArr.push({ sx: x0, sy: rowSplits[r], sw: x1 - x0, sh: rowSplits[r + 1] - rowSplits[r] });
+        }
+        cells.push(rowArr);
+      }
+      return { image: img, cols, rows, cells };
+    }
+
+    async function loadAllAssets() {
+      const statusEl  = document.getElementById("loadingStatus");
+      const barEl     = document.getElementById("loadingBar");
+      const counterEl = document.getElementById("loadingCounter");
+
+      statusEl.textContent = "Pobieranie listy zasobów z GitHuba...";
+      await resolveDynamicGitHubFilenames();
+
+      const keys = Object.keys(ASSETS_CONFIG);
+      const total = keys.length;
+      let done = 0;
+
+      const updateProgress = (label) => {
+        const pct = Math.round((done / total) * 100);
+        barEl.style.width = `${pct}%`;
+        counterEl.textContent = `${done} / ${total}`;
+        if (label) statusEl.textContent = `Ładowanie: ${label}...`;
+      };
+
+      updateProgress("Przygotowanie zasobów");
+
+      await Promise.all(keys.map(async (key) => {
+        const cfg = ASSETS_CONFIG[key];
+        if (!cfg.file) {
+          window.__DEV_BOX__.assetStatus[key] = { ok: false, file: null, error: "Brak nazwy pliku" };
+          done++;
+          updateProgress(cfg.label);
+          return;
+        }
+        try {
+          const img = await loadImageWithFallback(getAssetUrls(cfg.file));
+          if (cfg.isSprite) {
+            ASSETS[key] = normalizeSpriteSheet(img, cfg);
+          } else {
+            ASSETS[key] = img;
+          }
+          window.__DEV_BOX__.assetStatus[key] = { ok: true, file: cfg.file, size: `${img.naturalWidth}x${img.naturalHeight}` };
+        } catch (err) {
+          window.__DEV_BOX__.assetStatus[key] = { ok: false, file: cfg.file, error: err.message || "Błąd ładowania" };
+          console.warn(`Nie udało się załadować zasobu ${key} (${cfg.file}):`, err);
+        } finally {
+          done++;
+          updateProgress(cfg.label);
+        }
+      }));
+
+      gameState.loaded = true;
+      document.getElementById("loadingOverlay").classList.add("hidden");
+      goToScene("salon");
+      updateDevBadgeUI();
+    }
+
+    // =========================================================================
+    // 10. CUTSCENKA WIDEO — PODRÓŻ POCIĄGIEM NA SYBERIĘ
+    // =========================================================================
+    const cutsceneOverlay = document.getElementById("cutsceneOverlay");
+    const trainVideo = document.getElementById("trainVideo");
+    const videoLoadingMsg = document.getElementById("videoLoadingMsg");
+    const btnToggleMute = document.getElementById("btnToggleMute");
+    let videoUrlIdx = 0;
+    let cutsceneActive = false;
+
+    function updateMuteButtonUI() {
+      btnToggleMute.textContent = trainVideo.muted ? "🔇 Wyciszony" : "🔊 Dźwięk";
+    }
+
+    function toggleVideoMute() {
+      trainVideo.muted = !trainVideo.muted;
+      updateMuteButtonUI();
+    }
+
+    function playTrainCutscene() {
+      stopGagSequence();
+      MusicEngine.pauseForVideo();
+      const urls = getAssetUrls(VIDEO_FILENAME);
+      videoUrlIdx = 0;
+      cutsceneActive = true;
+      cutsceneOverlay.classList.remove("hidden");
+      videoLoadingMsg.classList.remove("hidden");
+
+      trainVideo.pause();
+      trainVideo.muted = false;
+      trainVideo.currentTime = 0;
+      updateMuteButtonUI();
+
+      trainVideo.oncanplay = () => {
+        videoLoadingMsg.classList.add("hidden");
+      };
+
+      trainVideo.onerror = () => {
+        videoUrlIdx++;
+        if (videoUrlIdx < urls.length) {
+          trainVideo.src = urls[videoUrlIdx];
+          trainVideo.load();
+          startVideoPlayback();
+        } else {
+          videoLoadingMsg.textContent = "Nie udało się załadować wideo — przechodzę do Irkucka...";
+          setTimeout(() => finishTrainCutscene(), 1200);
+        }
+      };
+
+      trainVideo.onended = () => {
+        finishTrainCutscene();
+      };
+
+      trainVideo.src = urls[0];
+      trainVideo.load();
+      startVideoPlayback();
+    }
+
+    function startVideoPlayback() {
+      const playPromise = trainVideo.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          trainVideo.muted = true;
+          updateMuteButtonUI();
+          trainVideo.play().catch(() => {});
+        });
+      }
+    }
+
+    function finishTrainCutscene() {
+      if (!cutsceneActive) return;
+      cutsceneActive = false;
+      trainVideo.pause();
+      trainVideo.onended = null;
+      trainVideo.onerror = null;
+      cutsceneOverlay.classList.add("hidden");
+      videoLoadingMsg.classList.add("hidden");
+      MusicEngine.resumeFromVideo();
+      goToScene("irkuck");
+    }
+
+    // =========================================================================
+    // 11. EFEKTY CZĄSTECZKOWE I NAPISY KOMIKSOWE
+    // =========================================================================
+    function spawnSnowBurst(x, y, count = 28, power = 1.0) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (55 + Math.random() * 170) * power;
+        gameState.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60 * power,
+          gravity: 220,
+          r: 4 + Math.random() * 9,
+          color: Math.random() < 0.3 ? "#bae6fd" : "#ffffff",
+          alpha: 1,
+          life: 0.75 + Math.random() * 0.65,
+          maxLife: 1.4
+        });
+      }
+    }
+
+    function spawnSparks(x, y, count = 18, color = "#fde047", power = 100) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * power;
+        gameState.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 40,
+          gravity: 130,
+          r: 2.5 + Math.random() * 4.5,
+          color,
+          alpha: 1,
+          life: 0.65 + Math.random() * 0.5,
+          maxLife: 1.15
+        });
+      }
+    }
+
+    function spawnFloatingText(text, x, y, color = "#fde047", size = 32, duration = 1.45) {
+      gameState.floatingTexts.push({
+        text, x, y, color, size,
+        vy: -42,
+        life: duration,
+        maxLife: duration
+      });
+    }
+
+    // =========================================================================
+    // 12. ZARZĄDZANIE SCENAMI I DIALOGAMI
+    // =========================================================================
+    function showOsadaDialogStep(idx) {
+      const os = gameState.osada;
+      if (idx >= OSADA_DIALOG_SCRIPT.length) {
+        os.stage = "pocketing";
+        os.pocketProgress = 0;
+        os.burstMask = 0;
+        os.activeSpeaker = null;
+        updateGagBadgeUI();
+        say("Różowa Pantera", "Uwaga... wciągam brzuch... trzy, dwa, jeden — HOOOP do kieszeni!");
+        return;
+      }
+      os.dialogIndex = idx;
+      const line = OSADA_DIALOG_SCRIPT[idx];
+      os.activeSpeaker = line.speaker;
+      say(line.speaker, line.text, true);
+    }
+
+    function replayOsadaSequence() {
+      const os = gameState.osada;
+      os.stage = "hidden";
+      os.awakened = false;
+      os.inPocket = false;
+      os.flashAlpha = 0;
+      os.mammothX = os.landX;
+      os.mammothFeetY = os.landY;
+      os.stageTimer = 0;
+      os.burstMask = 0;
+      os.pocketProgress = 0;
+      os.dialogIndex = 0;
+      os.activeSpeaker = null;
+      os.pendingAction = null;
+      removeItem("mammoth");
+      goToScene("osada");
+    }
+
+    function replayKraterSequence() {
+      const kr = gameState.krater;
+      kr.hasMeteorite = false;
+      kr.triedPickaxe = false;
+      kr.digStage = "idle";
+      kr.digTimer = 0;
+      kr.digBurstMask = 0;
+      kr.bellyOpenAlpha = 0;
+      kr.catchBounce = 0;
+      kr.pendingAction = null;
+      removeItem("meteorite");
+      goToScene("krater");
+    }
+
+    function goToScene(sceneKey) {
+      if (cutsceneActive) {
+        cutsceneActive = false;
+        trainVideo.pause();
+        cutsceneOverlay.classList.add("hidden");
+        MusicEngine.resumeFromVideo();
+      }
+
+      stopGagSequence();
+      gameState.scene = sceneKey;
+      gameState.visitedScenes[sceneKey] = true;
+      MusicEngine.setScene(sceneKey);
+      resetSceneNpcIdleTimers(sceneKey);
+
+      gameState.selectedItem = null;
+      gameState.lookMode = false;
+      gameState.particles = [];
+      gameState.floatingTexts = [];
+      gameState.flyingProps = [];
+      gameState.krater.digStage = "idle";
+      gameState.krater.digTimer = 0;
+      gameState.krater.digBurstMask = 0;
+      gameState.krater.bellyOpenAlpha = 0;
+      gameState.krater.catchBounce = 0;
+
+      const lookBtn = document.getElementById("btn-look");
+      lookBtn.classList.remove("nav-btn-active");
+      lookBtn.classList.add("nav-btn-idle");
+      renderInventoryUI();
+      clearDialogChoices();
+
+      const p = gameState.pantera;
+      p.lean = 0;
+      p.recoilX = 0;
+      p.dizzyTimer = 0;
+
+      if (sceneKey === "salon") {
+        p.x = 560; p.targetX = 560; p.feetY = 635; p.targetFeetY = 635; p.facingLeft = false;
+        gameState.salon.pendingAction = null;
+        if (gameState.salon.packedBag) {
+          say("Różowa Pantera", "Torba spakowana! Kliknij białą strzałkę po lewej, aby ruszyć pociągiem na Syberię!");
+        } else if (gameState.salon.readNewspaper) {
+          say("Różowa Pantera", "Tajemniczy meteoryt na Syberii! Muszę spakować brązową torbę podróżną w prawym dolnym rogu.");
+        } else {
+          say("Różowa Pantera", "Ale przytulnie przy kominku... Zerknę do gazety na stoliku obok fotela — może na świecie dzieje się coś ciekawego?");
+        }
+      } else if (sceneKey === "irkuck") {
+        p.x = 240; p.targetX = 240; p.feetY = 640; p.targetFeetY = 640; p.facingLeft = false;
+        gameState.irkuck.pendingAction = null;
+        if (gameState.irkuck.hasTicket) {
+          say("Różowa Pantera", "Bilet do Jakucka mam już w kieszeni! Czas ruszać dalej w prawo, w głąb mroźnej Syberii.");
+        } else {
+          say("Różowa Pantera", "Brrr! Witaj w Irkucku! Podróż na dachu pociągu dała mi w kość. Porozmawiajmy z Zawiadowcą na peronie.");
+        }
+      } else if (sceneKey === "jakuck") {
+        p.x = 220; p.targetX = 220; p.feetY = 645; p.targetFeetY = 645; p.facingLeft = false;
+        gameState.jakuck.pendingAction = null;
+        if (gameState.jakuck.hasCompass) {
+          say("Różowa Pantera", "Kompas polarny wskazuje prosto na wschód — ruszajmy w stronę krateru meteorytu!");
+        } else {
+          say("Różowa Pantera", "Jakuck! Najzimniejsze miasto świata. Zapytajmy Syberyjskiego Przewodnika przy straganie albo pogłaszczmy tego mądrego psa husky!");
+        }
+      } else if (sceneKey === "krater") {
+        p.x = 220; p.targetX = 220; p.feetY = 640; p.targetFeetY = 640; p.facingLeft = false;
+        gameState.krater.pendingAction = null;
+        if (gameState.krater.hasMeteorite) {
+          say("Różowa Pantera", "Odłamek meteorytu wpadł prosto do mojego brzucha i jest już w kieszeni! Ekspedycja zakończona sukcesem!");
+        } else if (gameState.osada.hasPickaxe && gameState.osada.inPocket) {
+          if (gameState.krater.triedPickaxe) {
+            say("Różowa Pantera", "Sam nie mam tyle siły! Wybierz 🦣 Mamuta z Kieszeni u góry i kliknij w meteoryt, żeby przekazać mu kilof!");
+          } else {
+            say("Różowa Pantera", "Mam kilof z osady! Kliknij w żarzący się meteoryt, żeby spróbować go rozbić (albo wybierz z Kieszeni 🦣 Mamuta).");
+          }
+        } else if (gameState.osada.hasPickaxe) {
+          say("Różowa Pantera", "Mam już kilof z osady! Kliknij w żarzący się głaz meteorytu, żeby spróbować go rozbić.");
+        } else {
+          say("Różowa Pantera", "Niesamowite! To ten krater meteorytu. Kliknij w żarzący się głaz pośrodku albo porozmawiaj z Badaczem.");
+        }
+      } else if (sceneKey === "osada") {
+        const os = gameState.osada;
+        os.pendingAction = null;
+        if (os.inPocket || os.stage === "pocketed") {
+          os.stage = "pocketed";
+          os.awakened = true;
+          p.x = 640; p.targetX = 640; p.feetY = 635; p.targetFeetY = 635; p.facingLeft = false;
+          if (!os.hasPickaxe) {
+            say("Różowa Pantera", "Mamut siedzi już w kieszeni! Zobacz jeszcze ten kilof pod drewnianą wiatą po lewej — przyda się przy meteorycie!");
+          } else {
+            say("Różowa Pantera", "Mam i kilof, i Mamuta w kieszeni! Wracajmy w lewo do 3. Krateru wykopać ten meteoryt!");
+          }
+        } else {
+          os.stage = "hidden";
+          os.awakened = false;
+          os.inPocket = false;
+          os.stageTimer = 0;
+          os.burstMask = 0;
+          os.pocketProgress = 0;
+          os.dialogIndex = 0;
+          os.activeSpeaker = null;
+          os.mammothX = os.landX;
+          os.mammothFeetY = os.landY;
+          p.x = 220; p.targetX = 220; p.feetY = 645; p.targetFeetY = 645; p.facingLeft = false;
+          if (!os.hasPickaxe) {
+            say("Różowa Pantera", "Oto syberyjska osada! Pod wiatą po lewej leży solidny kilof, a z zaspy po prawej wystaje znajoma zielona trąba!");
+          } else {
+            say("Różowa Pantera", "Kilof już mam! Zobacz tę zaspę po prawej — wystaje z niej zielona trąba! Kliknij w nią, żebym sprawdził, kto tam chrapie.");
+          }
+        }
+      }
+
+      updateNavButtons();
+      updateReplayButtonUI();
+      updateGagBadgeUI();
+    }
+
+    // =========================================================================
+    // 13. AKTUALIZACJA LOGIKI GRY I SCENEK KOMEDIOWYCH (UPDATE)
+    // =========================================================================
+    function updateGame(dt) {
+      gameState.time += dt;
+      if (gameState.cameraShake > 0) {
+        gameState.cameraShake = Math.max(0, gameState.cameraShake - dt * 28);
+      }
+
+      const p = gameState.pantera;
+      if (Math.abs(p.recoilX) > 0.1) {
+        p.recoilX *= Math.pow(0.08, dt);
+      } else {
+        p.recoilX = 0;
+      }
+      if (p.dizzyTimer > 0) {
+        p.dizzyTimer = Math.max(0, p.dizzyTimer - dt);
+      }
+
+      const sp = gameState.speech;
+      if (sp.shownChars < sp.fullText.length) {
+        const prevChars = Math.floor(sp.shownChars);
+        sp.shownChars = Math.min(sp.fullText.length, sp.shownChars + dt * 52);
+        const curChars = Math.floor(sp.shownChars);
+        if (curChars !== prevChars) {
+          document.getElementById("dialogText").textContent = sp.fullText.slice(0, curChars);
+        }
+      }
+      if (sp.timer > 0) sp.timer = Math.max(0, sp.timer - dt);
+      if (sp.bubbleTimer > 0) sp.bubbleTimer = Math.max(0, sp.bubbleTimer - dt);
+
+      if (gameState.pocketAnim.active) {
+        gameState.pocketAnim.progress = Math.min(1, gameState.pocketAnim.progress + dt / 0.85);
+        if (gameState.pocketAnim.progress >= 1) {
+          gameState.pocketAnim.active = false;
+          const df = getDepthFactor(gameState.scene, p.feetY);
+          spawnSparks(p.x + 8, p.feetY - 105 * df, 16, "#f472b6", 90);
+          spawnFloatingText("SIUP!", p.x + 8, p.feetY - 185 * df, "#f472b6", 28, 1.3);
+        }
+      }
+
+      for (let i = gameState.flyingProps.length - 1; i >= 0; i--) {
+        const fp = gameState.flyingProps[i];
+        fp.elapsed += dt;
+        if (fp.elapsed >= fp.duration) {
+          gameState.flyingProps.splice(i, 1);
+        }
+      }
+
+      if (gameState.scene !== "salon") {
+        const windMult = gameState.scene === "jakuck" ? 1.8 : 1.0;
+        for (const f of gameState.snowflakes) {
+          f.y += f.vy * dt;
+          f.x += (f.vx * windMult + Math.sin(gameState.time * 1.8 + f.phase) * 18) * dt;
+          if (f.y > WORLD_H + 10) { f.y = -10; f.x = Math.random() * WORLD_W; }
+          if (f.x < -10) f.x = WORLD_W + 10;
+          if (f.x > WORLD_W + 10) f.x = -10;
+        }
+      }
+
+      for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const pt = gameState.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          gameState.particles.splice(i, 1);
+          continue;
+        }
+        pt.vy += pt.gravity * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.alpha = Math.max(0, pt.life / pt.maxLife);
+      }
+
+      for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = gameState.floatingTexts[i];
+        ft.life -= dt;
+        if (ft.life <= 0) {
+          gameState.floatingTexts.splice(i, 1);
+          continue;
+        }
+        ft.y += ft.vy * dt;
+      }
+
+      updateNpcIdleBehaviors(dt);
+      updateGagSequence(dt);
+
+      const sc = gameState.scene;
+      const isLocked = isAnyCinematicPlaying();
+
+      let dist = 0;
+      if (!isLocked) {
+        const dx = p.targetX - p.x;
+        const dy = p.targetFeetY - p.feetY;
+        dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const step = Math.min(dist, p.speed * dt);
+          p.x += (dx / dist) * step;
+          p.feetY += (dy / dist) * step;
+          p.facingLeft = dx < -2;
+          p.walkCycle += dt * 8.5;
+
+          const targetLean = p.facingLeft ? -0.055 : 0.055;
+          p.lean += (targetLean - p.lean) * Math.min(1, dt * 10);
+        } else {
+          p.x = p.targetX;
+          p.feetY = p.targetFeetY;
+          p.lean += (0 - p.lean) * Math.min(1, dt * 12);
+        }
+      }
+
+      // SCENA 0: POKÓJ PANTERY
+      if (sc === "salon" && !isLocked && dist <= 5 && gameState.salon.pendingAction) {
+        const act = gameState.salon.pendingAction;
+        gameState.salon.pendingAction = null;
+
+        if (act === "newspaper") {
+          p.facingLeft = false;
+          startGagSequence("salon_newspaper", [
+            {
+              duration: 1.9,
+              onEnter: () => {
+                spawnFloatingText("SZELEST...", 985, 495, "#cbd5e1", 24, 1.5);
+                say("Różowa Pantera", "Zobaczmy, co piszą... Pogoda? Nudna. Krzyżówka? Już rozwiązana...");
+              }
+            },
+            {
+              duration: 1.9,
+              onEnter: () => {
+                gameState.cameraShake = 6;
+                spawnSparks(985, 510, 18, "#fde047", 95);
+                spawnFloatingText("?!", p.x + 20, p.feetY - 255, "#fde047", 48, 1.6);
+                say("Różowa Pantera", "ZARAZ, ZARAZ! Co to za wielki nagłówek na trzeciej stronie?!");
+              }
+            },
+            {
+              duration: 0.4,
+              onEnter: () => {
+                gameState.salon.readNewspaper = true;
+                say("Różowa Pantera", "„SENSACJA NA SYBERII! Pod Jakuckiem spadł tajemniczy meteoryt!” — To robota dla mnie! Czas spakować brązową torbę podróżną!");
+              }
+            }
+          ]);
+        } else if (act === "bag") {
+          p.facingLeft = false;
+          if (!gameState.salon.readNewspaper) {
+            say("Różowa Pantera", "Moja wierna torba podróżna. Ale najpierw zerknę do gazety na stoliku, żeby wiedzieć, w którą stronę świata lecimy!");
+          } else if (!gameState.salon.packedBag) {
+            startGagSequence("salon_pack_bag", [
+              {
+                duration: 1.5,
+                onEnter: () => {
+                  spawnFlyingProp("🧣", p.x + 20, p.feetY - 150, 1055, 620, 1.0, 95, 3, 1.15, 0.4);
+                  spawnFloatingText("CIEPŁY SZALIK!", 1015, 520, "#38bdf8", 24, 1.3);
+                  say("Różowa Pantera", "Pakujemy się na Syberię! Najpierw ciepły szalik i termos z gorącą herbatą...");
+                }
+              },
+              {
+                duration: 1.7,
+                onEnter: () => {
+                  spawnFlyingProp("🦆", p.x + 15, p.feetY - 155, 1055, 620, 1.1, 115, 6, 1.2, 0.45);
+                  spawnFloatingText("KWAK!", 1020, 505, "#fde047", 30, 1.4);
+                  say("Różowa Pantera", "...oczywiście moja szczęśliwa gumowa kaczuszka (nigdy nie wiadomo, kiedy się przyda!)...");
+                }
+              },
+              {
+                duration: 1.9,
+                onEnter: () => {
+                  gameState.cameraShake = 6;
+                  spawnFlyingProp("🎹", p.x - 10, p.feetY - 175, 1055, 620, 1.25, 130, 4, 1.45, 0.35);
+                  spawnFloatingText("ZMIEŚCI SIĘ!", 1015, 490, "#f472b6", 28, 1.5);
+                  say("Różowa Pantera", "...i jeszcze mały fortepian na długie syberyjskie wieczory — o, idealnie wszedł na samo dno!");
+                }
+              },
+              {
+                duration: 0.5,
+                onEnter: () => {
+                  gameState.salon.packedBag = true;
+                  addItem("winter_gear", "🎒", "Zimowy ekwipunek", "Ciepły szalik, termos, gumowa kaczuszka i miniaturowy fortepian — gotowy na Syberię!", 1055, 620);
+                  spawnSparks(1055, 620, 26, "#fde047", 120);
+                  spawnFloatingText("PRZYGODO, ZACZYNAMY!", 740, 385, "#f472b6", 34, 1.8);
+                  say("Różowa Pantera", "Wszystko spakowane! Kliknij białą strzałkę po lewej, aby ruszyć pociągiem na Syberię!");
+                }
+              }
+            ]);
+          } else {
+            say("Różowa Pantera", "Torba jest już wypchana po brzegi! Wyjdźmy białą strzałką po lewej stronie.");
+          }
+        } else if (act === "cat") {
+          p.facingLeft = true;
+          startGagSequence("salon_cat", [
+            {
+              duration: 1.6,
+              onEnter: () => {
+                spawnFloatingText("Zzz...", 160, 560, "#cbd5e1", 26, 1.5);
+                say("Różowa Pantera", "Hej, kocie! Lecimy na Syberię szukać kosmicznego meteorytu! Idziesz ze mną?");
+              }
+            },
+            {
+              duration: 1.7,
+              onEnter: () => {
+                spawnFloatingText("😾 MIAU-NIE!", 165, 535, "#fb923c", 32, 1.6);
+                say("Kot", "Mrrrr... (Kotek otworzył jedno oko, popatrzył na śnieg za oknem i ostentacyjnie odwrócił się ogonem.)");
+              }
+            }
+          ]);
+        } else if (act === "fireplace") {
+          p.facingLeft = true;
+          startGagSequence("salon_fireplace", [
+            {
+              duration: 1.7,
+              onEnter: () => {
+                spawnFlyingProp("🍡", p.x - 30, p.feetY - 140, 285, 455, 1.2, 40, 0, 1.1, 1.1);
+                spawnSparks(285, 455, 14, "#fb923c", 70);
+                say("Różowa Pantera", "Chwileczka... zanim wyjdę na minus czterdzieści, podpiekę jedną piankę na drogę!");
+              }
+            },
+            {
+              duration: 1.5,
+              onEnter: () => {
+                spawnFloatingText("MNIAM!", p.x - 10, p.feetY - 225, "#fde047", 28, 1.4);
+                say("Różowa Pantera", "Pycha! Teraz mogę stawiać czoła syberyjskim zamieciom!");
+              }
+            }
+          ]);
+        } else if (act === "window") {
+          say("Różowa Pantera", "Za oknem prószy biały puch. Na Syberii będzie pewnie dziesięć razy chłodniej — dobrze, że nie zdejmuję płaszcza!");
+        } else if (act === "armchair") {
+          say("Różowa Pantera", "Mój ulubiony zielony fotel. Obiecuję, że wrócę tu z kosmiczną pamiątką!");
+        } else if (act === "exit_train") {
+          playTrainCutscene();
+          return;
+        }
+      }
+
+      // SCENA 1: IRKUCK
+      if (sc === "irkuck" && !isLocked && dist <= 5 && gameState.irkuck.pendingAction) {
+        const act = gameState.irkuck.pendingAction;
+        gameState.irkuck.pendingAction = null;
+
+        if (act === "npc_conductor") {
+          p.facingLeft = false;
+          say("Zawiadowca stacji", "Witaj na stacji w Irkucku, przybyszu! O co chcesz zapytać?", false, [
+            {
+              label: "🎫 Potrzebuję biletu do Jakucka!",
+              action: () => {
+                if (!gameState.irkuck.hasTicket) {
+                  startGagSequence("irkuck_ticket_gag", [
+                    {
+                      duration: 2.0,
+                      onEnter: () => {
+                        spawnFloatingText("NA DACHU?!", 615, 375, "#fde047", 32, 1.7);
+                        say("Zawiadowca stacji", "Że niby na DACHU pociągu tu przyjechałeś?! Przez całą śnieżycę?! Niesłychane!");
+                      }
+                    },
+                    {
+                      duration: 1.1,
+                      onEnter: () => {
+                        gameState.cameraShake = 6;
+                        spawnSparks(605, 470, 12, "#fde047", 75);
+                        spawnFloatingText("TRZASK!", 615, 410, "#fb923c", 30, 1.0);
+                        say("Zawiadowca stacji", "Zasłużyłeś na bilet honorowy! Raz stempel...");
+                      }
+                    },
+                    {
+                      duration: 1.1,
+                      onEnter: () => {
+                        gameState.cameraShake = 7;
+                        spawnSparks(605, 470, 14, "#38bdf8", 85);
+                        spawnFloatingText("BAM!", 615, 395, "#38bdf8", 32, 1.0);
+                        say("Zawiadowca stacji", "...dwa stempel... i TRZY — pieczęć Pierwszej Klasy (tym razem DO ŚRODKA wagonu)!");
+                      }
+                    },
+                    {
+                      duration: 0.6,
+                      onEnter: () => {
+                        gameState.irkuck.hasTicket = true;
+                        addItem("ticket", "🎫", "Bilet do Jakucka", "Honorowy bilet z trzema wielkimi pieczęciami — w Jakucku szukaj miejscowego przewodnika!", 615, 495);
+                        say("Zawiadowca stacji", "Proszę bardzo! W Jakucku koniecznie zagadaj do Syberyjskiego Przewodnika!");
+                      }
+                    }
+                  ]);
+                } else {
+                  say("Zawiadowca stacji", "Bilet z trzema pieczęciami już masz w kieszeni! Powodzenia w Jakucku, Różowa Pantero!");
+                }
+              }
+            },
+            {
+              label: "🚂 Jak daleko stąd do Bajkału?",
+              action: () => say("Zawiadowca stacji", "Rzut beretem! Ledwie godzina drogi. Piękne jezioro, ale teraz zamarznięte tak, że nawet słoń mógłby tam tańczyć walca!")
+            },
+            {
+              label: "👋 Do zobaczenia!",
+              action: () => say("Różowa Pantera", "Dzięki za pomoc! Czas ruszać w drogę.")
+            }
+          ]);
+        } else if (act === "npc_local") {
+          p.facingLeft = false;
+          startGagSequence("irkuck_local_gag", [
+            {
+              duration: 1.6,
+              onEnter: () => {
+                spawnFloatingText("BRRR! ALE MRÓZ!", 785, 455, "#38bdf8", 24, 1.5);
+                say("Mała Podróżniczka", "Hej, Różowa Pantero! Słyszałam na dworcu, że pod Jakuckiem niebo rozświetlił wielki meteoryt!");
+              }
+            },
+            {
+              duration: 1.7,
+              onEnter: () => {
+                spawnFloatingText("☄️ + 🦣?!", 785, 445, "#fde047", 28, 1.5);
+                say("Mała Podróżniczka", "A w starej osadzie za kraterem ktoś widział... zieloną trąbę wystającą ze śniegu! Ale dorośli mi nie wierzą!");
+              }
+            }
+          ]);
+        } else if (act === "exit_left") {
+          goToScene("salon");
+          return;
+        } else if (act === "exit_right") {
+          goToScene("jakuck");
+          return;
+        }
+      }
+
+      // SCENA 2: JAKUCK
+      if (sc === "jakuck" && !isLocked && dist <= 5 && gameState.jakuck.pendingAction) {
+        const act = gameState.jakuck.pendingAction;
+        gameState.jakuck.pendingAction = null;
+
+        if (act === "npc_guide") {
+          p.facingLeft = false;
+          say("Syberyjski Przewodnik", "Brrr, witaj w Jakucku! Czego szuka elegancka różowa pantera na samym krańcu świata?", false, [
+            {
+              label: "🧭 Szukam drogi do krateru meteorytu!",
+              action: () => {
+                if (!gameState.jakuck.hasCompass) {
+                  startGagSequence("jakuck_compass_gag", [
+                    {
+                      duration: 1.8,
+                      onEnter: () => {
+                        spawnFlyingProp("🧭", 685, 505, 685, 455, 1.6, 20, 22, 1.35, 1.35);
+                        spawnSparks(685, 465, 18, "#38bdf8", 85);
+                        spawnFloatingText("WZZZT! KRĘCI SIĘ!", 685, 375, "#38bdf8", 28, 1.6);
+                        say("Syberyjski Przewodnik", "Spójrz na mój kompas! Igła kręci się jak śmigło helikoptera — ten meteoryt ma pole magnetyczne jak sto lodówek!");
+                      }
+                    },
+                    {
+                      duration: 1.5,
+                      onEnter: () => {
+                        gameState.cameraShake = 5;
+                        spawnFloatingText("PUK! PUK!", 685, 410, "#fde047", 30, 1.3);
+                        say("Syberyjski Przewodnik", "Trzeba go tylko lekko stuknąć... o! Już wskazuje prosto na wschód!");
+                      }
+                    },
+                    {
+                      duration: 0.6,
+                      onEnter: () => {
+                        gameState.jakuck.hasCompass = true;
+                        addItem("compass", "🧭", "Kompas polarny", "Wskazuje drogę przez śnieżycę prosto do krateru — uwaga, przyciąga łyżeczki!", 685, 505);
+                        say("Syberyjski Przewodnik", "Bierz go! Idź za białą strzałką w prawo — tylko nie zbliżaj go do widelców!");
+                      }
+                    }
+                  ]);
+                } else {
+                  say("Syberyjski Przewodnik", "Kompas już masz — idź prosto na wschód za białą strzałką!");
+                }
+              }
+            },
+            {
+              label: "❄️ Jak wy tu wytrzymujecie ten mróz?",
+              action: () => say("Syberyjski Przewodnik", "Sekret to ciepła futrzana czapka, świeże mrożone ryby i... nigdy, przenigdy nie liż metalowej poręczy!")
+            },
+            {
+              label: "👋 Ruszam dalej!",
+              action: () => say("Różowa Pantera", "Trzymaj się ciepło, przewodniku!")
+            }
+          ]);
+        } else if (act === "npc_husky") {
+          p.facingLeft = false;
+          startGagSequence("jakuck_husky_gag", [
+            {
+              duration: 1.7,
+              onEnter: () => {
+                spawnSparks(602, 615, 14, "#38bdf8", 75);
+                spawnFloatingText("HAU! HAU!", 602, 565, "#fde047", 28, 1.5);
+                say("Syberyjski Husky", "Hau! Hau! Wrrr-hau! (Pies radośnie podsuwa łapą beczułkę z ciepłym kakao i wskazuje nosem szlak na wschód!)");
+              }
+            },
+            {
+              duration: 1.8,
+              onEnter: () => {
+                spawnFlyingProp("☕", 590, 620, p.x + 15, p.feetY - 140, 1.1, 70, 0, 1.1, 0.8);
+                spawnFloatingText("MĄDRY PIESEK!", p.x + 20, p.feetY - 220, "#f472b6", 26, 1.5);
+                say("Różowa Pantera", "Dzięki za gorące kakao, kolego! Mówisz, że za kraterem w starej osadzie pod wiatą leży solidny kilof? Zapamiętam!");
+              }
+            }
+          ]);
+        } else if (act === "exit_left") {
+          goToScene("irkuck");
+          return;
+        } else if (act === "exit_right") {
+          goToScene("krater");
+          return;
+        }
+      }
+
+      // SCENA 3: KRATER
+      if (sc === "krater") {
+        const kr = gameState.krater;
+        const m = getKraterMeteorCoords();
+        const depthF = getDepthFactor("krater", p.feetY);
+
+        if (kr.digStage === "idle" && !isLocked && dist <= 5 && kr.pendingAction) {
+          const act = kr.pendingAction;
+          kr.pendingAction = null;
+
+          if (act === "meteorite") {
+            p.facingLeft = false;
+            if (kr.hasMeteorite) {
+              say("Różowa Pantera", "Kosmiczny odłamek meteorytu wpadł już prosto do mojego brzucha i jest bezpieczny w kieszeni!");
+            } else if (!gameState.osada.hasPickaxe) {
+              say("Różowa Pantera", "Ten meteoryt siedzi głęboko w zamarzniętej ziemi! Gołymi łapami go nie ruszę — przydałby się kilof z 4. Osady po prawej.");
+            } else {
+              kr.digStage = "panther_digging";
+              kr.digTimer = 0;
+              kr.digBurstMask = 0;
+              updateGagBadgeUI();
+              say("Różowa Pantera", "Mam solidny kilof! Raz, dwa i rozbiję ten kamyczek jak orzeszek!");
+            }
+          } else if (act === "use_mammoth_on_meteorite") {
+            p.facingLeft = false;
+            clearSelectedItem();
+            if (kr.hasMeteorite) {
+              say("Różowa Pantera", "Meteoryt już mamy w kieszeni — Mamut może teraz odpocząć!");
+            } else if (!gameState.osada.hasPickaxe) {
+              say("Różowa Pantera", "Mamut chętnie by pomógł, ale bez kilofa nawet on może sobie ukruszyć kły! Zgarnijmy najpierw kilof w 4. Osadzie.");
+            } else {
+              kr.digStage = "summon_mammoth";
+              kr.digTimer = 0;
+              kr.digBurstMask = 0;
+              kr.bellyOpenAlpha = 0;
+              kr.catchBounce = 0;
+              updateGagBadgeUI();
+              spawnSparks(p.x + 10, p.feetY - 75 * depthF, 24, "#f472b6", 110);
+              spawnFloatingText("PYK!", p.x + 10, p.feetY - 175 * depthF, "#f472b6", 34, 1.4);
+              say("Różowa Pantera", "Przyjacielu, wyskakuj z kieszeni! Czas pokazać temu kamieniowi prawdziwą syberyjską siłę!");
+            }
+          } else if (act === "npc_researcher") {
+            p.facingLeft = false;
+            if (kr.hasMeteorite) {
+              say("Badacz", "Widziałem to na własne oczy!! Mamut wystrzelił go w stratosferę, a Ty złapałeś go prosto do brzucha! Nobel murowany!");
+            } else {
+              say("Badacz", "Ten meteoryt jest twardszy niż najtwardszy diament! O co chcesz zapytać?", false, [
+                {
+                  label: "⛏️ Jak mogę wydobyć ten kamień?",
+                  action: () => say("Badacz", "Będziesz potrzebować porządnego kilofa z 4. Osady po prawej — i kogoś o naprawdę mamuciej sile!")
+                },
+                {
+                  label: "☄️ Czy ten meteoryt jest groźny?",
+                  action: () => say("Badacz", "Wcale! Lekko się żarzy, ale jest zupełnie bezpieczny — ba, niektórzy mówią, że świetnie grzeje w kieszeni!")
+                }
+              ]);
+            }
+          } else if (act === "exit_left") {
+            goToScene("jakuck");
+            return;
+          } else if (act === "exit_right") {
+            goToScene("osada");
+            return;
+          }
+        } else if (kr.digStage === "panther_digging") {
+          kr.digTimer += dt;
+          const strikeX = m.cx - m.boxW * 0.25;
+          const strikeY = m.cy + 6;
+
+          if (kr.digTimer >= 0.9 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            gameState.cameraShake = 6;
+            p.recoilX = -16;
+            spawnSparks(strikeX, strikeY, 18, "#fde047", 105);
+            spawnFloatingText("BRZDĘK!!", m.cx, m.cy - 65, "#fde047", 30, 1.4);
+            say("Różowa Pantera", "Auć! Ale twardy! Spróbuję mocniej!");
+          }
+          if (kr.digTimer >= 2.5 && !(kr.digBurstMask & 2)) {
+            kr.digBurstMask |= 2;
+            gameState.cameraShake = 9;
+            p.recoilX = -28;
+            p.dizzyTimer = 1.3;
+            spawnSparks(strikeX, strikeY, 22, "#fb923c", 125);
+            spawnSnowBurst(strikeX, strikeY + 18, 16, 0.8);
+            spawnFloatingText("DZWOOONG!!", m.cx, m.cy - 80, "#fb923c", 32, 1.5);
+            say("Różowa Pantera", "OJOJ! Aż mi wąsy zadrżały! Jeszcze jeden raz...");
+          }
+          if (kr.digTimer >= 4.1 && !(kr.digBurstMask & 4)) {
+            kr.digBurstMask |= 4;
+            spawnSparks(strikeX, strikeY, 6, "#bae6fd", 45);
+            spawnFloatingText("pik...", m.cx, m.cy - 55, "#cbd5e1", 22, 1.4);
+          }
+
+          if (kr.digTimer >= 5.2) {
+            kr.digStage = "idle";
+            kr.digTimer = 0;
+            kr.triedPickaxe = true;
+            updateGagBadgeUI();
+            if (gameState.osada.inPocket) {
+              say("Różowa Pantera", "Uff! Nie mogę, nie mam tyle siły! Wybierz z Kieszeni 🦣 Mamuta i użyj go na meteorycie — przekażę mu kilof!");
+            } else {
+              say("Różowa Pantera", "Uff! Nie mogę, nie mam tyle siły! Muszę znaleźć kogoś znacznie silniejszego w 4. Osadzie po prawej!");
+            }
+          }
+        } else if (kr.digStage === "summon_mammoth") {
+          kr.digTimer += dt;
+          const u = Math.min(1, kr.digTimer / 1.35);
+          const e = u * u * (3 - 2 * u);
+          const startX = p.x + 12;
+          const startY = p.feetY - 75 * depthF;
+          const endX = m.mammothX;
+          const endY = m.mammothFeetY;
+          kr.mammothX = startX + (endX - startX) * e;
+          kr.mammothY = startY + (endY - startY) * e - Math.sin(u * Math.PI) * 115;
+          kr.mammothScale = 0.08 + e * 0.92;
+
+          if (u < 1 && Math.random() < 0.65) {
+            spawnSparks(kr.mammothX, kr.mammothY - 45 * kr.mammothScale, 2, "#fde047", 55);
+          }
+          if (u >= 1 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            kr.mammothX = endX;
+            kr.mammothY = endY;
+            kr.mammothScale = 1.0;
+            gameState.cameraShake = 10;
+            spawnSnowBurst(endX, endY, 26, 0.95);
+            spawnFloatingText("BUM!", endX, endY - 190 * depthF, "#fb923c", 32, 1.2);
+          }
+
+          if (kr.digTimer >= 1.95) {
+            kr.digStage = "handing_pickaxe";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            say("Różowa Pantera", "Proszę bardzo, przyjacielu — trzymaj kilof! Pokaż temu kamieniowi, kto tu rządzi!");
+          }
+        } else if (kr.digStage === "handing_pickaxe") {
+          kr.digTimer += dt;
+          const u = Math.min(1, kr.digTimer / 1.35);
+          const e = u * u * (3 - 2 * u);
+          const sx = p.x + 28 * depthF;
+          const sy = p.feetY - 115 * depthF;
+          const ex = m.mammothX - 42 * depthF;
+          const ey = m.mammothFeetY - 108 * depthF;
+          kr.pickaxeX = sx + (ex - sx) * e;
+          kr.pickaxeY = sy + (ey - sy) * e - Math.sin(u * Math.PI) * 75;
+
+          if (u >= 1 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            spawnSparks(ex, ey, 14, "#fde047", 75);
+            spawnFloatingText("MAM GO!", ex, ey - 55, "#fde047", 26, 1.2);
+          }
+
+          if (kr.digTimer >= 1.95) {
+            kr.digStage = "mammoth_windup";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            say("Mamut", "TRUUUU! Odsuń się trochę, Różowa Pantero... biorę zamach stulecia!!");
+          }
+        } else if (kr.digStage === "mammoth_windup") {
+          kr.digTimer += dt;
+          if (kr.digTimer >= 0.45 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            spawnFloatingText("EEEEEEE...", m.mammothX, m.mammothFeetY - 210 * depthF, "#fb923c", 30, 1.3);
+          }
+          if (kr.digTimer >= 1.85) {
+            kr.digStage = "mammoth_striking";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+          }
+        } else if (kr.digStage === "mammoth_striking") {
+          kr.digTimer += dt;
+
+          if (kr.digTimer >= 0.28 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            gameState.cameraShake = 20;
+            spawnSnowBurst(m.cx, m.cy + 12, 52, 1.35);
+            spawnSparks(m.cx, m.cy, 44, "#fde047", 175);
+            spawnFloatingText("ŁUUUUP!!", m.cx, m.cy - 75, "#fb923c", 46, 1.5);
+          }
+
+          if (kr.digTimer >= 1.35) {
+            kr.digStage = "meteor_flying";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.meteorX = m.cx;
+            kr.meteorY = m.cy;
+            kr.meteorRot = 0;
+            kr.meteorScale = 1.0;
+            kr.bellyOpenAlpha = 0;
+            spawnFloatingText("WZIUUUUU!!", m.cx, m.cy - 115, "#38bdf8", 36, 1.6);
+            say("Różowa Pantera", "O RANY!! Ale go wystrzeliłeś w chmury!! Patrz — zawisł w powietrzu!");
+          }
+        } else if (kr.digStage === "meteor_flying") {
+          kr.digTimer += dt;
+          const bellyX = p.x + 8 * depthF;
+          const bellyY = p.feetY - 96 * depthF;
+          const peakX = (m.cx + bellyX) * 0.5 - 15;
+          const peakY = 58;
+
+          if (kr.digTimer < 1.6) {
+            const k = kr.digTimer / 1.6;
+            const easeOut = 1 - Math.pow(1 - k, 2.2);
+            kr.meteorX = m.cx + (peakX - m.cx) * k;
+            kr.meteorY = m.cy + (peakY - m.cy) * easeOut;
+            kr.meteorScale = 1.0 - k * 0.25;
+            kr.bellyOpenAlpha = 0;
+            kr.meteorRot += dt * 7.5;
+          } else if (kr.digTimer < 2.5) {
+            const hoverT = kr.digTimer - 1.6;
+            kr.meteorX = peakX;
+            kr.meteorY = peakY + Math.sin(hoverT * 10) * 4;
+            kr.meteorScale = 0.75;
+            kr.meteorRot += dt * 2.0;
+            kr.bellyOpenAlpha = Math.min(1, hoverT / 0.55);
+
+            if (!(kr.digBurstMask & 1)) {
+              kr.digBurstMask |= 1;
+              spawnFloatingText("...?!", peakX + 45, peakY + 12, "#fde047", 34, 1.0);
+              say("Różowa Pantera", "Oho! Zaczyna spadać prosto na mnie! Szybko — OTWIERAM BRZUCH, wpadaj do środka!!");
+            }
+          } else {
+            const k = Math.min(1, (kr.digTimer - 2.5) / 1.9);
+            const easeIn = k * k;
+            kr.meteorX = peakX + (bellyX - peakX) * k;
+            kr.meteorY = peakY + (bellyY - peakY) * easeIn;
+            kr.meteorScale = 0.75 - k * 0.35;
+            kr.bellyOpenAlpha = 1;
+            kr.meteorRot += dt * 10.5;
+
+            if (!(kr.digBurstMask & 2)) {
+              kr.digBurstMask |= 2;
+              spawnFloatingText("ŚWIIIIIST!!", peakX, peakY + 75, "#fb923c", 32, 1.4);
+            }
+          }
+
+          if (Math.random() < 0.75) {
+            spawnSparks(kr.meteorX, kr.meteorY, 2, "#fb923c", 48);
+          }
+
+          if (kr.digTimer >= 4.4) {
+            kr.digStage = "meteor_caught";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.bellyOpenAlpha = 0;
+            kr.catchBounce = 1.0;
+            kr.hasMeteorite = true;
+            gameState.cameraShake = 12;
+            spawnSparks(bellyX, bellyY, 36, "#fde047", 140);
+            spawnFloatingText("PLUM!!", bellyX, bellyY - 88, "#f472b6", 42, 1.5);
+            addItem("meteorite", "☄️", "Odłamek meteorytu", "Wystrzelony przez Mamuta kilofem i złapany przez Panterę prosto do brzucha!");
+            say("Różowa Pantera", "GULP!! Idealnie wpadł do środka! Mamy kolejny element — kosmiczny meteoryt!");
+          }
+        } else if (kr.digStage === "meteor_caught") {
+          kr.digTimer += dt;
+          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.15);
+
+          if (kr.digTimer >= 1.25 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            spawnSparks(p.x + 12 * depthF, p.feetY - 175 * depthF, 12, "#cbd5e1", 55);
+            spawnFloatingText("*puff!* Cieplutki!", p.x + 15, p.feetY - 220 * depthF, "#fde047", 26, 1.4);
+          }
+
+          if (kr.digTimer >= 2.4) {
+            kr.digStage = "mammoth_returning";
+            kr.digTimer = 0;
+            say("Mamut", "Hahaha, co za chwyt stulecia! Oddaję kilof i wskakuję z powrotem do Twojej kieszeni!");
+          }
+        } else if (kr.digStage === "mammoth_returning") {
+          kr.digTimer += dt;
+          const u = Math.min(1, kr.digTimer / 1.35);
+          const e = u * u * (3 - 2 * u);
+          const startX = m.mammothX;
+          const startY = m.mammothFeetY - 75;
+          const endX = p.x + 12;
+          const endY = p.feetY - 75 * depthF;
+          kr.mammothX = startX + (endX - startX) * e;
+          kr.mammothY = startY + (endY - startY) * e - Math.sin(u * Math.PI) * 105;
+          kr.mammothScale = Math.max(0.05, 1 - Math.pow(u, 1.3) * 0.95);
+
+          if (Math.random() < 0.65) {
+            spawnSparks(kr.mammothX, kr.mammothY, 2, "#f472b6", 50);
+          }
+
+          if (kr.digTimer >= 1.5) {
+            kr.digStage = "idle";
+            kr.digTimer = 0;
+            kr.catchBounce = 0;
+            spawnSparks(p.x + 12, p.feetY - 75 * depthF, 26, "#fde047", 115);
+            spawnFloatingText("PYK!", p.x + 12, p.feetY - 175 * depthF, "#f472b6", 34, 1.4);
+            updateReplayButtonUI();
+            updateGagBadgeUI();
+            say("Różowa Pantera", "Mistrzowska akcja! Meteoryt jest już bezpieczny w mojej kieszeni! Sprawdź 📱 PDA, żeby zobaczyć ukończone zadania.");
+          }
+        }
+      }
+
+      // SCENA 4: OSADA
+      if (sc === "osada") {
+        const os = gameState.osada;
+        if (os.flashAlpha > 0) os.flashAlpha = Math.max(0, os.flashAlpha - dt * 1.1);
+
+        if (os.pendingAction === "exit_left" && !isLocked && dist <= 5) {
+          os.pendingAction = null;
+          goToScene("krater");
+          return;
+        }
+
+        if (os.pendingAction === "pickaxe" && !isLocked && dist <= 5) {
+          os.pendingAction = null;
+          if (!os.hasPickaxe) {
+            startGagSequence("osada_pickaxe_gag", [
+              {
+                duration: 1.4,
+                onEnter: () => {
+                  spawnFloatingText("UUUFF! CIĘŻKI!", 395, 415, "#fde047", 28, 1.3);
+                  say("Różowa Pantera", "O rany, waży chyba tonę... ale do mojej kieszeni wejdzie bez najmniejszego problemu!");
+                }
+              },
+              {
+                duration: 0.6,
+                onEnter: () => {
+                  os.hasPickaxe = true;
+                  addItem("pickaxe", "⛏️", "Solidny kilof", "Porządny traperski kilof z syberyjskiej osady — w sam raz do rozbijania zmarzliny w kraterze!", 395, 455);
+                  spawnSparks(395, 455, 22, "#fde047", 110);
+                  if (os.inPocket) {
+                    say("Różowa Pantera", "Świetnie, mam solidny kilof i Mamuta w kieszeni! Wracajmy w lewo do 3. Krateru wykopać meteoryt!");
+                  } else {
+                    say("Różowa Pantera", "Kilof schowany! A teraz zobacz tę zaspę po prawej — wystaje z niej zielona trąba i coś tam chrapie!");
+                  }
+                }
+              }
+            ]);
+          }
+        }
+
+        if (os.stage === "walking_to_mound" && dist <= 5) {
+          os.stage = "inspect_mound";
+          os.stageTimer = 0;
+          os.burstMask = 0;
+          p.facingLeft = false;
+          updateGagBadgeUI();
+          spawnFloatingText("Zzz... chrrr...", os.moundX, os.moundY - 40, "#bae6fd", 26, 1.6);
+          say("Różowa Pantera", "Zaraz, zaraz... od kiedy na Syberii rosną zielone, chrapiące marchewki?! Chwileczkę — ja znam tę trąbę!");
+        } else if (os.stage === "inspect_mound") {
+          os.stageTimer += dt;
+          if (os.stageTimer >= 2.1) {
+            os.stage = "pull_1";
+            os.stageTimer = 0;
+            os.burstMask = 0;
+            gameState.cameraShake = 6;
+            p.recoilX = -14;
+            spawnSnowBurst(os.moundX - 20, os.moundY + 25, 24, 0.9);
+            spawnFloatingText("SZARP!", os.moundX - 25, os.moundY - 45, "#38bdf8", 32, 1.4);
+            say("Różowa Pantera", "Raz!! O rany, ale się mocno zaklinowałeś, przyjacielu!");
+          }
+        } else if (os.stage === "pull_1") {
+          os.stageTimer += dt;
+          if (os.stageTimer >= 1.65) {
+            os.stage = "pull_2";
+            os.stageTimer = 0;
+            os.burstMask = 0;
+            gameState.cameraShake = 9;
+            p.recoilX = -22;
+            spawnSnowBurst(os.moundX - 30, os.moundY + 30, 36, 1.15);
+            spawnFloatingText("UUUFFF!!", os.moundX - 35, os.moundY - 58, "#fde047", 36, 1.5);
+            say("Różowa Pantera", "Dwa!! Jeszcze troszeczkę... już czuję, że puszcza!!");
+          }
+        } else if (os.stage === "pull_2") {
+          os.stageTimer += dt;
+          if (os.stageTimer >= 1.75) {
+            os.stage = "pull_3";
+            os.stageTimer = 0;
+            os.burstMask = 0;
+            gameState.cameraShake = 12;
+            spawnSnowBurst(os.moundX - 35, os.moundY + 35, 45, 1.25);
+            spawnFloatingText("TRZYYY — PUF!!", os.moundX - 45, os.moundY - 65, "#f472b6", 38, 1.5);
+            say("Różowa Pantera", "I TRZYYYY!! Uwaga, nadchodzi lawina!!");
+          }
+        } else if (os.stage === "pull_3") {
+          os.stageTimer += dt;
+          if (os.stageTimer >= 0.85 && !(os.burstMask & 1)) {
+            os.burstMask |= 1;
+            os.awakened = true;
+            os.flashAlpha = 0.25;
+            gameState.cameraShake = 12;
+            p.x = OSADA_TALK_PANTHER_X;
+            p.feetY = OSADA_TALK_PANTHER_Y;
+            p.targetX = OSADA_TALK_PANTHER_X;
+            p.targetFeetY = OSADA_TALK_PANTHER_Y;
+            p.facingLeft = false;
+            os.mammothX = os.landX;
+            os.mammothFeetY = os.landY;
+            spawnSnowBurst(os.landX - 30, os.landY - 70, 52, 1.3);
+            spawnSparks(os.landX, os.landY - 125, 24, "#fde047", 115);
+            spawnFloatingText("TRUUUUU!!", os.landX, os.landY - 245, "#fb923c", 42, 1.6);
+          }
+
+          if (os.stageTimer >= 2.35) {
+            os.stage = "talking";
+            os.dialogIndex = 0;
+            updateGagBadgeUI();
+            showOsadaDialogStep(0);
+          }
+        } else if (os.stage === "pocketing") {
+          os.pocketProgress = Math.min(1, os.pocketProgress + dt / 1.75);
+          const u = os.pocketProgress;
+          const e = u * u * (3 - 2 * u);
+          const mx = os.landX + (p.x + 15 - os.landX) * e;
+          const my = (os.landY - 110) + (p.feetY - 105 - (os.landY - 110)) * e - Math.sin(u * Math.PI) * 120;
+
+          if (u >= 0.25 && !(os.burstMask & 1)) {
+            os.burstMask |= 1;
+            spawnFloatingText("HOOOOP!", (os.landX + p.x) * 0.5, os.landY - 240, "#fde047", 34, 1.3);
+          }
+          if (Math.random() < 0.7) {
+            spawnSparks(mx, my, 2, "#fde047", 55);
+          }
+
+          if (os.pocketProgress >= 1) {
+            os.stage = "pocketed";
+            os.inPocket = true;
+            spawnSparks(p.x + 15, p.feetY - 105, 28, "#f472b6", 125);
+            spawnFloatingText("SIUP!!", p.x + 15, p.feetY - 225, "#f472b6", 38, 1.5);
+            addItem("mammoth", "🦣", "Mamut w kieszeni", "Stary przyjaciel Mamut podróżuje bezpiecznie w kieszeni Pantery — wybierz go i użyj tam, gdzie potrzeba wielkiej siły!");
+            updateReplayButtonUI();
+            updateGagBadgeUI();
+            if (!os.hasPickaxe) {
+              say("Różowa Pantera", "Mamut jest już w kieszeni! Zabierzmy jeszcze kilof spod wiaty po lewej i ruszajmy do 3. Krateru wykopać meteoryt!");
+            } else {
+              say("Różowa Pantera", "Gotowe! Mam i kilof, i Mamuta w kieszeni! Wracajmy w lewo do 3. Krateru wykopać meteoryt!");
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 14. FUNKCJE RYSOWANIA (RENDERING)
+    // =========================================================================
+    function drawCoverImage(img) {
+      if (!img) {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        return;
+      }
+      const r = getBgCoverRect(img);
+      ctx.drawImage(img, r.x, r.y, r.w, r.h);
+    }
+
+    function drawGroundShadow(x, y, rx, alpha = 0.34) {
+      ctx.save();
+      ctx.fillStyle = `rgba(15, 23, 42, ${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, rx * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGroundedSpriteEx(key, col, row, x, y, targetHeight, opts = {}) {
+      const sheet = ASSETS[key];
+      if (!sheet || !sheet.cells) return;
+      const r = Math.min(row, sheet.rows - 1);
+      const c = Math.min(col, sheet.cols - 1);
+      const cell = sheet.cells[r][c];
+      const baseScale = targetHeight / cell.sh;
+      const scaleX = baseScale * (opts.scaleX !== undefined ? opts.scaleX : (opts.scale !== undefined ? opts.scale : 1));
+      const scaleY = baseScale * (opts.scaleY !== undefined ? opts.scaleY : (opts.scale !== undefined ? opts.scale : 1));
+      const dw = cell.sw * scaleX;
+      const dh = cell.sh * scaleY;
+
+      ctx.save();
+      ctx.translate(x, y);
+      if (opts.lean) ctx.transform(1, 0, opts.lean, 1, 0, 0);
+      if (opts.flipX) ctx.scale(-1, 1);
+      if (opts.anchorCenter) {
+        ctx.drawImage(sheet.image, cell.sx, cell.sy, cell.sw, cell.sh, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        ctx.drawImage(sheet.image, cell.sx, cell.sy, cell.sw, cell.sh, -dw / 2, -dh, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    function drawComicSpeechOverlay(x, y, text, borderColor = "#ec4899") {
+      if (!text) return;
+      ctx.save();
+      ctx.font = "700 15px Inter, sans-serif";
+      const maxLineW = 290;
+      const words = text.split(" ");
+      const lines = [];
+      let cur = "";
+      for (const w of words) {
+        const test = cur ? (cur + " " + w) : w;
+        if (ctx.measureText(test).width > maxLineW && cur) {
+          lines.push(cur);
+          cur = w;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+      const visibleLines = lines.slice(0, 3);
+      if (lines.length > 3) visibleLines[2] = visibleLines[2].slice(0, -1) + "…";
+
+      let boxW = 0;
+      for (const ln of visibleLines) {
+        boxW = Math.max(boxW, ctx.measureText(ln).width);
+      }
+      boxW += 26;
+      const lineH = 20;
+      const boxH = visibleLines.length * lineH + 16;
+
+      const bx = Math.max(16, Math.min(WORLD_W - boxW - 16, x - boxW / 2));
+      const by = Math.max(62, y - boxH - 14);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      const tailX = Math.max(bx + 18, Math.min(bx + boxW - 18, x));
+      ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.beginPath();
+      ctx.moveTo(tailX - 8, by + boxH - 2);
+      ctx.lineTo(tailX + 8, by + boxH - 2);
+      ctx.lineTo(tailX, by + boxH + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      visibleLines.forEach((ln, idx) => {
+        ctx.fillText(ln, bx + boxW / 2, by + 9 + idx * lineH);
+      });
+      ctx.restore();
+    }
+
+    function drawCartoonSnowCloud(cx, cy, baseR, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const t = gameState.time * 4.5;
+      const puffs = [
+        { ox: -baseR * 0.55, oy: 12, r: baseR * 0.52 },
+        { ox: baseR * 0.55,  oy: 10, r: baseR * 0.54 },
+        { ox: -baseR * 0.25, oy: -baseR * 0.32, r: baseR * 0.58 },
+        { ox: baseR * 0.28,  oy: -baseR * 0.28, r: baseR * 0.55 },
+        { ox: 0,             oy: 6,  r: baseR * 0.65 }
+      ];
+
+      ctx.fillStyle = "#e0f2fe";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 4;
+      for (let i = 0; i < puffs.length; i++) {
+        const pf = puffs[i];
+        const jx = Math.cos(t + i * 1.7) * 8;
+        const jy = Math.sin(t + i * 1.3) * 8;
+        ctx.beginPath();
+        ctx.arc(cx + pf.ox + jx, cy + pf.oy + jy, pf.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < puffs.length; i++) {
+        const pf = puffs[i];
+        const jx = Math.cos(t + i * 1.7) * 8;
+        const jy = Math.sin(t + i * 1.3) * 8;
+        ctx.beginPath();
+        ctx.arc(cx + pf.ox + jx, cy + pf.oy + jy, pf.r * 0.86, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawPickaxeSwing(x, y, timer, scale = 1.0) {
+      let angle = -0.35;
+      if (timer < 0.9) {
+        const k = timer / 0.9;
+        angle = k < 0.7 ? (-0.35 - (k / 0.7) * 0.95) : (-1.3 + ((k - 0.7) / 0.3) * 1.9);
+      } else if (timer < 1.55) {
+        angle = 0.6 - ((timer - 0.9) / 0.65) * 0.95;
+      } else if (timer < 2.5) {
+        const k = (timer - 1.55) / 0.95;
+        angle = k < 0.7 ? (-0.35 - (k / 0.7) * 1.15) : (-1.5 + ((k - 0.7) / 0.3) * 2.15);
+      } else if (timer < 3.25) {
+        angle = 0.65 - ((timer - 2.5) / 0.75) * 1.0;
+      } else if (timer < 4.1) {
+        const k = (timer - 3.25) / 0.85;
+        angle = k < 0.7 ? (-0.35 - (k / 0.7) * 0.75) : (-1.1 + ((k - 0.7) / 0.3) * 1.45);
+      } else {
+        angle = 0.35;
+      }
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.rotate(angle);
+      ctx.font = "54px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⛏️", 28, -18);
+      ctx.restore();
+    }
+
+    function drawMammothPickaxe(x, y, stage, timer, scale = 1.0) {
+      let angle = -0.25;
+      if (stage === "mammoth_windup") {
+        const k = Math.min(1, timer / 1.6);
+        const ease = k * k * (3 - 2 * k);
+        angle = -0.25 - ease * 1.45 + Math.sin(timer * 24) * 0.04 * k;
+      } else if (stage === "mammoth_striking") {
+        const k = Math.min(1, timer / 0.28);
+        angle = -1.7 + k * 2.65;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(-scale, scale);
+      ctx.rotate(angle);
+      ctx.font = "64px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⛏️", 34, -22);
+      ctx.restore();
+    }
+
+    function drawFlyingMeteorRock(x, y, rot, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+
+      const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 56);
+      glow.addColorStop(0, "rgba(251, 146, 60, 0.8)");
+      glow.addColorStop(1, "rgba(251, 146, 60, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-30, -14);
+      ctx.lineTo(-10, -32);
+      ctx.lineTo(22, -24);
+      ctx.lineTo(34, 4);
+      ctx.lineTo(18, 28);
+      ctx.lineTo(-16, 26);
+      ctx.lineTo(-34, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath(); ctx.arc(-8, -6, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(13, 6, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-4, 14, 5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath(); ctx.arc(-8, -6, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(13, 6, 2.8, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawPantherOpenBelly(x, y, alpha, depthF) {
+      if (alpha <= 0.02) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      const rx = 25 * depthF;
+      const ry = 31 * depthF;
+
+      ctx.fillStyle = "#020617";
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 4 * depthF;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+      ctx.lineWidth = 2.5 * depthF;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx + 8 * depthF, ry + 8 * depthF, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDizzyStars(x, y, depthF) {
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const ang = gameState.time * 5 + (i * Math.PI * 2) / 3;
+        const sx = x + Math.cos(ang) * 34 * depthF;
+        const sy = y + Math.sin(ang) * 11 * depthF;
+        ctx.font = `${Math.round(22 * depthF)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⭐", sx, sy);
+      }
+      ctx.restore();
+    }
+
+    function drawExitArrow(x, y, dir, label) {
+      const bob = Math.sin(gameState.time * 4.5) * 5;
+      const ox = dir === "left" ? -bob : bob;
+      ctx.save();
+      ctx.translate(x + ox, y);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      if (dir === "left") {
+        ctx.moveTo(-14, 0); ctx.lineTo(2, -12); ctx.lineTo(2, -5);
+        ctx.lineTo(14, -5); ctx.lineTo(14, 5); ctx.lineTo(2, 5); ctx.lineTo(2, 12);
+      } else {
+        ctx.moveTo(14, 0); ctx.lineTo(-2, -12); ctx.lineTo(-2, -5);
+        ctx.lineTo(-14, -5); ctx.lineTo(-14, 5); ctx.lineTo(-2, 5); ctx.lineTo(-2, 12);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      if (label) {
+        ctx.font = "700 13px Inter, sans-serif";
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2 - 10, 34, tw + 20, 24, 12);
+        ctx.fill();
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, 0, 46);
+      }
+      ctx.restore();
+    }
+
+    function drawHotspotOutline(x, y, w, h, label) {
+      if (!gameState.showHotspots) return;
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "700 14px Inter, sans-serif";
+      ctx.fillStyle = "#e0f2fe";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x + w / 2, y - 8);
+      ctx.restore();
+    }
+
+    function getSpeakerTalkBounce(speakerName) {
+      const sp = gameState.speech;
+      if (sp.timer > 0 && sp.speaker === speakerName) {
+        return Math.sin(gameState.time * 18) * 0.035;
+      }
+      return 0;
+    }
+
+    function renderSceneBackgroundAndProps() {
+      const sc = gameState.scene;
+      const t = gameState.time;
+
+      if (sc === "salon") {
+        drawCoverImage(ASSETS.bg_salon);
+
+        ctx.save();
+        const flick = 0.20 + Math.sin(t * 9) * 0.05 + Math.cos(t * 14) * 0.03;
+        const grad = ctx.createRadialGradient(275, 455, 20, 275, 455, 210);
+        grad.addColorStop(0, `rgba(251, 146, 60, ${flick})`);
+        grad.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(275, 455, 210, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        if (!gameState.salon.readNewspaper) {
+          ctx.save();
+          const pAlpha = 0.25 + Math.sin(t * 4) * 0.12;
+          ctx.strokeStyle = `rgba(253, 224, 71, ${pAlpha})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(985, 535, 38, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (!gameState.salon.packedBag) {
+          ctx.save();
+          const pAlpha = 0.28 + Math.sin(t * 4.5) * 0.14;
+          ctx.strokeStyle = `rgba(244, 114, 182, ${pAlpha})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(1055, 625, 56, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (gameState.salon.packedBag) {
+          drawExitArrow(75, 385, "left", "Na dworzec!");
+        }
+      } else if (sc === "irkuck") {
+        drawCoverImage(ASSETS.bg_irkuck);
+
+        // Zawiadowca stacji: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        const bCond = getSpeakerTalkBounce("Zawiadowca stacji");
+        const idleCond = bCond ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1 - bCond * 0.5, scaleY: 1 + bCond, lean: 0 } : getNpcIdleTransform("conductor");
+        drawGroundShadow(615, 608, 44, 0.32);
+        drawGroundedSpriteEx("chars_dworzec", idleCond.col, 1, 615 + idleCond.dx, 608 + idleCond.dy, 218, {
+          flipX: false,
+          scaleX: idleCond.scaleX,
+          scaleY: idleCond.scaleY,
+          lean: idleCond.lean
+        });
+
+        // Mała Podróżniczka: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        const bGirl = getSpeakerTalkBounce("Mała Podróżniczka");
+        const gagShiverX = (gameState.gag.active && gameState.gag.id === "irkuck_local_gag") ? Math.sin(t * 36) * 2.5 : 0;
+        const idleGirl = bGirl ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1, scaleY: 1 + bGirl, lean: 0 } : getNpcIdleTransform("local");
+        drawGroundShadow(785, 642, 34, 0.30);
+        drawGroundedSpriteEx("chars_dworzec", idleGirl.col, 0, 785 + idleGirl.dx + gagShiverX, 642 + idleGirl.dy, 168, {
+          flipX: true,
+          scaleX: idleGirl.scaleX,
+          scaleY: idleGirl.scaleY,
+          lean: idleGirl.lean
+        });
+
+        drawExitArrow(75, 385, "left", "Pokój");
+        drawExitArrow(WORLD_W - 75, 385, "right", "2. Jakuck");
+      } else if (sc === "jakuck") {
+        drawCoverImage(ASSETS.bg_jakuck);
+
+        // Syberyjski Przewodnik: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        const b1 = getSpeakerTalkBounce("Syberyjski Przewodnik");
+        const idleGuide = b1 ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1 - b1 * 0.5, scaleY: 1 + b1, lean: 0 } : getNpcIdleTransform("guide");
+        drawGroundShadow(685, 625, 44, 0.32);
+        drawGroundedSpriteEx("chars_irkuck", idleGuide.col, 0, 685 + idleGuide.dx, 625 + idleGuide.dy, 212, {
+          scaleX: idleGuide.scaleX,
+          scaleY: idleGuide.scaleY,
+          lean: idleGuide.lean
+        });
+
+        // Syberyjski Husky: całkowicie nieruchomy, mniejszy rozmiar (zgodnie z wytyczną)
+        drawGroundShadow(602, 656, 54, 0.28);
+        drawGroundedSpriteEx("chars_irkuck", 0, 1, 602, 656, 76, {
+          flipX: false
+        });
+
+        drawExitArrow(75, 385, "left", "1. Irkuck");
+        drawExitArrow(WORLD_W - 75, 385, "right", "3. Krater");
+      } else if (sc === "krater") {
+        drawCoverImage(ASSETS.bg_krater);
+        const kr = gameState.krater;
+        const m = getKraterMeteorCoords();
+        const depthF = getDepthFactor("krater", m.mammothFeetY);
+        const mamHeight = 255 * depthF;
+
+        if (!kr.hasMeteorite && kr.digStage !== "meteor_flying") {
+          ctx.save();
+          const glow = 0.26 + Math.sin(t * 4.2) * 0.09;
+          const grad = ctx.createRadialGradient(m.cx, m.cy, 15, m.cx, m.cy, 115);
+          grad.addColorStop(0, `rgba(251, 146, 60, ${glow})`);
+          grad.addColorStop(0.6, `rgba(239, 68, 68, ${glow * 0.45})`);
+          grad.addColorStop(1, "rgba(251, 146, 60, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(m.cx, m.cy, 115, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Badacz: stoi w miejscu, krótka animacja co 7-10s (lub podczas rozmowy)
+        const bRes = getSpeakerTalkBounce("Badacz");
+        const idleRes = bRes ? { col: Math.floor(t * 5) % 4, dx: 0, dy: 0, scaleX: 1, scaleY: 1 + bRes, lean: 0 } : getNpcIdleTransform("researcher");
+        drawGroundShadow(955, 615, 44, 0.32);
+        drawGroundedSpriteEx("chars_krater", idleRes.col, 0, 955 + idleRes.dx, 615 + idleRes.dy, 220, {
+          flipX: true,
+          scaleX: idleRes.scaleX,
+          scaleY: idleRes.scaleY,
+          lean: idleRes.lean
+        });
+
+        if (kr.digStage === "summon_mammoth" || kr.digStage === "mammoth_returning") {
+          drawGroundedSpriteEx("mamut", 0, 0, kr.mammothX, kr.mammothY, mamHeight, {
+            flipX: true,
+            scale: kr.mammothScale,
+            anchorCenter: true
+          });
+        } else if (
+          kr.digStage === "handing_pickaxe" ||
+          kr.digStage === "mammoth_windup" ||
+          kr.digStage === "mammoth_striking" ||
+          kr.digStage === "meteor_flying" ||
+          kr.digStage === "meteor_caught"
+        ) {
+          const bMam = getSpeakerTalkBounce("Mamut");
+          drawGroundShadow(kr.mammothX, kr.mammothY, 62, 0.35);
+          drawGroundedSpriteEx("mamut", 0, 0, kr.mammothX, kr.mammothY, mamHeight, { flipX: true, scaleY: 1 + bMam });
+
+          if (kr.digStage === "mammoth_windup" || kr.digStage === "mammoth_striking") {
+            drawMammothPickaxe(kr.mammothX - 42 * depthF, kr.mammothY - 108 * depthF, kr.digStage, kr.digTimer, depthF * 1.05);
+          }
+        }
+
+        if (kr.digStage === "handing_pickaxe") {
+          ctx.save();
+          ctx.translate(kr.pickaxeX, kr.pickaxeY);
+          ctx.rotate(kr.digTimer * 5.0);
+          ctx.font = `${Math.round(52 * depthF)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("⛏️", 0, 0);
+          ctx.restore();
+        }
+
+        drawExitArrow(75, 385, "left", "2. Jakuck");
+        drawExitArrow(WORLD_W - 75, 385, "right", "4. Osada");
+      } else if (sc === "osada") {
+        const os = gameState.osada;
+        const bgImg = os.awakened ? (ASSETS.bg_osada_po || ASSETS.bg_osada_przed) : ASSETS.bg_osada_przed;
+        drawCoverImage(bgImg);
+
+        ctx.save();
+        const fireFlick = 0.22 + Math.sin(t * 10) * 0.05;
+        const fGrad = ctx.createRadialGradient(615, 575, 15, 615, 575, 165);
+        fGrad.addColorStop(0, `rgba(251, 146, 60, ${fireFlick})`);
+        fGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(615, 575, 165, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        if (!os.hasPickaxe) {
+          ctx.save();
+          const pkPulse = 0.18 + Math.sin(t * 4.5) * 0.10;
+          const pkGrad = ctx.createRadialGradient(392, 452, 8, 392, 452, 58);
+          pkGrad.addColorStop(0, `rgba(253, 224, 71, ${pkPulse})`);
+          pkGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = pkGrad;
+          ctx.beginPath();
+          ctx.arc(392, 452, 58, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (os.stage === "hidden" || os.stage === "walking_to_mound" || os.stage === "inspect_mound") {
+          ctx.save();
+          const sPulse = 0.16 + Math.sin(t * 4.2) * 0.09;
+          const sGrad = ctx.createRadialGradient(os.moundX, os.moundY, 14, os.moundX, os.moundY, 110);
+          sGrad.addColorStop(0, `rgba(56, 189, 248, ${sPulse})`);
+          sGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+          ctx.fillStyle = sGrad;
+          ctx.beginPath();
+          ctx.arc(os.moundX, os.moundY, 110, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (os.stage === "pull_1" || os.stage === "pull_2") {
+          const baseR = os.stage === "pull_1" ? 72 : 108;
+          const alpha = os.stage === "pull_1" ? 0.55 : 0.78;
+          drawCartoonSnowCloud(os.moundX - 25, os.moundY + 35, baseR, alpha);
+        } else if (os.stage === "pull_3") {
+          if (os.awakened) {
+            drawGroundShadow(os.landX, os.landY, 92, 0.35);
+            drawGroundedSpriteEx("mamut", 0, 0, os.landX, os.landY, 255, { flipX: true });
+          }
+          const u = Math.min(1, os.stageTimer / 2.2);
+          const cx = (os.moundX - 30) + (os.landX - 70 - (os.moundX - 30)) * Math.min(1, u * 1.15);
+          const cy = (os.moundY + 40) + (os.landY - 125 - (os.moundY + 40)) * Math.min(1, u * 1.15);
+          const cloudScale = u < 0.25 ? (u / 0.25) : (u > 0.52 ? (1 - (u - 0.52) / 0.48) : 1);
+          drawCartoonSnowCloud(cx, cy, 145 * Math.max(0.05, cloudScale), Math.max(0, cloudScale * 0.95));
+        } else if (os.stage === "talking") {
+          const bMam = getSpeakerTalkBounce("Mamut");
+          drawGroundShadow(os.landX, os.landY, 92, 0.35);
+          drawGroundedSpriteEx("mamut", 0, 0, os.landX, os.landY, 255, { flipX: true, scaleY: 1 + bMam });
+        } else if (os.stage === "pocketing") {
+          const u = os.pocketProgress;
+          const e = u * u * (3 - 2 * u);
+          const p = gameState.pantera;
+          const mx = os.landX + (p.x + 15 - os.landX) * e;
+          const my = (os.landY - 110) + (p.feetY - 105 - (os.landY - 110)) * e - Math.sin(u * Math.PI) * 120;
+          const mScale = Math.max(0.05, 1 - Math.pow(u, 1.3) * 0.95);
+          drawGroundedSpriteEx("mamut", 0, 0, mx, my, 255, {
+            flipX: true,
+            scale: mScale,
+            anchorCenter: true
+          });
+        }
+
+        drawExitArrow(75, 372, "left", "3. Krater");
+      }
+
+      if (gameState.showHotspots) {
+        const hs = getSceneHotspots(sc);
+        for (const h of hs) {
+          drawHotspotOutline(h.x, h.y, h.w, h.h, h.label);
+        }
+      }
+    }
+
+    function renderPanther() {
+      const sc = gameState.scene;
+      const p = gameState.pantera;
+      const os = gameState.osada;
+      const kr = gameState.krater;
+
+      if (sc === "osada" && os.stage === "pull_3" && os.stageTimer > 0.2 && os.stageTimer < 1.05) {
+        return;
+      }
+
+      const isMoving = !isAnyCinematicPlaying() && Math.hypot(p.targetX - p.x, p.targetFeetY - p.feetY) > 4;
+      const spriteKey = "pantera";
+      let row = 0;
+      let col = 0;
+
+      if (isMoving) {
+        row = 1;
+        col = Math.floor(p.walkCycle) % 4;
+      } else {
+        row = 0;
+        col = 0;
+      }
+
+      const depthFactor = getDepthFactor(sc, p.feetY);
+      const pantherHeight = 245 * depthFactor;
+
+      let walkBobY = isMoving ? -Math.abs(Math.sin(p.walkCycle * 1.5)) * 6 * depthFactor : 0;
+      let scaleX = 1.0;
+      let scaleY = 1.0;
+
+      if (sc === "krater" && kr.catchBounce > 0.01) {
+        const b = Math.sin(kr.catchBounce * Math.PI * 3.5) * kr.catchBounce * 0.18;
+        scaleX = 1.0 + b;
+        scaleY = 1.0 - b * 0.7;
+      }
+
+      const drawX = p.x + p.recoilX;
+      drawGroundShadow(drawX, p.feetY, 48 * depthFactor, 0.34);
+      drawGroundedSpriteEx(spriteKey, col, row, drawX, p.feetY + walkBobY, pantherHeight, {
+        flipX: p.facingLeft,
+        lean: p.lean,
+        scaleX,
+        scaleY
+      });
+
+      if (p.dizzyTimer > 0) {
+        drawDizzyStars(drawX, p.feetY - 235 * depthFactor, depthFactor);
+      }
+
+      if (sc === "krater" && kr.digStage === "panther_digging") {
+        drawPickaxeSwing(drawX + 34 * depthFactor, p.feetY - 120 * depthFactor, kr.digTimer, depthFactor * 1.05);
+      }
+
+      if (sc === "krater" && kr.digStage === "meteor_flying") {
+        drawPantherOpenBelly(drawX + 8 * depthFactor, p.feetY - 96 * depthFactor, kr.bellyOpenAlpha, depthFactor);
+        drawFlyingMeteorRock(kr.meteorX, kr.meteorY, kr.meteorRot, kr.meteorScale);
+      }
+
+      if (gameState.pocketAnim.active) {
+        const pa = gameState.pocketAnim;
+        const u = pa.progress;
+        const e = u * u * (3 - 2 * u);
+        const tx = drawX + 8 * depthFactor;
+        const ty = p.feetY - 102 * depthFactor;
+        const ix = pa.startX + (tx - pa.startX) * e;
+        const iy = pa.startY + (ty - pa.startY) * e - Math.sin(u * Math.PI) * 75;
+        const isc = Math.max(0.25, 1.2 - u * 0.9);
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.scale(isc, isc);
+        ctx.font = "46px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pa.icon, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function renderFlyingProps() {
+      for (const fp of gameState.flyingProps) {
+        const u = Math.min(1, fp.elapsed / fp.duration);
+        const e = u * u * (3 - 2 * u);
+        const x = fp.fromX + (fp.toX - fp.fromX) * e;
+        const y = fp.fromY + (fp.toY - fp.fromY) * e - Math.sin(u * Math.PI) * fp.arcHeight;
+        const sc = fp.scaleStart + (fp.scaleEnd - fp.scaleStart) * e;
+        ctx.save();
+        ctx.translate(x, y);
+        if (fp.spin) ctx.rotate(fp.elapsed * fp.spin);
+        ctx.scale(sc, sc);
+        ctx.font = "48px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(fp.icon, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    function renderActiveSpeechBubble() {
+      const sp = gameState.speech;
+      if (sp.bubbleTimer <= 0 || !sp.bubbleText || gameState.pdaOpen || window.__DEV_BOX__.panelOpen) return;
+      const sc = gameState.scene;
+      const p = gameState.pantera;
+      const df = getDepthFactor(sc, p.feetY);
+
+      let bx = p.x;
+      let by = p.feetY - 245 * df;
+      let color = "#ec4899";
+
+      const who = sp.bubbleSpeaker || "";
+      if (who === "Mamut") {
+        if (sc === "osada") { bx = gameState.osada.landX; by = gameState.osada.landY - 258; }
+        else if (sc === "krater") { bx = gameState.krater.mammothX; by = gameState.krater.mammothY - 205; }
+        color = "#f59e0b";
+      } else if (who === "Zawiadowca stacji") {
+        bx = 615; by = 385; color = "#38bdf8";
+      } else if (who === "Mała Podróżniczka") {
+        bx = 785; by = 465; color = "#38bdf8";
+      } else if (who === "Syberyjski Przewodnik") {
+        bx = 685; by = 405; color = "#38bdf8";
+      } else if (who === "Syberyjski Husky") {
+        bx = 602; by = 572; color = "#38bdf8";
+      } else if (who === "Badacz") {
+        bx = 955; by = 390; color = "#38bdf8";
+      } else if (who === "Kot") {
+        bx = 165; by = 560; color = "#f59e0b";
+      }
+
+      drawComicSpeechOverlay(bx, by, sp.bubbleText, color);
+    }
+
+    function renderSmartCursorTooltip() {
+      if (!gameState.pointer.inside || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || isAnyCinematicPlaying()) return;
+      if (window.__DEV_BOX__.pickerActive) return;
+
+      const hs = gameState.hoveredHotspot;
+      const px = gameState.pointer.x;
+      const py = gameState.pointer.y;
+
+      const activeObj = gameState.inventory.find(it => it.id === gameState.selectedItem);
+      let label = "";
+      let icon = "";
+
+      if (hs) {
+        if (activeObj) {
+          icon = activeObj.icon;
+          label = `Użyj: ${activeObj.name} → ${hs.label}`;
+        } else if (gameState.lookMode) {
+          icon = "👁️";
+          label = `Obejrzyj: ${hs.label}`;
+        } else {
+          icon = hs.type === "talk" ? "💬" : (hs.type === "take" ? "✋" : (hs.type === "exit" ? "➡️" : (hs.type === "look" ? "👁️" : "✨")));
+          label = hs.label;
+        }
+      } else if (activeObj) {
+        icon = activeObj.icon;
+        label = activeObj.name;
+      }
+
+      if (!label) return;
+
+      ctx.save();
+      ctx.font = "700 14px Inter, sans-serif";
+      const full = `${icon} ${label}`;
+      const tw = ctx.measureText(full).width + 22;
+      const th = 30;
+      const tx = Math.max(12, Math.min(WORLD_W - tw - 12, px - tw / 2));
+      const ty = Math.max(12, py - 42);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
+      ctx.strokeStyle = activeObj ? "#f472b6" : "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, th, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(full, tx + tw / 2, ty + th / 2);
+      ctx.restore();
+    }
+
+    function renderOverlayEffects() {
+      renderFlyingProps();
+
+      if (gameState.scene !== "salon") {
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+        for (const f of gameState.snowflakes) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      for (const pt of gameState.particles) {
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of gameState.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = `900 ${ft.size}px Inter, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = "#0f172a";
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      if (gameState.scene === "osada" && gameState.osada.flashAlpha > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 255, 255, ${gameState.osada.flashAlpha})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
+
+      renderActiveSpeechBubble();
+      renderSmartCursorTooltip();
+      renderDevOverlayOnCanvas();
+    }
+
+    function renderGame() {
+      ctx.save();
+      if (gameState.cameraShake > 0.2) {
+        const sx = (Math.random() - 0.5) * gameState.cameraShake;
+        const sy = (Math.random() - 0.5) * gameState.cameraShake;
+        ctx.translate(sx, sy);
+      }
+
+      renderSceneBackgroundAndProps();
+      renderPanther();
+      renderOverlayEffects();
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 15. OBSŁUGA KLIKNIĘĆ, PRAWY KLIK (OBEJRZYJ), CELOWNIK X/Y I KURSOR
+    // =========================================================================
+    function inBox(x, y, bx, by, bw, bh) {
+      return x >= bx && x <= bx + bw && y >= by && y <= by + bh;
+    }
+
+    function findHotspotAt(x, y) {
+      const list = getSceneHotspots(gameState.scene);
+      for (const h of list) {
+        if (inBox(x, y, h.x, h.y, h.w, h.h)) return h;
+      }
+      return null;
+    }
+
+    function handleDialogPanelClick() {
+      if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+        gameState.speech.shownChars = gameState.speech.fullText.length;
+        document.getElementById("dialogText").textContent = gameState.speech.fullText;
+        return;
+      }
+      if (gameState.scene === "osada" && gameState.osada.stage === "talking") {
+        showOsadaDialogStep(gameState.osada.dialogIndex + 1);
+      }
+    }
+
+    function handleCanvasPointer(clientX, clientY, isRightClick = false) {
+      if (!gameState.loaded || cutsceneActive || gameState.pdaOpen || window.__DEV_BOX__.panelOpen) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((clientX - rect.left) / rect.width) * WORLD_W;
+      const y = ((clientY - rect.top) / rect.height) * WORLD_H;
+
+      if (window.__DEV_BOX__.pickerActive) {
+        const rx = Math.round(x);
+        const ry = Math.round(y);
+        const hs = findHotspotAt(rx, ry);
+        window.__DEV_BOX__.pickedPoints.push({
+          scene: gameState.scene,
+          x: rx,
+          y: ry,
+          hotspot: hs ? hs.id : null
+        });
+        const num = window.__DEV_BOX__.pickedPoints.length;
+        spawnFloatingText(`🎯 #${num} (${rx}, ${ry})`, rx, Math.max(48, ry - 20), "#fde047", 24, 1.5);
+        return;
+      }
+
+      if (isAnyCinematicPlaying()) return;
+
+      if (isRightClick || gameState.lookMode) {
+        const hs = findHotspotAt(x, y);
+        if (hs && hs.look) {
+          say("Różowa Pantera", hs.look);
+        } else {
+          say("Różowa Pantera", "Nic nadzwyczajnego... ale warto rozglądać się dalej!");
+        }
+        return;
+      }
+
+      const sc = gameState.scene;
+      const p = gameState.pantera;
+      clearDialogChoices();
+
+      if (sc === "salon") {
+        if (gameState.salon.packedBag && inBox(x, y, 20, 325, 130, 135)) {
+          p.targetX = 210; p.targetFeetY = 620;
+          gameState.salon.pendingAction = "exit_train";
+          return;
+        }
+        if (inBox(x, y, 910, 470, 155, 115)) {
+          p.targetX = 855; p.targetFeetY = 625;
+          gameState.salon.pendingAction = "newspaper";
+          return;
+        }
+        if (inBox(x, y, 955, 560, 225, 145)) {
+          p.targetX = 910; p.targetFeetY = 655;
+          gameState.salon.pendingAction = "bag";
+          return;
+        }
+        if (inBox(x, y, 55, 570, 205, 120)) {
+          p.targetX = 310; p.targetFeetY = 645;
+          gameState.salon.pendingAction = "cat";
+          return;
+        }
+        if (inBox(x, y, 165, 320, 210, 220)) {
+          p.targetX = 385; p.targetFeetY = 615;
+          gameState.salon.pendingAction = "fireplace";
+          return;
+        }
+        if (inBox(x, y, 565, 165, 365, 225)) {
+          p.targetX = 665; p.targetFeetY = 585;
+          gameState.salon.pendingAction = "window";
+          return;
+        }
+        if (inBox(x, y, 675, 425, 225, 215)) {
+          p.targetX = 635; p.targetFeetY = 635;
+          gameState.salon.pendingAction = "armchair";
+          return;
+        }
+        gameState.salon.pendingAction = null;
+        p.targetX = Math.max(220, Math.min(960, x));
+        p.targetFeetY = Math.max(575, Math.min(680, y));
+      } else if (sc === "irkuck") {
+        if (inBox(x, y, 20, 325, 130, 135)) {
+          p.targetX = 160; p.targetFeetY = 635;
+          gameState.irkuck.pendingAction = "exit_left";
+          return;
+        }
+        if (inBox(x, y, WORLD_W - 150, 325, 130, 135)) {
+          p.targetX = 1120; p.targetFeetY = 635;
+          gameState.irkuck.pendingAction = "exit_right";
+          return;
+        }
+        if (inBox(x, y, 545, 390, 140, 220)) {
+          p.targetX = 490; p.targetFeetY = 615;
+          gameState.irkuck.pendingAction = "npc_conductor";
+          return;
+        }
+        if (inBox(x, y, 725, 465, 120, 180)) {
+          p.targetX = 675; p.targetFeetY = 642;
+          gameState.irkuck.pendingAction = "npc_local";
+          return;
+        }
+        gameState.irkuck.pendingAction = null;
+        p.targetX = Math.max(120, Math.min(WORLD_W - 120, x));
+        p.targetFeetY = Math.max(585, Math.min(680, y));
+      } else if (sc === "jakuck") {
+        if (inBox(x, y, 20, 325, 130, 135)) {
+          p.targetX = 155; p.targetFeetY = 640;
+          gameState.jakuck.pendingAction = "exit_left";
+          return;
+        }
+        if (inBox(x, y, WORLD_W - 150, 325, 130, 135)) {
+          p.targetX = 1120; p.targetFeetY = 640;
+          gameState.jakuck.pendingAction = "exit_right";
+          return;
+        }
+        if (inBox(x, y, 532, 575, 140, 88)) {
+          p.targetX = 485; p.targetFeetY = 655;
+          gameState.jakuck.pendingAction = "npc_husky";
+          return;
+        }
+        if (inBox(x, y, 620, 410, 135, 220)) {
+          p.targetX = 560; p.targetFeetY = 635;
+          gameState.jakuck.pendingAction = "npc_guide";
+          return;
+        }
+        gameState.jakuck.pendingAction = null;
+        p.targetX = Math.max(120, Math.min(WORLD_W - 120, x));
+        p.targetFeetY = Math.max(590, Math.min(685, y));
+      } else if (sc === "krater") {
+        if (inBox(x, y, 20, 325, 130, 135)) {
+          p.targetX = 155; p.targetFeetY = 635;
+          gameState.krater.pendingAction = "exit_left";
+          return;
+        }
+        if (inBox(x, y, WORLD_W - 150, 325, 130, 135)) {
+          p.targetX = 1120; p.targetFeetY = 635;
+          gameState.krater.pendingAction = "exit_right";
+          return;
+        }
+        const m = getKraterMeteorCoords();
+        if (inBox(x, y, m.boxX, m.boxY, m.boxW, m.boxH)) {
+          p.targetX = m.pantherX;
+          p.targetFeetY = m.pantherFeetY;
+          if (gameState.selectedItem === "mammoth") {
+            gameState.krater.pendingAction = "use_mammoth_on_meteorite";
+          } else {
+            if (gameState.selectedItem === "pickaxe") clearSelectedItem();
+            gameState.krater.pendingAction = "meteorite";
+          }
+          return;
+        }
+        if (inBox(x, y, 880, 385, 150, 240)) {
+          p.targetX = 835; p.targetFeetY = 630;
+          gameState.krater.pendingAction = "npc_researcher";
+          return;
+        }
+        gameState.krater.pendingAction = null;
+        p.targetX = Math.max(120, Math.min(WORLD_W - 120, x));
+        p.targetFeetY = Math.max(370, Math.min(680, y));
+      } else if (sc === "osada") {
+        const os = gameState.osada;
+        if (os.stage === "talking") {
+          if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+            gameState.speech.shownChars = gameState.speech.fullText.length;
+            document.getElementById("dialogText").textContent = gameState.speech.fullText;
+          } else {
+            showOsadaDialogStep(os.dialogIndex + 1);
+          }
+          return;
+        }
+        if (inBox(x, y, 20, 315, 130, 135)) {
+          p.targetX = 160; p.targetFeetY = 630;
+          os.pendingAction = "exit_left";
+          return;
+        }
+        if (!os.hasPickaxe && inBox(x, y, 325, 395, 145, 115)) {
+          os.pendingAction = "pickaxe";
+          p.targetX = 395; p.targetFeetY = 555;
+          return;
+        }
+        if (os.stage === "hidden" && inBox(x, y, 910, 310, 250, 220)) {
+          os.stage = "walking_to_mound";
+          os.pendingAction = null;
+          p.targetX = OSADA_PULL_X;
+          p.targetFeetY = OSADA_PULL_Y;
+          say("Różowa Pantera", "Chwileczkę... Zobaczmy z bliska, co to wystaje z tej zaspy!");
+          return;
+        }
+        if (os.stage === "hidden" || os.stage === "pocketed") {
+          os.pendingAction = null;
+          p.targetX = Math.max(150, Math.min(1120, x));
+          p.targetFeetY = Math.max(545, Math.min(675, y));
+        }
+      }
+    }
+
+    canvas.addEventListener("mousemove", (ev) => {
+      if (!gameState.loaded) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((ev.clientX - rect.left) / rect.width) * WORLD_W;
+      const y = ((ev.clientY - rect.top) / rect.height) * WORLD_H;
+      gameState.pointer.x = x;
+      gameState.pointer.y = y;
+      gameState.pointer.inside = true;
+      gameState.hoveredHotspot = findHotspotAt(x, y);
+      if (window.__DEV_BOX__.pickerActive) {
+        canvas.style.cursor = "crosshair";
+      } else {
+        canvas.style.cursor = (!isAnyCinematicPlaying() && gameState.hoveredHotspot) ? "pointer" : "default";
+      }
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      gameState.pointer.inside = false;
+      gameState.hoveredHotspot = null;
+      canvas.style.cursor = "default";
+    });
+
+    canvas.addEventListener("click", (ev) => {
+      handleCanvasPointer(ev.clientX, ev.clientY, false);
+    });
+
+    canvas.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      handleCanvasPointer(ev.clientX, ev.clientY, true);
+    });
+
+    // =========================================================================
+    // 16. PĘTLA GŁÓWNA SILNIKA (START PO WINDOW.ONLOAD)
+    // =========================================================================
+    let lastTimestamp = 0;
+    function gameLoop(ts) {
+      if (!lastTimestamp) lastTimestamp = ts;
+      const dt = Math.min(0.05, (ts - lastTimestamp) / 1000);
+      lastTimestamp = ts;
+
+      if (gameState.loaded && !cutsceneActive) {
+        updateGame(dt);
+        renderGame();
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      updateMusicButtonUI();
+      updateDevBadgeUI();
+      loadAllAssets();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
