@@ -1,0 +1,19 @@
+{
+  "name": "irkuck-engine-assets",
+  "version": "1.0.0",
+  "description": "Różowa Pantera: Ekspedycja Syberia — silnik gry i narzędzia AI",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve . -l 3000",
+    "test": "node tools/test_game.js",
+    "gen:image": "node tools/gen_media.js image",
+    "gen:video": "node tools/gen_media.js video"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
