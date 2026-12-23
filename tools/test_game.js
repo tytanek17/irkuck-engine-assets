@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const ROOT_DIR = process.cwd();
 const SCREENSHOTS_DIR = path.join(ROOT_DIR, "screenshots");
-const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada"];
+const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal"];
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -49,7 +49,16 @@ async function runTests() {
 
   fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
   const { server, url } = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+  } catch (err) {
+    if (fs.existsSync("/usr/bin/google-chrome")) {
+      browser = await chromium.launch({ headless: true, executablePath: "/usr/bin/google-chrome" });
+    } else {
+      throw err;
+    }
+  }
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
 
   const runtimeErrors = [];
@@ -78,12 +87,61 @@ async function runTests() {
       }
     }
 
-    console.log("\n📸 Zapisuję zrzuty ekranu dla 5 scen:");
+    console.log("\n📸 Zapisuję zrzuty ekranu dla 6 scen:");
     for (const sc of SCENES) {
       await page.evaluate((k) => window.goToScene && window.goToScene(k), sc);
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(550);
       await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${sc}.png`) });
       console.log(`  📷 screenshots/${sc}.png`);
+    }
+
+    // Test cutscenki podróży pociągiem nad Bajkał (kilka kluczowych klatek + zakończenie w scenie bajkal)
+    console.log("\n🚂 Testuję cutscenkę podróży pociągiem nad Bajkał:");
+    await page.evaluate(() => {
+      window.goToScene("krater");
+      gameState.krater.hasMeteorite = true;
+      resetKraterCutsceneVisuals(false);
+      startBabciaFarewellAndBaikalTravel();
+      gameState.krater.digTimer = 0.8;
+      updateGame(0.016);
+      renderGame();
+    });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "baikal_farewell.png") });
+    console.log("  📷 screenshots/baikal_farewell.png");
+
+    await page.evaluate(() => {
+      startBaikalTrainCutscene({ fromScene: "krater" });
+      for (let i = 0; i < 45; i++) updateBaikalTrainCutscene(0.1); // t ≈ 4.5s (poprawianie szalika)
+      renderGame();
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "baikal_train_scarf.png") });
+    console.log("  📷 screenshots/baikal_train_scarf.png");
+
+    await page.evaluate(() => {
+      for (let i = 0; i < 35; i++) updateBaikalTrainCutscene(0.1); // t ≈ 8.0s (wskazywanie na kręconą wieżę)
+      renderGame();
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "baikal_train_tower.png") });
+    console.log("  📷 screenshots/baikal_train_tower.png");
+
+    await page.evaluate(() => {
+      for (let i = 0; i < 48; i++) updateBaikalTrainCutscene(0.1); // t ≈ 12.8s (wjazd za kępę zaśnieżonych sosen)
+      renderGame();
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "baikal_train_pines.png") });
+    console.log("  📷 screenshots/baikal_train_pines.png");
+
+    const landedScene = await page.evaluate(() => {
+      finishBaikalTrainCutscene();
+      return gameState.scene;
+    });
+    console.log(`  🏁 Scena docelowa po zakończeniu cutscenki: ${landedScene}`);
+    if (landedScene !== "bajkal") {
+      runtimeErrors.push(`Oczekiwano sceny 'bajkal' po zakończeniu cutscenki, otrzymano '${landedScene}'`);
     }
 
     const devErrors = await page.evaluate(() => window.__DEV_BOX__?.errors || []);

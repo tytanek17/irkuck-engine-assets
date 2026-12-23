@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Irkuck — Silnik Teatralny | Różowa Pantera: Ekspedycja Syberia</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Ccircle cx='32' cy='40' r='13' fill='%23f472b6'/%3E%3Ccircle cx='18' cy='25' r='6' fill='%23f472b6'/%3E%3Ccircle cx='28' cy='18' r='6' fill='%23f472b6'/%3E%3Ccircle cx='39' cy='18' r='6' fill='%23f472b6'/%3E%3Ccircle cx='47' cy='26' r='6' fill='%23f472b6'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -188,6 +189,7 @@
         <button id="btn-jakuck" onclick="goToScene('jakuck')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">2. Jakuck</button>
         <button id="btn-krater" onclick="goToScene('krater')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">3. Krater</button>
         <button id="btn-osada"  onclick="goToScene('osada')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">4. Osada</button>
+        <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Bajkał</button>
         <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
         <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
       </div>
@@ -222,12 +224,25 @@
         <span>🎬</span><span>Trwa scenka...</span>
       </div>
 
-      <!-- Przyciski powtórki scenek w Osadzie / Kraterze -->
+      <!-- Przyciski sterowania animowaną cutscenką podróży pociągiem nad Bajkał -->
+      <div id="baikalCutsceneControls" class="hidden absolute bottom-3 right-3 z-40 flex items-center gap-2">
+        <button id="btnBaikalMute" onclick="toggleBaikalCutsceneMute()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold shadow-lg">
+          🔊 Dźwięk
+        </button>
+        <button onclick="skipBaikalTrainCutscene()" class="bg-pink-600/90 hover:bg-pink-500 text-white border border-pink-400/70 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-lg">
+          Pomiń ⏭️
+        </button>
+      </div>
+
+      <!-- Przyciski powtórki scenek w Osadzie / Kraterze / Bajkale -->
       <button id="replayOsadaBtn" onclick="replayOsadaSequence()" class="hidden absolute top-2 right-2 z-20 bg-slate-900/85 hover:bg-pink-600 text-white border border-slate-600/80 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
         ↺ Powtórz scenkę
       </button>
       <button id="replayKraterBtn" onclick="replayKraterSequence()" class="hidden absolute top-2 right-2 z-20 bg-slate-900/85 hover:bg-pink-600 text-white border border-slate-600/80 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
         ↺ Powtórz wykopki
+      </button>
+      <button id="replayBaikalTrainBtn" onclick="startBaikalTrainCutscene({ fromScene: gameState.scene })" class="hidden absolute top-2 right-2 z-20 bg-indigo-900/90 hover:bg-pink-600 text-white border border-indigo-400/70 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
+        🚂 Powtórz podróż pociągiem
       </button>
 
       <!-- Ekran ładowania zasobów z GitHuba -->
@@ -238,7 +253,7 @@
         <div class="w-full max-w-xs h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
           <div id="loadingBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-all duration-200"></div>
         </div>
-        <p id="loadingCounter" class="text-xs text-slate-400 mt-2">0 / 12</p>
+        <p id="loadingCounter" class="text-xs text-slate-400 mt-2">0 / 16</p>
       </div>
 
       <!-- Nakładka PDA Pantery -->
@@ -404,7 +419,9 @@
           [[0.0, 0.68287, 0.24957, 0.31713], [0.27083, 0.76215, 0.20833, 0.22859], [0.53342, 0.66667, 0.1901, 0.33218], [0.76823, 0.71528, 0.21007, 0.28472]]
         ],
         label: "Mamut (12 klatek)"
-      }
+      },
+      bg_bajkal_travel: { file: "bg_bajkal_travel.jpg", isSprite: false, label: "Tło: Podróż nad Bajkał" },
+      bg_wieza_bajkal:  { file: "bg_wieza_bajkal.jpg",  isSprite: false, label: "Tło: Wieża nad Bajkałem" }
     };
 
     const ASSETS = {};
@@ -598,6 +615,20 @@
           leadVol: 0.18,
           chordVol: 0.075,
           bassVol: 0.22
+        },
+        bajkal: {
+          stepMs: 360,
+          bass:   [38, null, null, null, 41, null, null, null, 43, null, null, null, 45, null, 40, null],
+          chords: [
+            [50, 57, 62], null, null, null, [53, 57, 60], null, null, null,
+            [55, 58, 62], null, null, null, [52, 57, 61], null, null, null
+          ],
+          melody: [74, null, 77, null, 76, 74, null, 69, 70, null, 74, null, 72, null, 69, null],
+          leadInst: "celesta",
+          chordInst: "accordion",
+          leadVol: 0.15,
+          chordVol: 0.075,
+          bassVol: 0.21
         }
       },
 
@@ -687,6 +718,312 @@
       }
     };
 
+    // =========================================================================
+    // 2B. ŚCIEŻKA DŹWIĘKOWA CUTSCENKI PODRÓŻY POCIĄGIEM NAD BAJKAŁ (WEB AUDIO)
+    //     Stukot kół (clickety-clack), sapanie pary, gwizd lokomotywy,
+    //     szum syberyjskiego wiatru i przygodowa muzyka podróżna
+    // =========================================================================
+    const BaikalTrainAudio = {
+      active: false,
+      muted: false,
+      noiseBuf: null,
+      windNode: null,
+      windGain: null,
+      windFilter: null,
+      musicTimer: null,
+      clackTimer: null,
+      musicStep: 0,
+      clackBeat: 0,
+      masterGain: null,
+
+      TRAVEL_SCORE: {
+        stepMs: 215,
+        bass:   [38, 45, 38, 45, 41, 48, 41, 48, 43, 50, 43, 50, 45, 43, 41, 40],
+        chords: [
+          [50, 53, 57], null, [50, 53, 57], null,
+          [53, 57, 60], null, [53, 57, 60], null,
+          [55, 58, 62], null, [55, 58, 62], null,
+          [57, 61, 64], null, [57, 60, 64], null
+        ],
+        melody: [62, null, 65, 69, 74, null, 72, 69, 70, null, 69, 67, 69, null, 65, 64],
+        sparkle:[null, null, null, 81, null, null, 77, null, null, null, 79, null, 81, null, null, null]
+      },
+
+      ensureNoiseBuffer(ctx) {
+        if (this.noiseBuf && this.noiseBuf.sampleRate === ctx.sampleRate) return this.noiseBuf;
+        const len = Math.floor(ctx.sampleRate * 2.5);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.06 * white) / 1.06;
+          data[i] = last * 2.6 + white * 0.28;
+        }
+        this.noiseBuf = buf;
+        return buf;
+      },
+
+      updateGain() {
+        if (!this.masterGain || !MusicEngine.ctx) return;
+        const now = MusicEngine.ctx.currentTime;
+        const vol = (this.active && !this.muted && MusicEngine.enabled) ? 0.88 : 0.0001;
+        try {
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(vol, now, 0.08);
+        } catch (_) {}
+      },
+
+      start() {
+        this.stop();
+        this.active = true;
+        this.muted = !MusicEngine.enabled;
+        this.musicStep = 0;
+        this.clackBeat = 0;
+        if (!MusicEngine.init()) return;
+        const ctx = MusicEngine.ctx;
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+
+        this.masterGain = ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0.0001 : 0.88;
+        this.masterGain.connect(ctx.destination);
+
+        // 1. Ciągły szum mroźnego syberyjskiego wiatru nad Bajkałem
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = this.ensureNoiseBuffer(ctx);
+          src.loop = true;
+          const flt = ctx.createBiquadFilter();
+          flt.type = "bandpass";
+          flt.frequency.value = 420;
+          flt.Q.value = 1.6;
+          const wg = ctx.createGain();
+          wg.gain.value = 0.085;
+          src.connect(flt);
+          flt.connect(wg);
+          wg.connect(this.masterGain);
+          src.start();
+          this.windNode = src;
+          this.windFilter = flt;
+          this.windGain = wg;
+        } catch (_) {}
+
+        // 2. Rytmiczny stukot kół o tory (clickety-clack) + sapanie pary
+        this.clackTimer = setInterval(() => this.playRailStep(), 195);
+
+        // 3. Przygodowa muzyka podróżna (balalajka + akordeon + rytmiczny bas + celesta)
+        this.musicTimer = setInterval(() => this.playMusicStep(), this.TRAVEL_SCORE.stepMs);
+      },
+
+      stop() {
+        this.active = false;
+        if (this.clackTimer !== null) {
+          clearInterval(this.clackTimer);
+          this.clackTimer = null;
+        }
+        if (this.musicTimer !== null) {
+          clearInterval(this.musicTimer);
+          this.musicTimer = null;
+        }
+        if (this.windNode) {
+          try { this.windNode.stop(); } catch (_) {}
+          try { this.windNode.disconnect(); } catch (_) {}
+          this.windNode = null;
+        }
+        if (this.masterGain) {
+          try { this.masterGain.disconnect(); } catch (_) {}
+          this.masterGain = null;
+        }
+      },
+
+      setMuted(m) {
+        this.muted = !!m;
+        this.updateGain();
+      },
+
+      playRailStep() {
+        if (!this.active || this.muted || !MusicEngine.ctx || !this.masterGain) return;
+        const ctx = MusicEngine.ctx;
+        const now = ctx.currentTime;
+        const beat = this.clackBeat % 4;
+        this.clackBeat++;
+
+        // Delikatna modulacja syberyjskiego wiatru
+        if (this.windFilter) {
+          const wf = 360 + Math.sin(this.clackBeat * 0.24) * 140;
+          try { this.windFilter.frequency.setTargetAtTime(wf, now, 0.18); } catch (_) {}
+        }
+
+        // Clickety-clack: wyraźne podwójne uderzenie na stykach szyn (beat 0 i 1, krótka przerwa 2 i 3)
+        if (beat === 0 || beat === 1) {
+          try {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "triangle";
+            const baseF = beat === 0 ? 112 : 94;
+            osc.frequency.setValueAtTime(baseF, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(beat === 0 ? 0.16 : 0.125, now + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+            osc.connect(g);
+            g.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.09);
+
+            // Lekki metaliczny stuk złącza szyny
+            const ns = ctx.createBufferSource();
+            ns.buffer = this.ensureNoiseBuffer(ctx);
+            const flt = ctx.createBiquadFilter();
+            flt.type = "bandpass";
+            flt.frequency.value = beat === 0 ? 920 : 780;
+            flt.Q.value = 2.4;
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.0001, now);
+            ng.gain.linearRampToValueAtTime(0.075, now + 0.005);
+            ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+            ns.connect(flt);
+            flt.connect(ng);
+            ng.connect(this.masterGain);
+            ns.start(now, Math.random() * 1.2, 0.07);
+          } catch (_) {}
+        }
+
+        // Rytmiczne sapanie lokomotywy parowej ("czuch-czuch") co pół taktu
+        if (beat === 0 || beat === 2) {
+          try {
+            const ns = ctx.createBufferSource();
+            ns.buffer = this.ensureNoiseBuffer(ctx);
+            const flt = ctx.createBiquadFilter();
+            flt.type = "lowpass";
+            flt.frequency.value = beat === 0 ? 780 : 620;
+            const sg = ctx.createGain();
+            sg.gain.setValueAtTime(0.0001, now);
+            sg.gain.linearRampToValueAtTime(beat === 0 ? 0.095 : 0.065, now + 0.03);
+            sg.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+            ns.connect(flt);
+            flt.connect(sg);
+            sg.connect(this.masterGain);
+            ns.start(now, Math.random() * 1.2, 0.18);
+          } catch (_) {}
+        }
+      },
+
+      playWhistle(durationSec = 1.05, delaySec = 0) {
+        if (!this.active || this.muted || !MusicEngine.ctx || !this.masterGain) return;
+        const ctx = MusicEngine.ctx;
+        const now = ctx.currentTime + delaySec;
+        try {
+          // Bogaty, ciepły, zabytkowy gwizd lokomotywy parowej (trójdźwięk D4 + F#4 + A4 + para)
+          const freqs = [293.66, 369.99, 440.0];
+          const wFilter = ctx.createBiquadFilter();
+          wFilter.type = "lowpass";
+          wFilter.frequency.value = 1350;
+          wFilter.Q.value = 0.8;
+
+          const wGain = ctx.createGain();
+          wGain.gain.setValueAtTime(0.0001, now);
+          wGain.gain.linearRampToValueAtTime(0.16, now + 0.11);
+          wGain.gain.setValueAtTime(0.145, now + Math.max(0.16, durationSec - 0.24));
+          wGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+
+          wFilter.connect(wGain);
+          wGain.connect(this.masterGain);
+
+          freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = idx === 0 ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(f * 0.975, now);
+            osc.frequency.linearRampToValueAtTime(f, now + 0.10);
+            osc.frequency.setValueAtTime(f, now + Math.max(0.16, durationSec - 0.22));
+            osc.frequency.linearRampToValueAtTime(f * 0.96, now + durationSec);
+            const g = ctx.createGain();
+            g.gain.value = idx === 0 ? 0.48 : (idx === 1 ? 0.30 : 0.26);
+            osc.connect(g);
+            g.connect(wFilter);
+            osc.start(now);
+            osc.stop(now + durationSec + 0.08);
+          });
+
+          // Szum wydmuchiwanej pary z mosiężnego gwizdka
+          const ns = ctx.createBufferSource();
+          ns.buffer = this.ensureNoiseBuffer(ctx);
+          const nf = ctx.createBiquadFilter();
+          nf.type = "bandpass";
+          nf.frequency.value = 1150;
+          nf.Q.value = 1.4;
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.0001, now);
+          ng.gain.linearRampToValueAtTime(0.055, now + 0.08);
+          ng.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+          ns.connect(nf);
+          nf.connect(ng);
+          ng.connect(this.masterGain);
+          ns.start(now, Math.random() * 0.8, durationSec + 0.06);
+        } catch (_) {}
+      },
+
+      playTravelNote(midi, durSec, vol, inst, delaySec = 0) {
+        if (!this.active || this.muted || !MusicEngine.ctx || !this.masterGain || midi == null) return;
+        const ctx = MusicEngine.ctx;
+        const now = ctx.currentTime + delaySec;
+        try {
+          const osc = ctx.createOscillator();
+          const flt = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          osc.frequency.setValueAtTime(MusicEngine.midiToFreq(midi), now);
+          flt.type = "lowpass";
+          flt.frequency.value = 1750;
+
+          if (inst === "bass") {
+            osc.type = "triangle";
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + durSec);
+          } else if (inst === "balalaika") {
+            osc.type = "triangle";
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + Math.min(durSec, 0.28));
+          } else if (inst === "celesta") {
+            osc.type = "sine";
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + durSec * 1.45);
+          } else {
+            osc.type = "sine";
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + durSec);
+          }
+          osc.connect(flt);
+          flt.connect(g);
+          g.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + durSec * 1.55 + 0.04);
+        } catch (_) {}
+      },
+
+      playMusicStep() {
+        if (!this.active || this.muted || !MusicEngine.ctx || !this.masterGain) return;
+        const sc = this.TRAVEL_SCORE;
+        const idx = this.musicStep % sc.bass.length;
+        const dur = (sc.stepMs / 1000) * 1.55;
+
+        const b = sc.bass[idx];
+        if (b != null) this.playTravelNote(b, dur * 1.15, 0.095, "bass");
+        const ch = sc.chords[idx];
+        if (Array.isArray(ch)) {
+          ch.forEach((n, i) => this.playTravelNote(n, dur * 1.05, 0.032, "accordion", i * 0.012));
+        }
+        const m = sc.melody[idx];
+        if (m != null) this.playTravelNote(m, dur * 0.95, 0.088, "balalaika");
+        const sp = sc.sparkle[idx];
+        if (sp != null) this.playTravelNote(sp, dur * 1.2, 0.045, "celesta");
+        this.musicStep++;
+      }
+    };
+
     function updateMusicButtonUI() {
       const icon = document.getElementById("musicIcon");
       const label = document.getElementById("musicLabel");
@@ -704,6 +1041,10 @@
 
     function toggleMusic() {
       MusicEngine.toggle();
+      if (BaikalTrainAudio.active) {
+        BaikalTrainAudio.setMuted(!MusicEngine.enabled);
+        updateBaikalMuteButtonUI();
+      }
     }
 
     document.addEventListener("pointerdown", () => {
@@ -721,6 +1062,12 @@
       { speaker: "Różowa Pantera", text: "Trafiłem na trop tajemniczego meteorytu i będziesz mi bardzo potrzebny, przyjacielu! Pomożesz mi go wykopać?" },
       { speaker: "Mamut",          text: "Jasna sprawa, zawsze możesz na mnie liczyć! Tylko... jak mnie ze sobą zabierzesz? Nie zmieszczę się na sanki!" },
       { speaker: "Różowa Pantera", text: "Starym kreskówkowym sposobem! Wskakuj do mojej kieszeni — mam tam jeszcze mnóstwo miejsca obok gumowej kaczuszki!" }
+    ];
+
+    const BABCIA_BAIKAL_DIALOG_SCRIPT = [
+      { speaker: "Babcia",         text: "Widziałam to na własne oczy!! Najpierw ten dzielny Mamut wyważył meteoryt ze skały, a potem Klaun wskoczył na niego i wepchnął cały głaz do Twojej kieszeni!" },
+      { speaker: "Babcia",         text: "Skoro masz już ten kosmiczny kamień, musisz natychmiast ruszać pociągiem nad zamarznięty Bajkał! Na skalistym klifie stoi tam stara, kręcona wieża z drewna i kamienia — tylko tam poznasz jego sekret!" },
+      { speaker: "Różowa Pantera", text: "Tajemnicza kręcona wieża nad samym Bajkałem?! Zabytkowa lokomotywa parowa już gwiżdże na nasypie — dziękuję za wskazówkę, Babciu! Do zobaczenia, przyjaciele!" }
     ];
 
     const ENCYCLOPEDIA_ENTRIES = [
@@ -753,15 +1100,22 @@
         scene: "osada",
         title: "🦣 Mamut Włochaty",
         body: "Pradawny kuzyn słonia z epoki lodowcowej, którego szczątki odnajduje się właśnie w syberyjskiej wiecznej zmarzlinie. Nasz przyjaciel przetrwał w zaspie i ma siłę stu traperów!"
+      },
+      {
+        id: "bajkal",
+        scene: "bajkal",
+        title: "🏰 Jezioro Bajkał i Kręcona Wieża",
+        body: "Najgłębsze jezioro świata (1642 m), zimą skute grubym, przejrzystym lodem z przeręblami do połowu omula. Nad jego brzegiem na skalistym klifie wznosi się tajemnicza, kręcona wieża z drewna i kamienia."
       }
     ];
 
     const SCENE_META = {
-      salon:  { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",       btnId: "btn-salon"  },
-      irkuck: { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",             btnId: "btn-irkuck" },
-      jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                btnId: "btn-jakuck" },
-      krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",        btnId: "btn-krater" },
-      osada:  { subtitle: "Finał — Syberyjska Osada i Spotkanie z Mamutem", btnId: "btn-osada"  }
+      salon:  { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",          btnId: "btn-salon"  },
+      irkuck: { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                btnId: "btn-irkuck" },
+      jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                   btnId: "btn-jakuck" },
+      krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",           btnId: "btn-krater" },
+      osada:  { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem", btnId: "btn-osada"  },
+      bajkal: { subtitle: "Akt IV — Tajemnicza Wieża nad Zamarzniętym Bajkałem", btnId: "btn-bajkal" }
     };
 
     // =========================================================================
@@ -993,6 +1347,11 @@
           laugh: 0
         },
         pendingAction: null,
+        babciaDialogActive: false,
+        babciaDialogIndex: 0,
+        babciaTalkedAfterMeteorite: false,
+        farewellFadeAlpha: 0,
+        farewellCardAlpha: 0,
         babcia: {
           phase: "idle",
           timer: 0,
@@ -1023,6 +1382,31 @@
         dialogIndex: 0,
         activeSpeaker: null,
         pendingAction: null
+      },
+
+      bajkal: {
+        arrivedByTrain: false,
+        examinedDoor: false,
+        examinedLake: false,
+        pendingAction: null
+      },
+
+      baikalCutscene: {
+        active: false,
+        timer: 0,
+        duration: 15.2,
+        wheelAngle: 0,
+        bridgeScroll: 0,
+        bgPan: 0,
+        steamAccum: 0,
+        cylSteamAccum: 0,
+        whistleMask: 0,
+        whistleSteamTimer: 0,
+        trainOffsetX: 0,
+        steamPuffs: [],
+        cylPuffs: [],
+        windSnow: [],
+        fromScene: "krater"
       }
     };
 
@@ -1353,7 +1737,7 @@
       });
 
       const prevScene = gameState.scene;
-      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada"];
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal"];
       let sceneErrors = [];
       let hotspotCounts = [];
       for (const sc of scenes) {
@@ -1366,12 +1750,25 @@
           sceneErrors.push(`${sc}: ${err.message || err}`);
         }
       }
+      // Test renderu cutscenki podróży pociągiem nad Bajkał
+      const prevCutActive = gameState.baikalCutscene.active;
+      const prevCutTimer = gameState.baikalCutscene.timer;
+      try {
+        gameState.baikalCutscene.active = true;
+        gameState.baikalCutscene.timer = 6.5;
+        if (typeof renderBaikalTrainCutscene === "function") renderBaikalTrainCutscene();
+      } catch (err) {
+        sceneErrors.push(`baikal_cutscene: ${err.message || err}`);
+      } finally {
+        gameState.baikalCutscene.active = prevCutActive;
+        gameState.baikalCutscene.timer = prevCutTimer;
+      }
       gameState.scene = prevScene;
       try { renderGame(); } catch (_) {}
 
       results.push({
         ok: sceneErrors.length === 0,
-        name: "Render 5 scen + Hotspoty",
+        name: "Render 6 scen + Cutscenka + Hotspoty",
         detail: sceneErrors.length === 0 ? `OK (${hotspotCounts.join(", ")})` : sceneErrors.join(" | ")
       });
 
@@ -1623,9 +2020,10 @@
     }
 
     function isAnyCinematicPlaying() {
+      if (gameState.baikalCutscene && gameState.baikalCutscene.active) return true;
       if (gameState.gag.active) return true;
       if (typeof isBlackHoleTeleporting === "function" && isBlackHoleTeleporting()) return true;
-      if (gameState.scene === "krater" && gameState.krater.digStage !== "idle") return true;
+      if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
         if (st === "inspect_mound" || st === "video_pull" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
@@ -1637,7 +2035,7 @@
 
     function updateGagBadgeUI() {
       const badge = document.getElementById("gagActiveBadge");
-      if (isAnyCinematicPlaying()) {
+      if (isAnyCinematicPlaying() && !(gameState.baikalCutscene && gameState.baikalCutscene.active)) {
         badge.classList.remove("hidden");
       } else {
         badge.classList.add("hidden");
@@ -1691,6 +2089,9 @@
       }
       if (scene === "osada") {
         return Math.max(0.82, Math.min(1.0, 0.82 + ((feetY - 505) / 140) * 0.18));
+      }
+      if (scene === "bajkal") {
+        return Math.max(0.82, Math.min(1.04, 0.84 + ((feetY - 535) / 145) * 0.20));
       }
       if (scene === "salon") {
         return Math.max(0.94, Math.min(1.08, 0.94 + ((feetY - 575) / 105) * 0.14));
@@ -1750,6 +2151,12 @@
         if (os.stage === "hidden") {
           list.push({ id: "mound", x: 910, y: 310, w: 250, h: 220, label: "Zaspa z zieloną trąbą", type: "use", look: "Chwileczkę... Ta zielona trąba wystająca ze śniegu właśnie chrapie!" });
         }
+      } else if (sc === "bajkal") {
+        list.push({ id: "exit_left",      x: 20,  y: 315, w: 120, h: 135, label: "Wróć do 3. Krateru", type: "exit", look: "Powrót przez portal do krateru, gdzie czekają Babcia, Klaun i Mamut." });
+        list.push({ id: "train_signpost", x: 112, y: 300, w: 118, h: 270, label: "Przystanek nad Bajkałem", type: "use", look: "Stary drewniany drogowskaz przy torach — właśnie stąd przed chwilą wysiadłem z parowego ekspresu!" });
+        list.push({ id: "frozen_lake",    x: 420, y: 355, w: 320, h: 165, label: "Zamarznięty Bajkał i przerębel", type: "look", look: "Bezkresna lodowa tafla Bajkału z tajemniczą przeręblą w oddali — dokładnie tą, którą podziwiałem z okna pociągu!" });
+        list.push({ id: "tower_lantern",  x: 785, y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
+        list.push({ id: "tower_door",     x: 848, y: 308, w: 132, h: 192, label: "Drzwi Kręconej Wieży", type: "use", look: "Ciężkie dębowe drzwi z żelaznymi okuciami u stóp tajemniczej kręconej wieży nad Bajkałem." });
       }
       return list;
     }
@@ -2356,7 +2763,9 @@
       const badgeText = document.getElementById("selectedItemText");
 
       if (bar) {
-        if (gameState.loaded) bar.classList.remove("hidden");
+        const inBaikalCut = !!(gameState.baikalCutscene && gameState.baikalCutscene.active);
+        if (gameState.loaded && !inBaikalCut) bar.classList.remove("hidden");
+        else bar.classList.add("hidden");
         const isOpen = gameState.bellyInv.phase === "open" || gameState.bellyInv.phase === "opening_portal" || gameState.bellyInv.phase === "expanding";
         if (isOpen) {
           bar.classList.add("ring-2", "ring-amber-300", "bg-pink-700/90");
@@ -2417,7 +2826,8 @@
           { done: gameState.jakuck.hasCompass,   text: "Zdobądź zwariowany kompas od Przewodnika w Jakucku" },
           { done: gameState.osada.hasPickaxe,    text: "Zabierz solidny kilof z 4. Osady" },
           { done: gameState.osada.inPocket,      text: "Wyciągnij Mamuta z zaspy i schowaj go do kieszeni" },
-          { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta w 3. Kraterze i złap go!" }
+          { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta w 3. Kraterze i złap go!" },
+          { done: !!gameState.visitedScenes.bajkal, text: "Porozmawiaj z Babcią i rusz pociągiem do Tajemniczej Wieży nad Bajkałem" }
         ];
         box.innerHTML = tasks.map(t => `
           <div class="flex items-center gap-2.5 bg-slate-900/80 border ${t.done ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-700 text-slate-200'} rounded-xl px-3 py-2">
@@ -2459,17 +2869,27 @@
     function updateReplayButtonUI() {
       const btnOsada = document.getElementById("replayOsadaBtn");
       const btnKrater = document.getElementById("replayKraterBtn");
+      const btnBaikal = document.getElementById("replayBaikalTrainBtn");
+      const inBaikalCut = !!(gameState.baikalCutscene && gameState.baikalCutscene.active);
 
-      if (gameState.scene === "osada" && (gameState.osada.inPocket || gameState.osada.stage === "pocketed") && !window.__DEV_BOX__.pickerActive) {
+      if (!inBaikalCut && gameState.scene === "osada" && (gameState.osada.inPocket || gameState.osada.stage === "pocketed") && !window.__DEV_BOX__.pickerActive) {
         btnOsada.classList.remove("hidden");
       } else {
         btnOsada.classList.add("hidden");
       }
 
-      if (gameState.scene === "krater" && gameState.krater.hasMeteorite && gameState.krater.digStage === "idle" && !window.__DEV_BOX__.pickerActive) {
+      if (!inBaikalCut && gameState.scene === "krater" && gameState.krater.hasMeteorite && gameState.krater.digStage === "idle" && !gameState.krater.babciaDialogActive && !window.__DEV_BOX__.pickerActive) {
         btnKrater.classList.remove("hidden");
       } else {
         btnKrater.classList.add("hidden");
+      }
+
+      if (btnBaikal) {
+        if (!inBaikalCut && gameState.scene === "bajkal" && !window.__DEV_BOX__.pickerActive) {
+          btnBaikal.classList.remove("hidden");
+        } else {
+          btnBaikal.classList.add("hidden");
+        }
       }
     }
 
@@ -3123,6 +3543,153 @@
       say(line.speaker, line.text, true);
     }
 
+    function showBabciaDialogStep(idx) {
+      const kr = gameState.krater;
+      if (idx >= BABCIA_BAIKAL_DIALOG_SCRIPT.length) {
+        kr.babciaDialogActive = false;
+        kr.babciaTalkedAfterMeteorite = true;
+        startBabciaFarewellAndBaikalTravel();
+        return;
+      }
+      kr.babciaDialogActive = true;
+      kr.babciaDialogIndex = idx;
+      const line = BABCIA_BAIKAL_DIALOG_SCRIPT[idx];
+      updateGagBadgeUI();
+      updateReplayButtonUI();
+      say(line.speaker, line.text, true);
+    }
+
+    function startBabciaFarewellAndBaikalTravel() {
+      const kr = gameState.krater;
+      const p = gameState.pantera;
+      kr.babciaDialogActive = false;
+      kr.digStage = "babcia_farewell";
+      kr.digTimer = 0;
+      kr.digBurstMask = 0;
+      kr.farewellFadeAlpha = 0;
+      kr.farewellCardAlpha = 0;
+      if (kr.mammothVisible && p.x < 350) {
+        p.x = 495;
+        p.feetY = 628;
+      }
+      p.targetX = p.x;
+      p.targetFeetY = p.feetY;
+      p.facingLeft = false;
+      clearDialogChoices();
+      updateGagBadgeUI();
+      updateReplayButtonUI();
+      say("Różowa Pantera", "Do zobaczenia, Babciu! Trzymajcie się ciepło, Klaunie i Mamucie — ruszam pociągiem nad Bajkał!");
+    }
+
+    function updateBaikalMuteButtonUI() {
+      const btn = document.getElementById("btnBaikalMute");
+      if (!btn) return;
+      btn.textContent = BaikalTrainAudio.muted ? "🔇 Wyciszony" : "🔊 Dźwięk";
+    }
+
+    function toggleBaikalCutsceneMute() {
+      BaikalTrainAudio.setMuted(!BaikalTrainAudio.muted);
+      updateBaikalMuteButtonUI();
+    }
+
+    function stopBaikalTrainCutsceneImmediate() {
+      const bc = gameState.baikalCutscene;
+      bc.active = false;
+      bc.timer = 0;
+      bc.whistleMask = 0;
+      bc.whistleSteamTimer = 0;
+      bc.steamPuffs = [];
+      bc.cylPuffs = [];
+      BaikalTrainAudio.stop();
+      const ctrl = document.getElementById("baikalCutsceneControls");
+      if (ctrl) ctrl.classList.add("hidden");
+      renderInventoryUI();
+      MusicEngine.resumeFromVideo();
+    }
+
+    function startBaikalTrainCutscene(opts = {}) {
+      if (cutsceneActive) {
+        cutsceneOnFinish = null;
+        cutsceneOnFallback = null;
+        clearCutscenePlayer();
+      }
+      stopGagSequence();
+      closeBellyInventory(true);
+      closeBlackHoleImmediate();
+      clearDialogChoices();
+
+      const bc = gameState.baikalCutscene;
+      bc.active = true;
+      bc.timer = 0;
+      bc.duration = 15.2;
+      bc.wheelAngle = 0;
+      bc.bridgeScroll = 0;
+      bc.bgPan = 0;
+      bc.steamAccum = 0;
+      bc.cylSteamAccum = 0;
+      bc.whistleMask = 0;
+      bc.whistleSteamTimer = 0;
+      bc.trainOffsetX = 0;
+      bc.steamPuffs = [];
+      bc.cylPuffs = [];
+      bc.fromScene = opts.fromScene || gameState.scene || "krater";
+
+      // Wstępne smugi pary za kominem, żeby już w pierwszej klatce pociąg pędził parą!
+      for (let i = 0; i < 14; i++) {
+        const age = i * 0.16;
+        bc.steamPuffs.push({
+          x: 948 - age * 185,
+          y: 400 - age * 34 - Math.sin(i * 0.7) * 6,
+          vx: -175 - Math.random() * 45,
+          vy: -26 - Math.random() * 14,
+          r: 13 + age * 22,
+          alpha: Math.max(0.08, 0.88 - age * 0.36),
+          life: age,
+          maxLife: 2.35,
+          seed: i * 1.7
+        });
+      }
+
+      bc.windSnow = Array.from({ length: 85 }, () => ({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * WORLD_H,
+        r: 1.4 + Math.random() * 2.8,
+        vx: -260 - Math.random() * 240,
+        vy: 38 + Math.random() * 55,
+        alpha: 0.45 + Math.random() * 0.5
+      }));
+
+      if (gameState.krater) {
+        gameState.krater.digStage = "idle";
+        gameState.krater.babciaDialogActive = false;
+        gameState.krater.farewellFadeAlpha = 0;
+        gameState.krater.farewellCardAlpha = 0;
+      }
+
+      MusicEngine.pauseForVideo();
+      BaikalTrainAudio.start();
+      updateBaikalMuteButtonUI();
+      renderInventoryUI();
+
+      const ctrl = document.getElementById("baikalCutsceneControls");
+      if (ctrl) ctrl.classList.remove("hidden");
+      document.getElementById("sceneSubtitle").textContent = "Podróż Ekspresem Parowym — Nad Zamarzniętym Jeziorem Bajkał";
+      say("Różowa Pantera", "Czuch-czuch! Co za widok na zamarznięty Bajkał... O, tam na klifie w oddali majaczy ta tajemnicza kręcona wieża!");
+      updateReplayButtonUI();
+      updateGagBadgeUI();
+    }
+
+    function finishBaikalTrainCutscene() {
+      if (!gameState.baikalCutscene.active) return;
+      stopBaikalTrainCutsceneImmediate();
+      gameState.bajkal.arrivedByTrain = true;
+      goToScene("bajkal", { fromBaikalTrain: true });
+    }
+
+    function skipBaikalTrainCutscene() {
+      finishBaikalTrainCutscene();
+    }
+
     function replayOsadaSequence() {
       const os = gameState.osada;
       os.stage = "hidden";
@@ -3146,6 +3713,10 @@
       kr.digStage = "idle";
       kr.digTimer = 0;
       kr.digBurstMask = 0;
+      kr.babciaDialogActive = false;
+      kr.babciaDialogIndex = 0;
+      kr.farewellFadeAlpha = 0;
+      kr.farewellCardAlpha = 0;
       kr.bellyOpenAlpha = 0;
       kr.catchBounce = 0;
       kr.pocketStuffDepth = 0;
@@ -3217,6 +3788,9 @@
         cutsceneOnFallback = null;
         clearCutscenePlayer();
       }
+      if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
+        stopBaikalTrainCutsceneImmediate();
+      }
 
       stopGagSequence();
       closeBellyInventory(true);
@@ -3277,7 +3851,7 @@
         p.x = 220; p.targetX = 220; p.feetY = 640; p.targetFeetY = 640; p.facingLeft = false;
         gameState.krater.pendingAction = null;
         if (gameState.krater.hasMeteorite) {
-          say("Różowa Pantera", "Odłamek meteorytu wpadł prosto do mojego brzucha i jest już w kieszeni! Ekspedycja zakończona sukcesem!");
+          say("Różowa Pantera", "Odłamek meteorytu siedzi już w mojej kieszeni! Porozmawiajmy z Babcią na pniu — może wskaże nam drogę nad Bajkał!");
         } else if (gameState.osada.hasPickaxe && gameState.osada.inPocket) {
           if (gameState.krater.triedPickaxe) {
             say("Różowa Pantera", "Sam nie mam tyle siły! Wybierz 🦣 Mamuta z Kieszeni u góry i kliknij w meteoryt, żeby przekazać mu kilof!");
@@ -3325,6 +3899,18 @@
             say("Różowa Pantera", "Kilof już mam! Zobacz tę zaspę po prawej — wystaje z niej zielona trąba! Kliknij w nią, żebym sprawdził, kto tam chrapie.");
           }
         }
+      } else if (sceneKey === "bajkal") {
+        gameState.bajkal.pendingAction = null;
+        if (opts && opts.fromBaikalTrain) {
+          p.x = 230; p.feetY = 628;
+          p.targetX = 365; p.targetFeetY = 642;
+          p.facingLeft = false;
+          spawnSnowBurst(230, 628, 16, 0.5);
+          say("Różowa Pantera", "Uff! Wysiedliśmy prosto u stóp tajemniczej kręconej wieży nad zamarzniętym Bajkałem! Rozejrzyjmy się wokół i sprawdźmy te dębowe drzwi!");
+        } else {
+          p.x = 340; p.targetX = 340; p.feetY = 642; p.targetFeetY = 642; p.facingLeft = false;
+          say("Różowa Pantera", "Oto tajemnicza kręcona wieża nad zamarzniętym Bajkałem! Z klifu widać nawet tę przerębel na lodzie.");
+        }
       }
 
       updateNavButtons();
@@ -3362,6 +3948,11 @@
       }
       if (sp.timer > 0) sp.timer = Math.max(0, sp.timer - dt);
       if (sp.bubbleTimer > 0) sp.bubbleTimer = Math.max(0, sp.bubbleTimer - dt);
+
+      if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
+        updateBaikalTrainCutscene(dt);
+        return;
+      }
 
       const bi = gameState.bellyInv;
       if (bi.swallowFlash > 0) {
@@ -3893,7 +4484,7 @@
           } else if (act === "npc_researcher") {
             p.facingLeft = false;
             if (kr.hasMeteorite) {
-              say("Babcia", "Widziałam to na własne oczy!! Najpierw ten mały Mamut wyważył meteoryt ze skały, a potem Klaun wskoczył na niego i wepchnął cały głaz do Twojej kieszeni!");
+              showBabciaDialogStep(0);
             } else {
               say("Babcia", "Cii, nie przeszkadzaj, bo mi się paznokieć krzywo obetnie... Chcesz zapytać o ten kamień w kraterze?", false, [
                 {
@@ -3903,6 +4494,10 @@
                 {
                   label: "☄️ Czy ten meteoryt jest groźny?",
                   action: () => say("Babcia", "Wcale! Lekko się żarzy i przyjemnie grzeje w stopy — idealne warunki do pedicure na świeżym powietrzu!")
+                },
+                {
+                  label: "🚂 A co słychać nad Bajkałem? (Ruszaj pociągiem)",
+                  action: () => showBabciaDialogStep(1)
                 }
               ]);
             }
@@ -4609,6 +5204,59 @@
             updateReplayButtonUI();
             updateGagBadgeUI();
           }
+        } else if (kr.digStage === "babcia_farewell") {
+          // POŻEGNANIE Z BABCIĄ, KLAUNEM I MAMUTEM + PŁYNNE PRZEJŚCIE DO POCIĄGU NAD BAJKAŁ!
+          kr.digTimer += dt;
+          const ft = kr.digTimer;
+
+          if (!(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            kr.pantherGreetBounce = 0.95;
+            spawnSparks(p.x + 12, p.feetY - 195 * depthF, 20, "#fde047", 95);
+            spawnFloatingText("DO ZOBACZENIA! 👋", p.x + 15, p.feetY - 235 * depthF, "#f472b6", 30, 1.8);
+          }
+
+          // Pantera macha / salutuje na pożegnanie w stronę Babci, Klauna i Mamuta
+          if (ft < 1.9) {
+            p.facingLeft = (ft > 0.65 && ft < 1.25 && kr.mammothVisible);
+            kr.pantherPoseRow = 2;
+            kr.pantherPoseCol = Math.floor(ft * 4.5) % 2 === 0 ? 3 : 2;
+            p.lean = Math.sin(ft * 6.0) * 0.035;
+          } else {
+            p.facingLeft = false;
+            kr.pantherPoseRow = 2;
+            kr.pantherPoseCol = 3;
+            p.lean = 0.02;
+          }
+
+          // Klaun radośnie odmachuje i śmieje się, a obręcz podskakuje
+          if (kr.clown.visible) {
+            kr.clown.poseCol = 0;
+            kr.clown.waveArm = 1.0;
+            kr.clown.laugh = 1.0;
+            kr.clown.hoopBounce = Math.sin(ft * 9.0) * 0.65;
+            kr.clown.rotation = Math.sin(ft * 5.2) * 0.04;
+          }
+
+          // Mamut kołysze się radośnie i podskakuje lekko na pożegnanie
+          if (kr.mammothVisible) {
+            kr.mammothDy = -Math.abs(Math.sin(ft * 4.2)) * 12;
+            kr.mammothLean = Math.sin(ft * 4.2) * 0.045;
+          }
+
+          // Faza 2 (1.85s -> 3.60s): płynne ściemnienie i dynamiczny ekran podróży
+          if (ft >= 1.85) {
+            const fadeU = Math.min(1, (ft - 1.85) / 0.85);
+            kr.farewellFadeAlpha = fadeU * fadeU * (3 - 2 * fadeU);
+            const cardU = Math.min(1, Math.max(0, (ft - 2.15) / 0.45));
+            const cardOut = ft > 3.25 ? Math.max(0, 1 - (ft - 3.25) / 0.35) : 1;
+            kr.farewellCardAlpha = cardU * cardOut;
+          }
+
+          if (ft >= 3.60) {
+            startBaikalTrainCutscene({ fromScene: "krater" });
+            return;
+          }
         }
       }
 
@@ -4739,6 +5387,52 @@
               say("Różowa Pantera", "Mamut jest już w kieszeni! Zabierzmy jeszcze kilof spod wiaty po lewej i ruszajmy do 3. Krateru wykopać meteoryt!");
             } else {
               say("Różowa Pantera", "Gotowe! Mam i kilof, i Mamuta w kieszeni! Wracajmy w lewo do 3. Krateru wykopać meteoryt!");
+            }
+          }
+        }
+      }
+
+      // SCENA 5: TAJEMNICZA WIEŻA NAD BAJKAŁEM
+      if (sc === "bajkal") {
+        const bk = gameState.bajkal;
+        if (!isLocked && dist <= 5 && bk.pendingAction) {
+          const act = bk.pendingAction;
+          bk.pendingAction = null;
+
+          if (act === "exit_left") {
+            travelViaBlackHole("krater");
+            return;
+          } else if (act === "train_signpost") {
+            p.facingLeft = true;
+            say("Różowa Pantera", "Drewniany przystanek Ekspresu Transbajkalskiego! Tory znikają za zaśnieżoną kępą sosen — chcesz jeszcze raz podziwiać przejazd pociągiem nad Bajkałem?", false, [
+              {
+                label: "🚂 Tak! Powtórz cutscenkę podróży pociągiem",
+                action: () => startBaikalTrainCutscene({ fromScene: "bajkal" })
+              },
+              {
+                label: "🏰 Zostańmy jeszcze u stóp wieży",
+                action: () => say("Różowa Pantera", "Słusznie — najpierw odkryjmy tajemnicę tej kręconej wieży!")
+              }
+            ]);
+          } else if (act === "frozen_lake") {
+            bk.examinedLake = true;
+            p.facingLeft = false;
+            spawnSparks(648, 430, 12, "#bae6fd", 60);
+            say("Różowa Pantera", "Niesamowity widok! Zamarznięta tafla Bajkału lśni w słońcu, a tam w oddali widać tę samą przerębel do łowienia ryb, którą mijałem w pociągu!");
+          } else if (act === "tower_lantern") {
+            p.facingLeft = false;
+            spawnSparks(812, 355, 10, "#fde047", 55);
+            say("Różowa Pantera", "Latarnia pali się ciepłym, równym płomieniem — a w górnych oknach kręconej wieży też widać światło!");
+          } else if (act === "tower_door") {
+            bk.examinedDoor = true;
+            p.facingLeft = false;
+            if (gameState.krater.hasMeteorite) {
+              spawnSparks(912, 405, 24, "#fde047", 110);
+              spawnFloatingText("PUK, PUK!! ✨", 912, 330, "#fde047", 30, 1.5);
+              say("Różowa Pantera", "Puk, puk! Kiedy tylko podchodzę z meteorytem w kieszeni, w kręconej wieży coś ciepło mruczy i drży — to początek kolejnego rozdziału ekspedycji!");
+            } else {
+              spawnFloatingText("PUK, PUK!", 912, 330, "#bae6fd", 28, 1.3);
+              say("Różowa Pantera", "Solidne dębowe drzwi z żelaznymi okuciami! Przydałby się ten kosmiczny meteoryt z 3. Krateru — na pewno otworzy przed nami sekret tej wieży!");
             }
           }
         }
@@ -6361,6 +7055,46 @@
         }
 
         drawExitArrow(75, 372, "left", "3. Krater");
+      } else if (sc === "bajkal") {
+        drawCoverImage(ASSETS.bg_wieza_bajkal);
+
+        // Ciepły, kołyszący się blask mosiężnej latarni przy drzwiach kręconej wieży
+        ctx.save();
+        const lanPulse = 0.24 + Math.sin(t * 7.2) * 0.05 + Math.sin(t * 13.4) * 0.02;
+        const lGrad = ctx.createRadialGradient(812, 358, 6, 812, 358, 92);
+        lGrad.addColorStop(0, `rgba(253, 224, 71, ${lanPulse * 1.15})`);
+        lGrad.addColorStop(0.55, `rgba(251, 146, 60, ${lanPulse * 0.45})`);
+        lGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = lGrad;
+        ctx.beginPath();
+        ctx.arc(812, 358, 92, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Delikatna poświata z okien górnych pięter tajemniczej wieży
+        const winGlow = 0.14 + Math.sin(t * 3.1) * 0.03;
+        [[756, 178, 42], [918, 174, 46], [835, 32, 38]].forEach(([wx, wy, wr]) => {
+          const wg = ctx.createRadialGradient(wx, wy, 4, wx, wy, wr);
+          wg.addColorStop(0, `rgba(253, 224, 71, ${winGlow})`);
+          wg.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.arc(wx, wy, wr, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Subtelna mgiełka zimowa snująca się nad odległą taflą zamarzniętego Bajkału
+        for (let i = 0; i < 3; i++) {
+          const mx = 420 + ((t * 14 + i * 115) % 340);
+          const my = 408 + Math.sin(t * 0.6 + i * 1.9) * 10 + i * 14;
+          ctx.globalAlpha = 0.14;
+          ctx.fillStyle = "#e0f2fe";
+          ctx.beginPath();
+          ctx.ellipse(mx, my, 76, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        drawExitArrow(75, 372, "left", "3. Krater");
       }
 
       if (gameState.showHotspots) {
@@ -7510,7 +8244,8 @@
       { key: "irkuck", icon: "🚂", label: "1. Irkuck",     sub: "Dworzec" },
       { key: "jakuck", icon: "❄️", label: "2. Jakuck",     sub: "Rynek" },
       { key: "krater", icon: "☄️", label: "3. Krater",     sub: "Meteoryt" },
-      { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" }
+      { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" },
+      { key: "bajkal", icon: "🏰", label: "5. Bajkał",     sub: "Wieża" }
     ];
 
     function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
@@ -7713,7 +8448,8 @@
         { ...BLACK_HOLE_DESTINATIONS[1], x: cx + gapX / 2,        y: rowY1, w: btnW, h: btnH },
         { ...BLACK_HOLE_DESTINATIONS[2], x: cx - btnW - gapX / 2, y: rowY2, w: btnW, h: btnH },
         { ...BLACK_HOLE_DESTINATIONS[3], x: cx + gapX / 2,        y: rowY2, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[4], x: cx - btnW / 2,        y: rowY3, w: btnW, h: btnH }
+        { ...BLACK_HOLE_DESTINATIONS[4], x: cx - btnW - gapX / 2, y: rowY3, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[5], x: cx + gapX / 2,        y: rowY3, w: btnW, h: btnH }
       ];
 
       return { cx, cy, r, ease, closeBtn, closePill, destButtons };
@@ -7930,6 +8666,1492 @@
       }
     }
 
+    // =========================================================================
+    // 14E. FILMOWA CUTSCENKA PODRÓŻY POCIĄGIEM NAD BAJKAŁ (2D FRAME-BY-FRAME)
+    //      Ruch pociągu OD LEWEJ DO PRAWEJ ku kręconej wieży na klifie!
+    // =========================================================================
+    function updateBaikalTrainCutscene(dt) {
+      const bc = gameState.baikalCutscene;
+      bc.timer += dt;
+      const t = bc.timer;
+
+      // Tempo pociągu (lekko przyspiesza przy wjeździe za kępę sosen w finale)
+      const speedMult = t > 11.4 ? (1.0 + Math.min(0.45, (t - 11.4) * 0.18)) : 1.0;
+
+      // Koła kręcą się ZGODNIE Z RUCHEM WSKAZÓWEK ZEGARA (jazda W PRAWO!)
+      bc.wheelAngle += dt * 7.8 * speedMult;
+      // Pierwszy plan (kamienny most łukowy i nasyp) przesuwa się najszybciej w LEWO
+      bc.bridgeScroll += dt * 255 * speedMult;
+      // Tło (zamarznięty Bajkał, przerębel, góry, tajga, wieża) przesuwa się wolniej (paralaksa!)
+      bc.bgPan = Math.min(1, t / bc.duration);
+
+      // Ruch pociągu od lewej do prawej: subtelny poślizg w prawo, potem wjazd za kępę sosen na zakręcie
+      if (t < 11.2) {
+        bc.trainOffsetX = -32 + (t / 11.2) * 52;
+      } else {
+        const u = Math.min(1, (t - 11.2) / 3.4);
+        const e = u * u * (2.4 - 1.4 * u);
+        bc.trainOffsetX = 20 + e * 470;
+      }
+
+      // Synchronizowane gwizdy lokomotywy parowej (1. odjazd/wyjście na most, 2. podwójny gwizd przed zakrętem do wieży)
+      if (t >= 1.35 && !(bc.whistleMask & 1)) {
+        bc.whistleMask |= 1;
+        bc.whistleSteamTimer = 1.1;
+        BaikalTrainAudio.playWhistle(1.05, 0);
+      }
+      if (t >= 6.4 && !(bc.whistleMask & 2)) {
+        bc.whistleMask |= 2;
+        say("Różowa Pantera", "Spójrzcie tylko na tę tajemniczą, kręconą wieżę na skalistym klifie! Już prawie na miejscu!");
+      }
+      if (t >= 9.55 && !(bc.whistleMask & 4)) {
+        bc.whistleMask |= 4;
+        bc.whistleSteamTimer = 1.45;
+        BaikalTrainAudio.playWhistle(0.75, 0);
+        BaikalTrainAudio.playWhistle(0.95, 0.9);
+      }
+      if (bc.whistleSteamTimer > 0) {
+        bc.whistleSteamTimer = Math.max(0, bc.whistleSteamTimer - dt);
+      }
+
+      // Emisja pulsujących kłębów białego dymu/pary z komina (rozciągają się W LEWO, przeciwnie do jazdy!)
+      const locoX = 875 + bc.trainOffsetX;
+      const chimneyX = locoX + 108;
+      const chimneyY = 408;
+      bc.steamAccum += dt * (9.0 * speedMult);
+      while (bc.steamAccum >= 1) {
+        bc.steamAccum -= 1;
+        const chuffPulse = 0.8 + Math.abs(Math.sin(bc.wheelAngle * 2)) * 0.45;
+        bc.steamPuffs.push({
+          x: chimneyX + (Math.random() - 0.5) * 6,
+          y: chimneyY - 6,
+          vx: (-190 - Math.random() * 65) * speedMult,
+          vy: (-42 - Math.random() * 24) * chuffPulse,
+          r: 13 + Math.random() * 7 * chuffPulse,
+          alpha: 0.92,
+          life: 0,
+          maxLife: 2.4 + Math.random() * 0.5,
+          seed: Math.random() * 10
+        });
+      }
+
+      // Emisja bocznych buchnięć pary z cylindra tłokowego (synchronizowane z wiązarami!)
+      bc.cylSteamAccum += dt * (4.6 * speedMult);
+      while (bc.cylSteamAccum >= 1) {
+        bc.cylSteamAccum -= 1;
+        bc.cylPuffs.push({
+          x: locoX + 104,
+          y: 566,
+          vx: (-165 - Math.random() * 55) * speedMult,
+          vy: -8 - Math.random() * 16,
+          r: 8 + Math.random() * 5,
+          alpha: 0.80,
+          life: 0,
+          maxLife: 0.85
+        });
+      }
+
+      // Aktualizacja chmur pary z komina (lecą w LEWO i delikatnie w górę z pędem powietrza)
+      for (let i = bc.steamPuffs.length - 1; i >= 0; i--) {
+        const pf = bc.steamPuffs[i];
+        pf.life += dt;
+        if (pf.life >= pf.maxLife) {
+          bc.steamPuffs.splice(i, 1);
+          continue;
+        }
+        const u = pf.life / pf.maxLife;
+        pf.x += pf.vx * dt * (1.0 - u * 0.18);
+        pf.y += pf.vy * dt * (1.0 - u * 0.52) + Math.sin(t * 3.5 + pf.seed) * 14 * dt;
+        pf.r += dt * (25 + u * 18);
+        pf.alpha = Math.max(0, (1 - u) * 0.88);
+      }
+
+      for (let i = bc.cylPuffs.length - 1; i >= 0; i--) {
+        const cp = bc.cylPuffs[i];
+        cp.life += dt;
+        if (cp.life >= cp.maxLife) {
+          bc.cylPuffs.splice(i, 1);
+          continue;
+        }
+        const u = cp.life / cp.maxLife;
+        cp.x += cp.vx * dt;
+        cp.y += cp.vy * dt;
+        cp.r += dt * 22;
+        cp.alpha = Math.max(0, (1 - u) * 0.72);
+      }
+
+      // Pędzące zimowe płatki śniegu (z wiatrem od prawej do lewej)
+      for (const fl of bc.windSnow) {
+        fl.x += fl.vx * dt;
+        fl.y += fl.vy * dt;
+        if (fl.x < -16) {
+          fl.x = WORLD_W + 14;
+          fl.y = Math.random() * WORLD_H;
+        }
+        if (fl.y > WORLD_H + 12) {
+          fl.y = -10;
+          fl.x = Math.random() * WORLD_W;
+        }
+      }
+
+      if (t >= bc.duration) {
+        finishBaikalTrainCutscene();
+      }
+    }
+
+    function drawBaikalArchedBridgeAndEmbankment(scrollX, railY) {
+      // Kamienny most łukowy i śnieżny nasyp kolejowy (pierwszy plan w dolnej części ekranu)
+      const archSpan = 236;
+      const offset = ((scrollX % archSpan) + archSpan) % archSpan;
+
+      ctx.save();
+      // Ciemnoniebieski lodowy cień zamarzniętego Bajkału widoczny pod łukami mostu
+      const underGrad = ctx.createLinearGradient(0, railY + 28, 0, WORLD_H);
+      underGrad.addColorStop(0, "rgba(186, 230, 253, 0.30)");
+      underGrad.addColorStop(1, "rgba(125, 211, 252, 0.45)");
+      ctx.fillStyle = underGrad;
+      ctx.fillRect(0, railY + 26, WORLD_W, WORLD_H - (railY + 26));
+
+      // Śnieżny nasyp kolejowy pod filarami (dolna krawędź)
+      ctx.fillStyle = "#dbeafe";
+      ctx.beginPath();
+      ctx.moveTo(0, WORLD_H);
+      for (let x = -archSpan; x <= WORLD_W + archSpan; x += 90) {
+        const sx = x - (offset % 90);
+        const h = 682 + Math.sin(x * 0.025) * 11;
+        ctx.lineTo(sx, h);
+      }
+      ctx.lineTo(WORLD_W, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Powtarzalne kamienne łuki wiaduktu (styl linii z gier 1990s!)
+      for (let base = -offset - archSpan; base < WORLD_W + archSpan; base += archSpan) {
+        const archLeft = base + 34;
+        const archRight = base + archSpan - 34;
+        const archMid = (archLeft + archRight) * 0.5;
+        const archR = (archRight - archLeft) * 0.5;
+        const archSpringY = railY + 114;
+
+        // Ciemna głębia sklepienia pod łukiem (3D efekt grubości kamiennego mostu)
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.moveTo(archLeft, WORLD_H);
+        ctx.lineTo(archLeft, archSpringY);
+        ctx.arc(archMid, archSpringY, archR, Math.PI, 0, false);
+        ctx.lineTo(archRight, WORLD_H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Jasny prześwit śnieżno-lodowej tafli pod łukiem (przesunięty w prawo = perspektywa)
+        ctx.fillStyle = "#cbe5f5";
+        ctx.beginPath();
+        ctx.moveTo(archLeft + 18, WORLD_H);
+        ctx.lineTo(archLeft + 18, archSpringY + 4);
+        ctx.arc(archMid + 9, archSpringY + 4, archR - 11, Math.PI, 0, false);
+        ctx.lineTo(archRight, WORLD_H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Śnieżna zaspa u podstawy prześwitu
+        ctx.fillStyle = "#f1f5f9";
+        ctx.beginPath();
+        ctx.ellipse(archMid + 8, WORLD_H - 6, archR * 0.92, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kamienny mur mostu i filary (wycinany wokół łuku)
+        const stoneGrad = ctx.createLinearGradient(0, railY + 14, 0, WORLD_H);
+        stoneGrad.addColorStop(0, "#94a3b8");
+        stoneGrad.addColorStop(0.45, "#788596");
+        stoneGrad.addColorStop(1, "#556275");
+        ctx.fillStyle = stoneGrad;
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2.4;
+
+        ctx.beginPath();
+        ctx.moveTo(base, railY + 18);
+        ctx.lineTo(base + archSpan + 2, railY + 18);
+        ctx.lineTo(base + archSpan + 2, WORLD_H + 4);
+        ctx.lineTo(archRight, WORLD_H + 4);
+        ctx.lineTo(archRight, archSpringY);
+        ctx.arc(archMid, archSpringY, archR, 0, Math.PI, true);
+        ctx.lineTo(archLeft, WORLD_H + 4);
+        ctx.lineTo(base, WORLD_H + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Rysunkowe ciosy kamienne (klińce łuku — voussoirs)
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.6;
+        const segments = 9;
+        for (let k = 0; k <= segments; k++) {
+          const ang = Math.PI + (k / segments) * Math.PI;
+          const x1 = archMid + Math.cos(ang) * archR;
+          const y1 = archSpringY + Math.sin(ang) * archR;
+          const x2 = archMid + Math.cos(ang) * (archR + 17);
+          const y2 = archSpringY + Math.sin(ang) * (archR + 17);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(archMid, archSpringY, archR + 17, Math.PI, 0, false);
+        ctx.stroke();
+
+        // Poziome fugi kamienne na filarach
+        for (let py = railY + 42; py < WORLD_H; py += 26) {
+          ctx.beginPath();
+          ctx.moveTo(base + 2, py);
+          ctx.lineTo(archLeft - 2, py);
+          ctx.moveTo(archRight + 2, py);
+          ctx.lineTo(base + archSpan - 2, py);
+          ctx.stroke();
+        }
+
+        // Sople lodu zwisające z kamiennego gzymsu nad łukiem
+        ctx.fillStyle = "#e0f2fe";
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.3;
+        for (let ic = 0; ic < 5; ic++) {
+          const ix = base + 22 + ic * 44;
+          const ih = 11 + ((ic * 7) % 12);
+          ctx.beginPath();
+          ctx.moveTo(ix - 4, railY + 23);
+          ctx.lineTo(ix + 4, railY + 23);
+          ctx.lineTo(ix, railY + 23 + ih);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Górny gzyms kamienny + gruba czapa śniegu wzdłuż nasypu mostu
+      ctx.fillStyle = "#cbd5e1";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(-4, railY + 11, WORLD_W + 8, 13);
+      ctx.strokeRect(-4, railY + 11, WORLD_W + 8, 13);
+
+      // Śnieżny nasyp i czapy śniegu wzdłuż torowiska
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.moveTo(-4, railY + 14);
+      for (let x = -40; x <= WORLD_W + 60; x += 48) {
+        const sx = x - (offset % 48);
+        ctx.quadraticCurveTo(sx + 24, railY + 5 + Math.sin(x * 0.08) * 3, sx + 48, railY + 14);
+      }
+      ctx.lineTo(WORLD_W + 8, railY + 21);
+      ctx.lineTo(-4, railY + 21);
+      ctx.closePath();
+      ctx.fill();
+
+      // Drewniane podkłady kolejowe (pędzące szybko w lewo!)
+      const tieStep = 28;
+      const tieOff = ((scrollX % tieStep) + tieStep) % tieStep;
+      ctx.fillStyle = "#5c3a21";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.5;
+      for (let tx = -tieOff; tx < WORLD_W + tieStep; tx += tieStep) {
+        ctx.fillRect(tx, railY + 3, 13, 9);
+        ctx.strokeRect(tx, railY + 3, 13, 9);
+      }
+
+      // Stalowa szyna z mroźnym połyskiem
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(0, railY - 1, WORLD_W, 6);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(0, railY - 1, WORLD_W, 2.2);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, railY + 5);
+      ctx.lineTo(WORLD_W, railY + 5);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawSpokedTrainWheel(cx, cy, radius, angle, rimColor = "#dc2626", hubColor = "#fbbf24") {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      // Zewnętrzna stalowa obręcz
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Biały pasek retro obręczy
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = Math.max(2, radius * 0.11);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.87, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Czerwony pierścień koła napędowego
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = Math.max(2.5, radius * 0.16);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.74, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Ciemne tło między szprychami
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.66, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Szprychy koła
+      const spokes = radius > 22 ? 10 : 6;
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = Math.max(1.8, radius * 0.085);
+      for (let i = 0; i < spokes; i++) {
+        const a = (i / spokes) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * radius * 0.72, Math.sin(a) * radius * 0.72);
+        ctx.stroke();
+      }
+
+      // Przeciwwaga na dużych kołach napędowych
+      if (radius > 22) {
+        ctx.fillStyle = rimColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.68, -0.55, 0.55);
+        ctx.arc(0, 0, radius * 0.36, 0.55, -0.55, true);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Mosiężna piasta koła
+      ctx.fillStyle = hubColor;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3.5, radius * 0.24), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPinkPantherInTrainWindow(wx, wy, ww, wh, t) {
+      // Różowa Pantera w otwartym oknie PIERWSZEGO wagonu pasażerskiego tuż za lokomotywą!
+      // Fazy zachowania Pantery w oknie:
+      // 0.0–3.6s: opiera łapy o ramę, uśmiecha się i ogląda zamarznięty Bajkał
+      // 3.6–6.2s: poprawia powiewający zimowy szalik lewą łapą
+      // 6.2–10.6s: zachwycona wskazuje prawą łapą w dal w kierunku tajemniczej wieży na klifie!
+      // 10.6–15.2s: szeroki uśmiech i radosne wypatrywanie końca podróży
+      const isAdjustScarf = t >= 3.6 && t < 6.2;
+      const isPointTower  = t >= 6.2 && t < 10.6;
+      const blinkCycle = (t * 0.85) % 3.2;
+      const isBlinking = blinkCycle > 3.04;
+
+      const headBobY = Math.sin(t * 7.2) * 1.4;
+      const leanForward = isPointTower ? 5.5 : (isAdjustScarf ? 1.5 : 3.2 + Math.sin(t * 1.6) * 1.2);
+      const cx = wx + ww * 0.52;
+      const sillY = wy + wh - 4;
+
+      ctx.save();
+      // 1. Wnętrze wagonu za otwartym oknem (ciepły miodowo-bursztynowy blask)
+      const intGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      intGrad.addColorStop(0, "#5c3317");
+      intGrad.addColorStop(0.55, "#b45309");
+      intGrad.addColorStop(1, "#78350f");
+      ctx.fillStyle = intGrad;
+      ctx.fillRect(wx, wy, ww, wh);
+
+      // Subtelna zasłonka retro w lewym rogu okna
+      ctx.fillStyle = "#991b1b";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + 16, wy);
+      ctx.quadraticCurveTo(wx + 12, wy + 24, wx + 4, wy + wh - 6);
+      ctx.lineTo(wx, wy + wh - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 2. Korpus Pantery w ciepłym brązowym płaszczu zimowym (wewnątrz okna)
+      ctx.fillStyle = "#b07d4f";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, sillY + 2);
+      ctx.quadraticCurveTo(cx - 21, sillY - 26, cx - 10 + leanForward * 0.4, sillY - 31);
+      ctx.lineTo(cx + 12 + leanForward * 0.6, sillY - 30);
+      ctx.quadraticCurveTo(cx + 21, sillY - 22, cx + 21, sillY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Futrzany kołnierz płaszcza
+      ctx.fillStyle = "#7c5130";
+      ctx.beginPath();
+      ctx.ellipse(cx + leanForward * 0.4, sillY - 27, 15, 7, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 3. CIEPŁY ZIMOWY SZALIK (czerwono-złoty w paski) POWIEWAJĄCY NA WIETRZE W LEWO!
+      const neckX = cx + 1 + leanForward * 0.55;
+      const neckY = sillY - 30 + headBobY * 0.6;
+      ctx.save();
+      // Dwie długie końcówki szalika falujące dynamicznie w lewo z pędem pociągu!
+      for (let tail = 0; tail < 2; tail++) {
+        const yOff = tail === 0 ? -2 : 5;
+        const len = tail === 0 ? 52 : 42;
+        const phase = t * 14.5 + tail * 1.4;
+        const wave1 = Math.sin(phase) * 5.5;
+        const wave2 = Math.sin(phase - 1.5) * 8.0;
+        const wave3 = Math.sin(phase - 2.9) * 9.5;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 10.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(neckX - 8, neckY + yOff);
+        ctx.bezierCurveTo(
+          neckX - 22, neckY + yOff + wave1,
+          neckX - 36, neckY + yOff + wave2,
+          neckX - 8 - len, neckY + yOff + wave3
+        );
+        ctx.stroke();
+
+        ctx.strokeStyle = tail === 0 ? "#dc2626" : "#b91c1c";
+        ctx.lineWidth = 7.2;
+        ctx.stroke();
+
+        // Złote paski na szaliku
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 6.2;
+        ctx.setLineDash([5, 9]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+
+      // Oplot szalika wokół szyi Pantery
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.roundRect(neckX - 14, neckY - 7, 29, 12, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(neckX - 6, neckY - 6, 4, 10);
+      ctx.fillRect(neckX + 5, neckY - 6, 4, 10);
+
+      // 4. GŁOWA RÓŻOWEJ PANTERY (wychylona z radością i zaciekawieniem w prawo, ku jezioru i wieży!)
+      const hx = cx + 4 + leanForward;
+      const hy = sillY - 48 + headBobY;
+      const headTilt = isPointTower ? -0.10 : (isAdjustScarf ? 0.14 : -0.04 + Math.sin(t * 2.1) * 0.05);
+
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(headTilt);
+
+      // Różowa szyja i głowa (ikoniczny rysunkowy kształt Różowej Pantery)
+      ctx.fillStyle = "#f48fb1";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.0;
+
+      // Czubek głowy i policzek
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14.5, 13.5, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Charakterystyczny wydłużony pyszczek skierowany w PRAWO (w kierunku jazdy i wieży!)
+      ctx.fillStyle = "#f9a8d4";
+      ctx.beginPath();
+      ctx.ellipse(13, 3.5, 11.5, 7.2, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Jaśniejsza kremowo-różowa mordka i uśmiech
+      ctx.fillStyle = "#fce7f3";
+      ctx.beginPath();
+      ctx.ellipse(15.5, 6.2, 7.5, 4.6, 0.06, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Radosny, zaciekawiony uśmiech Pantery!
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(8.5, 6.2);
+      ctx.quadraticCurveTo(15.5, 10.6, 22.0, 5.2);
+      ctx.stroke();
+
+      // Różowy nosek w kształcie trójkącika
+      ctx.fillStyle = "#be185d";
+      ctx.beginPath();
+      ctx.moveTo(22.5, -0.5);
+      ctx.lineTo(25.8, 2.2);
+      ctx.lineTo(21.5, 4.0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Wąsy Pantery (lekko podwiane wiatrem)
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(16, 4); ctx.lineTo(25, 2.5);
+      ctx.moveTo(15.5, 6); ctx.lineTo(24.5, 6.2);
+      ctx.moveTo(9, 4.5); ctx.lineTo(1, 3.2);
+      ctx.stroke();
+
+      // Żółte oczy z powiekami (charakterystyczne dla Różowej Pantery + mruganie!)
+      const eyePositions = [[4.5, -3.5], [11.5, -3.2]];
+      for (const [ex, ey] of eyePositions) {
+        if (isBlinking) {
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(ex - 3.2, ey + 0.5);
+          ctx.lineTo(ex + 3.2, ey + 0.5);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, 3.6, 4.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Źrenica patrząca z zaciekawieniem w prawo-górę (na wieżę i jezioro!)
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath();
+          ctx.arc(ex + 1.3, ey - (isPointTower ? 0.8 : 0.2), 1.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Różowa powieka u góry
+          ctx.fillStyle = "#ec4899";
+          ctx.beginPath();
+          ctx.arc(ex, ey, 3.6, Math.PI, 0, false);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Ciepła brązowa czapka uszatka (stały strój zimowy Pantery z AGENTS.md!)
+      ctx.fillStyle = "#8c5d37";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(-1, -10.5, 14.5, Math.PI * 0.96, Math.PI * 2.04, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Puszysty futerkowy otok czapki uszatki
+      ctx.fillStyle = "#c49a6c";
+      ctx.beginPath();
+      ctx.roundRect(-14.5, -14.5, 27, 8.2, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Nausznik czapki lekko rozwiany w lewo na wietrze
+      const flapSwing = Math.sin(t * 11) * 0.16;
+      ctx.save();
+      ctx.translate(-12.5, -8.5);
+      ctx.rotate(0.32 + flapSwing);
+      ctx.fillStyle = "#8c5d37";
+      ctx.beginPath();
+      ctx.ellipse(-2, 7.5, 4.8, 9.2, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore(); // koniec głowy
+
+      // 5. RAMA OKNA (mahoniowe drewno) + ŁAPY PANTERY OPARTE O PARAPET / GESTY!
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 4.5;
+      ctx.strokeRect(wx - 1, wy - 1, ww + 2, wh + 2);
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(wx - 3, wy - 3, ww + 6, wh + 6);
+
+      // Dolny drewniany parapet okna
+      ctx.fillStyle = "#78350f";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.0;
+      ctx.fillRect(wx - 5, sillY - 2, ww + 10, 9);
+      ctx.strokeRect(wx - 5, sillY - 2, ww + 10, 9);
+
+      // Różowe łapy Pantery!
+      ctx.fillStyle = "#f48fb1";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.9;
+
+      // Lewa łapa: albo oparta o ramę okna, albo podniesiona i poprawiająca szalik!
+      if (isAdjustScarf) {
+        const adjU = Math.sin(((t - 3.6) / 2.6) * Math.PI);
+        const px = neckX - 7 + Math.sin(t * 10) * 2.5;
+        const py = sillY - 22 - adjU * 8;
+        ctx.beginPath();
+        ctx.moveTo(cx - 16, sillY - 2);
+        ctx.quadraticCurveTo(cx - 20, py + 4, px, py);
+        ctx.lineWidth = 6.5;
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineCap = "round";
+        ctx.stroke();
+        ctx.lineWidth = 4.2;
+        ctx.strokeStyle = "#f48fb1";
+        ctx.stroke();
+        ctx.fillStyle = "#f48fb1";
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(px + 2, py, 6.2, 4.8, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Lewa łapa oparta wygodnie o drewnianą ramę okna
+        ctx.beginPath();
+        ctx.ellipse(cx - 14, sillY - 1, 7.2, 4.8, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Prawa łapa: albo oparta o ramę, albo WSKAZUJĄCA W DAL W KIERUNKU KRĘCONEJ WIEŻY NA SKALE!
+      if (isPointTower) {
+        const ptU = Math.min(1, Math.sin(((t - 6.2) / 4.4) * Math.PI) * 1.5);
+        const extX = cx + 22 + ptU * 26;
+        const extY = sillY - 18 - ptU * 14 + Math.sin(t * 6.5) * 1.8;
+
+        // Ramię w rękawie płaszcza
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 8.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx + 12, sillY - 14);
+        ctx.lineTo(extX - 6, extY + 3);
+        ctx.stroke();
+        ctx.strokeStyle = "#b07d4f";
+        ctx.lineWidth = 5.2;
+        ctx.stroke();
+
+        // Wskazująca różowa łapa z palcem skierowanym ku wieży na klifie po prawej!
+        ctx.fillStyle = "#f48fb1";
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(extX, extY, 6.5, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Palec wskazujący w prawo-górę
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 4.6;
+        ctx.beginPath();
+        ctx.moveTo(extX + 3, extY - 1);
+        ctx.lineTo(extX + 13, extY - 6);
+        ctx.stroke();
+        ctx.strokeStyle = "#f48fb1";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      } else {
+        // Prawa łapa oparta o ramę okna
+        ctx.beginPath();
+        ctx.ellipse(cx + 15, sillY - 1, 7.2, 4.8, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawRetroPassengerCarriage(cx, railY, wheelAngle, rockAngle, bounceY, hasPanther, t) {
+      const carW = 286;
+      const carH = 114;
+      const bodyTop = railY - 146 + bounceY;
+
+      ctx.save();
+      // Cień pod wagonem
+      ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+      ctx.fillRect(cx - carW * 0.48, railY - 4, carW * 0.96, 8);
+
+      // Wózki jezdne (2 pary kręcących się kół po lewej i prawej)
+      const bogieOffsets = [-98, -56, 56, 98];
+      for (const bx of bogieOffsets) {
+        drawSpokedTrainWheel(cx + bx, railY - 17, 17, wheelAngle * 1.45, "#991b1b", "#cbd5e1");
+      }
+      // Belki wózków
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(cx - 116, railY - 29, 78, 9);
+      ctx.fillRect(cx + 38, railY - 29, 78, 9);
+
+      // Sprzęgi między wagonami
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(cx - carW * 0.5 - 16, railY - 48, 22, 8);
+      ctx.fillRect(cx + carW * 0.5 - 6, railY - 48, 22, 8);
+
+      // Kołyszące się nadwozie wagonu retro
+      ctx.translate(cx, railY - 34);
+      ctx.rotate(rockAngle);
+      ctx.translate(-cx, -(railY - 34));
+
+      const left = cx - carW * 0.5;
+
+      // Główna skrzynia wagonu (ciemna zabytkowa zieleń + kremowy pas okienny)
+      ctx.fillStyle = "#14532d";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(left, bodyTop, carW, carH, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Jasnokremowy retro pas wokół okien (styl dawnych wagonów transsyberyjskich)
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(left + 6, bodyTop + 14, carW - 12, 62);
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(left + 6, bodyTop + 14, carW - 12, 62);
+
+      // Złoty ozdobny pasek wzdłuż dolnej burty + podwozie
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(left + 8, bodyTop + 82, carW - 16, 3.5);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(left + 4, bodyTop + carH - 6, carW - 8, 9);
+
+      // Końce balkoników z kutymi barierkami
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(left - 8, bodyTop + 62, 10, 48);
+      ctx.strokeRect(left + carW - 2, bodyTop + 62, 10, 48);
+
+      // Łukowaty dach wagonu pokryty czapą białego śniegu!
+      ctx.fillStyle = "#7f1d1d";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(left - 8, bodyTop + 2);
+      ctx.quadraticCurveTo(cx, bodyTop - 22, left + carW + 8, bodyTop + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Śnieg na dachu wagonu
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(left - 5, bodyTop - 1);
+      ctx.quadraticCurveTo(cx, bodyTop - 25, left + carW + 5, bodyTop - 1);
+      ctx.quadraticCurveTo(cx, bodyTop - 9, left - 5, bodyTop - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Okna wagonu (3 zwykłe ciepłe okna + 1 DUŻE OTWARTE OKNO Z RÓŻOWĄ PANTERĄ w pierwszym wagonie!)
+      if (hasPanther) {
+        // Dwa mniejsze okna po lewej stronie pierwszego wagonu
+        const closedWins = [left + 22, left + 90];
+        for (const wx of closedWins) {
+          const g = ctx.createLinearGradient(wx, bodyTop + 20, wx, bodyTop + 70);
+          g.addColorStop(0, "#fde68a");
+          g.addColorStop(1, "#d97706");
+          ctx.fillStyle = g;
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(wx, bodyTop + 20, 48, 48, 5);
+          ctx.fill();
+          ctx.stroke();
+          // Odblask szyby
+          ctx.strokeStyle = "rgba(255,255,255,0.55)";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(wx + 8, bodyTop + 32);
+          ctx.lineTo(wx + 18, bodyTop + 24);
+          ctx.stroke();
+        }
+
+        // OTWARTY KADR OKNA PIERWSZEGO WAGONU Z RÓŻOWĄ PANTERĄ!
+        drawPinkPantherInTrainWindow(left + 168, bodyTop + 14, 86, 62, t);
+      } else {
+        // Drugi wagon retro — 4 ciepło oświetlone okna pasażerskie
+        for (let i = 0; i < 4; i++) {
+          const wx = left + 20 + i * 64;
+          const g = ctx.createLinearGradient(wx, bodyTop + 20, wx, bodyTop + 70);
+          g.addColorStop(0, "#fef08a");
+          g.addColorStop(1, "#b45309");
+          ctx.fillStyle = g;
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(wx, bodyTop + 20, 48, 48, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(255,255,255,0.45)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(wx + 8, bodyTop + 32);
+          ctx.lineTo(wx + 19, bodyTop + 24);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawCoalTender(cx, railY, wheelAngle, rockAngle, bounceY) {
+      const w = 114;
+      const bodyTop = railY - 108 + bounceY;
+
+      ctx.save();
+      drawSpokedTrainWheel(cx - 32, railY - 18, 18, wheelAngle * 1.4, "#dc2626", "#fbbf24");
+      drawSpokedTrainWheel(cx + 32, railY - 18, 18, wheelAngle * 1.4, "#dc2626", "#fbbf24");
+
+      ctx.translate(cx, railY - 32);
+      ctx.rotate(rockAngle);
+      ctx.translate(-cx, -(railY - 32));
+
+      // Kopiec węgla na górze tendra
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.44, bodyTop + 6);
+      ctx.quadraticCurveTo(cx - 18, bodyTop - 18, cx + 6, bodyTop - 12);
+      ctx.quadraticCurveTo(cx + 34, bodyTop - 16, cx + w * 0.44, bodyTop + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Zielono-czarno-czerwona skrzynia tendra
+      ctx.fillStyle = "#166534";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - w * 0.5, bodyTop + 2, w, 72, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(cx - w * 0.5 + 3, bodyTop + 56, w - 6, 12);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(cx - w * 0.5 + 4, bodyTop + 52, w - 8, 3);
+
+      // Sprzęg do lokomotywy
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(cx + w * 0.5 - 2, railY - 46, 22, 9);
+      ctx.restore();
+    }
+
+    function drawVintageSteamLocomotive(locoX, railY, wheelAngle, rockAngle, bounceY, t, whistleSteamTimer) {
+      // Zabytkowa, ZIELONO-CZARNO-CZERWONA lokomotywa parowa jadąca W PRAWO!
+      ctx.save();
+
+      // 1. Stożek ciepłego światła przedniego reflektora rzucany W PRAWO w zimową mgłę!
+      const beamGrad = ctx.createLinearGradient(locoX + 150, railY - 128, locoX + 390, railY - 70);
+      beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.46)");
+      beamGrad.addColorStop(0.55, "rgba(253, 224, 71, 0.14)");
+      beamGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(locoX + 152, railY - 134);
+      ctx.lineTo(locoX + 385, railY - 178);
+      ctx.lineTo(locoX + 385, railY - 22);
+      ctx.lineTo(locoX + 152, railY - 116);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Kołyszący się kocioł, dymnica i budka maszynisty
+      ctx.save();
+      ctx.translate(locoX, railY - 56);
+      ctx.rotate(rockAngle);
+      ctx.translate(-locoX, -(railY - 56));
+
+      const bY = railY - 136 + bounceY;
+
+      // Czerwony odgarniacz śniegu (cowcatcher) z przodu po PRAWEJ!
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(locoX + 142, railY - 42 + bounceY);
+      ctx.lineTo(locoX + 188, railY - 7 + bounceY);
+      ctx.lineTo(locoX + 142, railY - 7 + bounceY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Żeberka odgarniacza
+      ctx.strokeStyle = "#7f1d1d";
+      ctx.lineWidth = 1.6;
+      for (let k = 1; k <= 3; k++) {
+        ctx.beginPath();
+        ctx.moveTo(locoX + 142, railY - 40 + k * 8 + bounceY);
+        ctx.lineTo(locoX + 142 + k * 11, railY - 8 + bounceY);
+        ctx.stroke();
+      }
+
+      // Budka maszynisty (po LEWEJ stronie lokomotywy)
+      ctx.fillStyle = "#166534";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(locoX - 136, bY - 26, 86, 118, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Okno budki z ciepłym światłem paleniska i sylwetką maszynisty
+      const cabGlow = ctx.createRadialGradient(locoX - 92, bY + 12, 4, locoX - 92, bY + 12, 34);
+      cabGlow.addColorStop(0, "#fef08a");
+      cabGlow.addColorStop(0.65, "#f59e0b");
+      cabGlow.addColorStop(1, "#7c2d12");
+      ctx.fillStyle = cabGlow;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(locoX - 118, bY - 8, 50, 44, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Sylwetka maszynisty w czapce
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(locoX - 90, bY + 14, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(locoX - 99, bY + 21, 18, 15);
+      ctx.fillRect(locoX - 98, bY + 5, 19, 4);
+
+      // Czerwony łukowaty dach budki z czapą śniegu
+      ctx.fillStyle = "#b91c1c";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(locoX - 146, bY - 22);
+      ctx.quadraticCurveTo(locoX - 93, bY - 42, locoX - 42, bY - 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.moveTo(locoX - 142, bY - 24);
+      ctx.quadraticCurveTo(locoX - 93, bY - 44, locoX - 46, bY - 24);
+      ctx.quadraticCurveTo(locoX - 93, bY - 31, locoX - 142, bY - 24);
+      ctx.closePath();
+      ctx.fill();
+
+      // Zielony kocioł parowy z mosiężnymi obejmami
+      const boilerGrad = ctx.createLinearGradient(0, bY + 6, 0, bY + 78);
+      boilerGrad.addColorStop(0, "#22c55e");
+      boilerGrad.addColorStop(0.28, "#15803d");
+      boilerGrad.addColorStop(0.82, "#14532d");
+      boilerGrad.addColorStop(1, "#052e16");
+      ctx.fillStyle = boilerGrad;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(locoX - 54, bY + 6, 134, 72, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mosiężne obręcze kotła
+      ctx.fillStyle = "#eab308";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.4;
+      [locoX - 24, locoX + 12, locoX + 48].forEach((bx) => {
+        ctx.fillRect(bx, bY + 7, 6, 70);
+        ctx.strokeRect(bx, bY + 7, 6, 70);
+      });
+
+      // Mosiężny zbieralnik pary (kopuła) + mosiężny gwizdek!
+      ctx.fillStyle = "#ca8a04";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(locoX + 14, bY + 6, 18, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Piasecznica
+      ctx.fillStyle = "#166534";
+      ctx.beginPath();
+      ctx.roundRect(locoX - 38, bY - 12, 22, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mosiężny gwizdek lokomotywy (+ widoczny strumień pary podczas gwizdu!)
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(locoX - 52, bY - 14, 6, 20);
+      ctx.strokeRect(locoX - 52, bY - 14, 6, 20);
+      if (whistleSteamTimer > 0) {
+        const wu = Math.min(1, whistleSteamTimer);
+        ctx.save();
+        ctx.globalAlpha = 0.78 * wu;
+        ctx.fillStyle = "#ffffff";
+        for (let k = 0; k < 4; k++) {
+          const sx = locoX - 51 - k * 14 - Math.sin(t * 25 + k) * 4;
+          const sy = bY - 22 - k * 12;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6 + k * 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Czarna dymnica (przód lokomotywy po PRAWEJ)
+      const smokeGrad = ctx.createLinearGradient(0, bY + 4, 0, bY + 78);
+      smokeGrad.addColorStop(0, "#475569");
+      smokeGrad.addColorStop(0.35, "#1e293b");
+      smokeGrad.addColorStop(1, "#090d16");
+      ctx.fillStyle = smokeGrad;
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(locoX + 74, bY + 4, 70, 74, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wypukłe drzwiczki dymnicy + tabliczka
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.ellipse(locoX + 144, bY + 41, 7, 30, 0, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wysoki, rozszerzany czarny komin lokomotywy parowej!
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(locoX + 99, bY + 6);
+      ctx.lineTo(locoX + 94, bY - 46);
+      ctx.lineTo(locoX + 123, bY - 46);
+      ctx.lineTo(locoX + 118, bY + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Ozdobny czerwono-mosiężny kołnierz u szczytu komina
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.roundRect(locoX + 90, bY - 52, 37, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mosiężny reflektor czołowy (świeci w prawo!)
+      ctx.fillStyle = "#ca8a04";
+      ctx.beginPath();
+      ctx.roundRect(locoX + 132, bY - 4, 18, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.ellipse(locoX + 150, bY + 7, 4.5, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Czerwony pomost i belka zderzakowa
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(locoX - 138, bY + 76, 294, 16);
+      ctx.strokeRect(locoX - 138, bY + 76, 294, 16);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(locoX - 134, bY + 81, 286, 3);
+
+      // Czarna skrzynia cylindra parowego po prawej u dołu
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(locoX + 98, railY - 52 + bounceY, 44, 28, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore(); // koniec kołysania kotła
+
+      // 3. KRĘCĄCE SIĘ KOŁA NAPĘDOWE (CZERWONE ZE SZPRYCHAMI, OBRÓT W PRAWO!)
+      const driveR = 29;
+      const driveY = railY - driveR;
+      const driveXs = [locoX - 52, locoX + 10, locoX + 72];
+      for (const wx of driveXs) {
+        drawSpokedTrainWheel(wx, driveY, driveR, wheelAngle, "#dc2626", "#facc15");
+      }
+      // Małe koła toczne z przodu i pod budką
+      drawSpokedTrainWheel(locoX - 108, railY - 17, 17, wheelAngle * 1.55, "#b91c1c", "#facc15");
+      drawSpokedTrainWheel(locoX + 122, railY - 15, 15, wheelAngle * 1.85, "#b91c1c", "#facc15");
+
+      // 4. PRACUJĄCE WIĄZARY I KORBOWÓD LOKOMOTYWY (MATEMATYCZNA KINEMATYKA!)
+      const crankR = 14.5;
+      const pinDx = Math.cos(wheelAngle) * crankR;
+      const pinDy = Math.sin(wheelAngle) * crankR;
+
+      // Główny wiązar łączący 3 koła napędowe
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 9.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(driveXs[0] + pinDx, driveY + pinDy);
+      ctx.lineTo(driveXs[2] + pinDx, driveY + pinDy);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 5.2;
+      ctx.stroke();
+
+      // Korbowód główny z środkowego koła do tłoczyska w cylindrze parowym!
+      const crossheadX = locoX + 94 + Math.cos(wheelAngle) * 12;
+      const crossheadY = railY - 38;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(driveXs[1] + pinDx, driveY + pinDy);
+      ctx.lineTo(crossheadX, crossheadY);
+      ctx.stroke();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 4.6;
+      ctx.stroke();
+
+      // Tłoczysko wsuwające się do cylindra
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(crossheadX, crossheadY);
+      ctx.lineTo(locoX + 112, crossheadY);
+      ctx.stroke();
+
+      // Sworznie wiązarów na kołach
+      for (const wx of driveXs) {
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(wx + pinDx, driveY + pinDy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawSnowySiberianPine(x, baseY, scale, seed = 1) {
+      // Malarska, ręcznie tuszowana zaśnieżona syberyjska sosna / świerk w stylu tła 1990s!
+      ctx.save();
+      ctx.translate(x, baseY);
+      ctx.scale(scale, scale);
+
+      // Pień z korą
+      ctx.fillStyle = "#4b3629";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-13, 15);
+      ctx.lineTo(-9, -110);
+      ctx.lineTo(9, -110);
+      ctx.lineTo(14, 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Organiczne, poszarpane piętra gałęzi świerkowych z akwarelowym cieniowaniem i puszystymi czapami śniegu
+      const tiers = [
+        { y: -58,  w: 118, h: 74, c: "#1e453e" },
+        { y: -112, w: 102, h: 68, c: "#235249" },
+        { y: -162, w: 84,  h: 64, c: "#1e4841" },
+        { y: -208, w: 66,  h: 58, c: "#285c52" },
+        { y: -250, w: 48,  h: 54, c: "#224d45" },
+        { y: -286, w: 30,  h: 48, c: "#2a6055" }
+      ];
+
+      tiers.forEach((tr, ti) => {
+        const wob = Math.sin(seed * 3.1 + ti * 1.7) * 5;
+        ctx.fillStyle = tr.c;
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2.0;
+
+        // Poszarpana, naturalna sylwetka iglastych gałęzi (wiele drobnych ząbków zamiast gładkiego trójkąta)
+        ctx.beginPath();
+        ctx.moveTo(wob * 0.2, tr.y - tr.h);
+        const steps = 6;
+        for (let s = 1; s <= steps; s++) {
+          const f = s / steps;
+          const bx = tr.w * f + Math.sin(ti * 2.3 + s * 1.9 + seed) * 7;
+          const by = tr.y - tr.h * (1 - f) + (s % 2 === 0 ? 7 : -3);
+          ctx.lineTo(bx, by);
+        }
+        // Dolna poszarpana krawędź gałęzi (od prawej do lewej)
+        for (let s = steps - 1; s >= -steps; s--) {
+          const f = s / steps;
+          const bx = tr.w * f;
+          const droop = (1 - Math.abs(f) * 0.45) * 14 + (Math.abs(s) % 2 === 0 ? 5 : -4);
+          ctx.lineTo(bx, tr.y + droop);
+        }
+        for (let s = steps - 1; s >= 1; s--) {
+          const f = s / steps;
+          const bx = -tr.w * f + Math.cos(ti * 1.9 + s * 2.1 + seed) * 6;
+          const by = tr.y - tr.h * (1 - f) + (s % 2 === 0 ? 7 : -3);
+          ctx.lineTo(bx, by);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Puszyste, nieregularne poduchy śniegu z błękitnym cieniem u spodu (jak w akwareli tła!)
+        const snowGrad = ctx.createLinearGradient(0, tr.y - tr.h, 0, tr.y + 4);
+        snowGrad.addColorStop(0, "#ffffff");
+        snowGrad.addColorStop(0.65, "#f1f5f9");
+        snowGrad.addColorStop(1, "#cbd5e1");
+        ctx.fillStyle = snowGrad;
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(wob * 0.2, tr.y - tr.h);
+        ctx.quadraticCurveTo(tr.w * 0.46, tr.y - tr.h * 0.48, tr.w * 0.86, tr.y - 8);
+        ctx.quadraticCurveTo(tr.w * 0.56, tr.y + 4, tr.w * 0.28, tr.y - 10);
+        ctx.quadraticCurveTo(0, tr.y + 2, -tr.w * 0.28, tr.y - 10);
+        ctx.quadraticCurveTo(-tr.w * 0.56, tr.y + 4, -tr.w * 0.86, tr.y - 8);
+        ctx.quadraticCurveTo(-tr.w * 0.46, tr.y - tr.h * 0.48, wob * 0.2, tr.y - tr.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      ctx.restore();
+    }
+
+    function renderBaikalTrainCutscene() {
+      const bc = gameState.baikalCutscene;
+      const t = bc.timer;
+      const railY = 594;
+
+      // Subtelne rytmiczne drżenie kamery od stukotu szyn
+      const railBeat = Math.sin(bc.wheelAngle * 2.0);
+      const camJoltY = (Math.abs(railBeat) > 0.86 ? 1.15 : 0) * Math.sign(railBeat);
+
+      ctx.save();
+      ctx.translate(0, camJoltY);
+
+      // =====================================================================
+      // WARSTWA 0: TŁO ZIMOWEGO BAJKAŁU Z PARALAKSĄ (GÓRY, TAJGA, PRZERĘBEL, WIEŻA!)
+      // =====================================================================
+      const bgImg = ASSETS.bg_bajkal_travel;
+      if (bgImg) {
+        const iw = bgImg.naturalWidth || bgImg.width || WORLD_W;
+        const ih = bgImg.naturalHeight || bgImg.height || WORLD_H;
+        // Delikatny, powolny najazd i przesuw w lewo -> zbliżamy się do kręconej wieży po prawej,
+        // zachowując w kadrze zarówno cały szpic wieży u góry, jak i przerębel na zamarzniętym Bajkale!
+        const zoom = 1.04 + bc.bgPan * 0.065;
+        const baseScale = Math.max(WORLD_W / iw, WORLD_H / ih) * zoom;
+        const dw = iw * baseScale;
+        const dh = ih * baseScale;
+        const panRangeX = Math.max(0, dw - WORLD_W);
+        const dx = -panRangeX * (0.18 + bc.bgPan * 0.72);
+        const dy = Math.min(8, (WORLD_H - dh) * 0.5 - 24 - bc.bgPan * 8);
+        ctx.drawImage(bgImg, dx, dy, dw, dh);
+
+        // Ciepły migoczący blask w oknach tajemniczej kręconej wieży na klifie po prawej!
+        const towerScreenX = dx + dw * 0.79;
+        const towerScreenY = dy + dh * 0.27;
+        const towerPulse = 0.22 + Math.sin(t * 4.8) * 0.07;
+        const tGrad = ctx.createRadialGradient(towerScreenX, towerScreenY, 6, towerScreenX, towerScreenY, 78);
+        tGrad.addColorStop(0, `rgba(253, 224, 71, ${towerPulse})`);
+        tGrad.addColorStop(0.55, `rgba(251, 146, 60, ${towerPulse * 0.35})`);
+        tGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = tGrad;
+        ctx.beginPath();
+        ctx.arc(towerScreenX, towerScreenY, 78, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gdy Pantera wskazuje wieżę (6.2–10.6s), subtelna iskierka na szczycie wieży przyciąga wzrok!
+        if (t >= 6.4 && t <= 10.4) {
+          const glU = Math.sin(((t - 6.4) / 4.0) * Math.PI);
+          ctx.save();
+          ctx.globalAlpha = glU * 0.88;
+          ctx.translate(towerScreenX - 6, towerScreenY - 56);
+          ctx.rotate(t * 1.4);
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-14, 0); ctx.lineTo(14, 0);
+          ctx.moveTo(0, -14); ctx.lineTo(0, 14);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else {
+        const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+        sky.addColorStop(0, "#bae6fd");
+        sky.addColorStop(1, "#e2e8f0");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      }
+
+      // =====================================================================
+      // WARSTWA 1: ZIMOWA MGŁA TAJGI I POWIEW ŚNIEGU NAD TAFLĄ BAJKAŁU (ŚREDNIA PARALAKSA)
+      // =====================================================================
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const mx = WORLD_W + 180 - (((bc.bridgeScroll * 0.14) + i * 310) % (WORLD_W + 380));
+        const my = 290 + i * 28 + Math.sin(t * 0.7 + i * 1.8) * 10;
+        ctx.globalAlpha = 0.17;
+        ctx.fillStyle = "#f0f9ff";
+        ctx.beginPath();
+        ctx.ellipse(mx, my, 155, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // =====================================================================
+      // WARSTWA 2: KAMIENNY MOST ŁUKOWY I ŚNIEŻNY NASYP KOLEJOWY (NAJSZYBSZA PARALAKSA!)
+      // =====================================================================
+      drawBaikalArchedBridgeAndEmbankment(bc.bridgeScroll, railY);
+
+      // =====================================================================
+      // WARSTWA 3: ORGANICZNE KŁĘBY BIAŁEGO DYMU I PARY Z KOMINA (ROZCIĄGAJĄ SIĘ W LEWO!)
+      // =====================================================================
+      for (const pf of bc.steamPuffs) {
+        ctx.save();
+        ctx.globalAlpha = pf.alpha;
+        const lobes = [
+          { dx: 0,           dy: 0,           sr: 1.00 },
+          { dx: -pf.r * 0.42, dy: pf.r * 0.10, sr: 0.78 },
+          { dx: pf.r * 0.36,  dy: -pf.r * 0.12, sr: 0.72 },
+          { dx: -pf.r * 0.12, dy: -pf.r * 0.32, sr: 0.68 }
+        ];
+        // Miękki, chłodny cień pod chmurką pary
+        ctx.fillStyle = "rgba(186, 206, 224, 0.42)";
+        for (const lb of lobes) {
+          ctx.beginPath();
+          ctx.arc(pf.x + lb.dx, pf.y + lb.dy + pf.r * 0.14, pf.r * lb.sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Jasny, puszysty kłąb białej pary bez twardych obrysów bąbelkowych
+        const g = ctx.createRadialGradient(pf.x - pf.r * 0.15, pf.y - pf.r * 0.25, pf.r * 0.1, pf.x, pf.y, pf.r * 1.15);
+        g.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+        g.addColorStop(0.65, "rgba(241, 245, 249, 0.78)");
+        g.addColorStop(1, "rgba(226, 232, 240, 0)");
+        ctx.fillStyle = g;
+        for (const lb of lobes) {
+          ctx.beginPath();
+          ctx.arc(pf.x + lb.dx, pf.y + lb.dy, pf.r * lb.sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // WARSTWA 4: POCIĄG PAROWY JADĄCY OD LEWEJ DO PRAWEJ + PANTERA W 1. WAGONIE!
+      // =====================================================================
+      const locoX = 875 + bc.trainOffsetX;
+      const tenderX = locoX - 208;
+      const car1X = tenderX - 216;
+      const car2X = car1X - 306;
+
+      // Rytmiczne kołysanie wagonów i lokomotywy na szynach (z przesunięciem fazowym!)
+      const rockCar2   = Math.sin(t * 4.8 + 1.4) * 0.014;
+      const bounceCar2 = Math.abs(Math.sin(t * 9.6 + 1.4)) * 2.2;
+      const rockCar1   = Math.sin(t * 4.8 + 0.7) * 0.015;
+      const bounceCar1 = Math.abs(Math.sin(t * 9.6 + 0.7)) * 2.3;
+      const rockTend   = Math.sin(t * 4.8 + 0.3) * 0.013;
+      const bounceTend = Math.abs(Math.sin(t * 9.6 + 0.3)) * 2.0;
+      const rockLoco   = Math.sin(t * 4.8) * 0.012;
+      const bounceLoco = Math.abs(Math.sin(t * 9.6)) * 1.9;
+
+      // 2. wagon pasażerski retro (z tyłu po lewej)
+      drawRetroPassengerCarriage(car2X, railY, bc.wheelAngle, rockCar2, bounceCar2, false, t);
+      // 1. wagon pasażerski retro TUŻ ZA LOKOMOTYWĄ — Z RÓŻOWĄ PANTERĄ W OTWARTYM OKNIE!
+      drawRetroPassengerCarriage(car1X, railY, bc.wheelAngle, rockCar1, bounceCar1, true, t);
+      // Tender węglowy
+      drawCoalTender(tenderX, railY, bc.wheelAngle, rockTend, bounceTend);
+      // Zabytkowa zielono-czarno-czerwona lokomotywa parowa (na czele po PRAWEJ!)
+      drawVintageSteamLocomotive(locoX, railY, bc.wheelAngle, rockLoco, bounceLoco, t, bc.whistleSteamTimer);
+
+      // Boczne buchnięcia białej pary z cylindra tłokowego (na wierzchu kół!)
+      for (const cp of bc.cylPuffs) {
+        ctx.save();
+        ctx.globalAlpha = cp.alpha;
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, cp.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // =====================================================================
+      // WARSTWA 5: PĘDZĄCY ŚNIEG + FINAŁOWA KĘPA ZAŚNIEŻONYCH SOSEN NA ZAKRĘCIE!
+      // =====================================================================
+      ctx.save();
+      for (const fl of bc.windSnow) {
+        ctx.globalAlpha = fl.alpha;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Końcówka cutscenki (11.1s -> 15.2s): pociąg wjeżdża za zaśnieżony zakręt / kępę sosen bliżej wieży!
+      if (t >= 10.9) {
+        const pU = Math.min(1, (t - 10.9) / 3.5);
+        const pEase = pU * pU * (3 - 2 * pU);
+        const groveBaseX = 1480 - pEase * 960;
+        drawSnowySiberianPine(groveBaseX + 340, 742, 1.48, 1);
+        drawSnowySiberianPine(groveBaseX + 190, 748, 1.78, 2);
+        drawSnowySiberianPine(groveBaseX + 45,  754, 1.92, 3);
+        drawSnowySiberianPine(groveBaseX + 515, 744, 1.66, 4);
+        drawSnowySiberianPine(groveBaseX + 675, 752, 1.98, 5);
+      }
+
+      ctx.restore(); // koniec drżenia kamery
+
+      // =====================================================================
+      // WARSTWA 6: KINOWE PASY LETTERBOX + NAPIS PODRÓŻY + PŁYNNE FADE-IN / FADE-OUT
+      // =====================================================================
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 9, 19, 0.92)";
+      ctx.fillRect(0, 0, WORLD_W, 24);
+      ctx.fillRect(0, WORLD_H - 24, WORLD_W, 24);
+
+      // Subtelna retro plakietka w lewym górnym rogu (dynamiczna szerokość — nic się nie ucina!)
+      const badgeAlpha = t < 0.7 ? (t / 0.7) : (t > 13.5 ? Math.max(0, 1 - (t - 13.5) / 1.2) : 1);
+      const badgeText = "🚂 EKSPRES TRANSBAJKALSKI  ▸  KRĘCONA WIEŻA NA KLIFIE";
+      ctx.font = "700 13.5px Inter, sans-serif";
+      const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 34;
+      ctx.globalAlpha = badgeAlpha * 0.92;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.80)";
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(18, 34, badgeW, 34, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeText, 35, 51);
+      ctx.restore();
+
+      // Płynne rozjaśnienie na starcie cutscenki (0.0 -> 0.9s)
+      if (t < 0.9) {
+        const a = 1 - (t / 0.9);
+        ctx.save();
+        ctx.fillStyle = `rgba(7, 16, 34, ${a * a})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
+
+      // Płynne śnieżno-nocne przejście do nowej lokacji u stóp wieży nad Bajkałem (13.7 -> 15.2s)
+      if (t > 13.7) {
+        const outU = Math.min(1, (t - 13.7) / 1.4);
+        ctx.save();
+        ctx.fillStyle = `rgba(226, 240, 252, ${outU * outU * 0.96})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
+    }
+
     function renderOverlayEffects() {
       renderFlyingProps();
 
@@ -7978,10 +10200,46 @@
       renderSmartCursorTooltip();
       renderBellyInventoryOverlay();
       renderBlackHoleMenuOverlay();
+
+      // Płynne ściemnienie i dynamiczny ekran podróży po pożegnaniu z Babcią, Klaunem i Mamutem
+      if (gameState.scene === "krater" && gameState.krater.farewellFadeAlpha > 0.01) {
+        const kr = gameState.krater;
+        ctx.save();
+        ctx.fillStyle = `rgba(7, 16, 34, ${kr.farewellFadeAlpha})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        if (kr.farewellCardAlpha > 0.02) {
+          ctx.globalAlpha = kr.farewellCardAlpha;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(WORLD_W / 2 - 330, WORLD_H / 2 - 74, 660, 148, 22);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#fde047";
+          ctx.font = "800 26px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🚂 PODRÓŻ POCIĄGIEM NAD JEZIORO BAJKAŁ", WORLD_W / 2, WORLD_H / 2 - 20);
+
+          ctx.fillStyle = "#bae6fd";
+          ctx.font = "600 17px Inter, sans-serif";
+          ctx.fillText("Następny przystanek: Tajemnicza Kręcona Wieża na klifie ▸", WORLD_W / 2, WORLD_H / 2 + 24);
+        }
+        ctx.restore();
+      }
+
       renderDevOverlayOnCanvas();
     }
 
     function renderGame() {
+      if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
+        renderBaikalTrainCutscene();
+        renderDevOverlayOnCanvas();
+        return;
+      }
+
       ctx.save();
       if (gameState.cameraShake > 0.2) {
         const sx = (Math.random() - 0.5) * gameState.cameraShake;
@@ -8020,6 +10278,8 @@
       }
       if (gameState.scene === "osada" && gameState.osada.stage === "talking") {
         showOsadaDialogStep(gameState.osada.dialogIndex + 1);
+      } else if (gameState.scene === "krater" && gameState.krater.babciaDialogActive) {
+        showBabciaDialogStep(gameState.krater.babciaDialogIndex + 1);
       }
     }
 
@@ -8061,6 +10321,17 @@
           handleBellyInventoryClick(x, y);
         } else {
           closeBellyInventory(false);
+        }
+        return;
+      }
+
+      // Gdy trwa finałowa rozmowa z Babcią o podróży nad Bajkał, kliknięcie na scenę przechodzi dalej
+      if (gameState.scene === "krater" && gameState.krater.babciaDialogActive) {
+        if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+          gameState.speech.shownChars = gameState.speech.fullText.length;
+          document.getElementById("dialogText").textContent = gameState.speech.fullText;
+        } else {
+          showBabciaDialogStep(gameState.krater.babciaDialogIndex + 1);
         }
         return;
       }
@@ -8257,6 +10528,36 @@
           p.targetX = Math.max(150, Math.min(1120, x));
           p.targetFeetY = Math.max(545, Math.min(675, y));
         }
+      } else if (sc === "bajkal") {
+        const bk = gameState.bajkal;
+        if (inBox(x, y, 20, 315, 120, 135)) {
+          p.targetX = 165; p.targetFeetY = 635;
+          bk.pendingAction = "exit_left";
+          return;
+        }
+        if (inBox(x, y, 112, 300, 118, 270)) {
+          p.targetX = 245; p.targetFeetY = 635;
+          bk.pendingAction = "train_signpost";
+          return;
+        }
+        if (inBox(x, y, 420, 355, 320, 165)) {
+          p.targetX = 565; p.targetFeetY = 605;
+          bk.pendingAction = "frozen_lake";
+          return;
+        }
+        if (inBox(x, y, 785, 312, 62, 82)) {
+          p.targetX = 775; p.targetFeetY = 612;
+          bk.pendingAction = "tower_lantern";
+          return;
+        }
+        if (inBox(x, y, 848, 308, 132, 192)) {
+          p.targetX = 835; p.targetFeetY = 610;
+          bk.pendingAction = "tower_door";
+          return;
+        }
+        bk.pendingAction = null;
+        p.targetX = Math.max(145, Math.min(1110, x));
+        p.targetFeetY = Math.max(560, Math.min(678, y));
       }
     }
 
@@ -8315,7 +10616,9 @@
 
     window.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (isBlackHoleMenuActive()) {
+        if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
+          skipBaikalTrainCutscene();
+        } else if (isBlackHoleMenuActive()) {
           closeBlackHoleMenu();
         } else if (isBellyInventoryActive()) {
           closeBellyInventory(false);
