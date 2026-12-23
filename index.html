@@ -418,11 +418,14 @@
 
     // Rejestr i hooki zdarzeń dźwiękowych dla sekwencji w 3. Kraterze (gotowe do podpięcia audio bez naruszania ciszy SFX)
     const SCENE_SFX_HOOKS = {
-      pickaxe_clang:   "Brzdęk kilofa o kamień",
-      mammoth_trumpet: "Trąbnięcie mamuta",
-      clown_greet:     "Radosne powitanie Klauna",
-      clown_boing:     "Sprężyste 'boing' podczas skoków Klauna",
-      pocket_stretch:  "Dźwięk rozciąganej kieszeni/tkaniny"
+      pickaxe_clang:      "Brzdęk kilofa o kamień",
+      mammoth_trumpet:    "Trąbnięcie mamuta",
+      clown_greet:        "Radosne powitanie Klauna",
+      clown_boing:        "Sprężyste 'boing' podczas skoków Klauna",
+      pocket_stretch:     "Dźwięk rozciąganej kieszeni/tkaniny",
+      magic_nail_sparkle: "Magiczny blask i dźwięk Paznokietka Babci",
+      panther_shock:      "Kreskówkowy szok i déjà vu Pantery",
+      new_objective:      "Odkrycie nowego celu — Wieża nad Bajkałem"
     };
     window.__SFX_HOOK_LOG__ = [];
     function triggerSceneSfxHook(hookName, detail = {}) {
@@ -803,6 +806,22 @@
       pdaOpen: false,
       pdaTab: "quests",
       cameraShake: 0,
+      cameraZoom: 1.0,
+      cameraTargetZoom: 1.0,
+      cameraFocusX: WORLD_W / 2,
+      cameraFocusY: WORLD_H / 2,
+      cameraTargetFocusX: WORLD_W / 2,
+      cameraTargetFocusY: WORLD_H / 2,
+      currentObjective: "",
+      bannerToast: {
+        active: false,
+        title: "",
+        subtitle: "",
+        icon: "",
+        theme: "gold",
+        timer: 0,
+        maxTimer: 4.8
+      },
       inventory: [
         {
           id: "black_hole",
@@ -932,6 +951,9 @@
 
       krater: {
         hasMeteorite: false,
+        hasBabciaNail: false,
+        baikalRevealed: false,
+        inCirclePositions: false,
         triedPickaxe: false,
         digStage: "idle",
         digTimer: 0,
@@ -964,8 +986,21 @@
         pocketBulge: 0,
         pantherGreetBounce: 0,
         pantherResignPhase: 0,
+        pantherShockLevel: 0,
+        pantherShockJump: 0,
+        pantherSalute: 0,
         pantherPoseRow: -1,
         pantherPoseCol: -1,
+        babciaPatAlpha: 0,
+        babciaShoulderHandAlpha: 0,
+        goldenNail: {
+          visible: false,
+          x: 905,
+          y: 488,
+          scale: 1,
+          glow: 0,
+          t: 0
+        },
         meteorFreed: false,
         clownPermanent: false,
         clown: {
@@ -988,6 +1023,8 @@
           motionLines: 0,
           effort: 0,
           waveArm: 0,
+          pointArm: 0,
+          wipeForehead: 0,
           scratchBeard: 0,
           blink: 0,
           laugh: 0
@@ -1001,7 +1038,13 @@
           nailDropped: false,
           fallingNail: null,
           pileCount: 0,
-          pilePulse: 0
+          pilePulse: 0,
+          overrideCol: -1,
+          overrideRow: -1,
+          overrideLean: 0,
+          overrideScaleX: 1,
+          overrideScaleY: 1,
+          overrideDy: 0
         }
       },
 
@@ -1209,9 +1252,9 @@
         }
       }
 
-      // Gdy Babcia mówi w dialogu lub trwa duża scenka w Kraterze, spokojnie wstrzymaj cykl cięcia
+      // Gdy Babcia mówi w dialogu, trwa duża scenka w Kraterze, lub ekipa stoi już w kręgu po scence — wstrzymaj cykl cięcia
       const isBabciaTalking = gameState.speech.timer > 0 && (gameState.speech.speaker === "Babcia" || gameState.speech.speaker === "Badacz");
-      if (isBabciaTalking || isAnyCinematicPlaying()) return;
+      if (isBabciaTalking || isAnyCinematicPlaying() || gameState.krater.baikalRevealed) return;
 
       const slowScale = Math.max(0.55, Math.min(1.6, CHAR_ANIM_SPEED / 0.4));
       if (bab.phase === "idle") {
@@ -1734,12 +1777,21 @@
             : "Nadal ciepły i twardy jak stal! Sama siła moich łap tu nie wystarczy..."
         });
         list.push({ id: "nail_pile", x: 794, y: 578, w: 88, h: 54, label: "Stos obciętych paznokci", type: "look", look: "Solidna górka obciętych paznokci — Babcia pracuje nad tym z godną podziwu cierpliwością!" });
-        list.push({ id: "npc_researcher", x: 880, y: 385, w: 150, h: 240, label: "Babcia", type: "talk", look: "Babcia siedzi na pniu i w całkowitym spokoju obcina paznokcie. Na pewno dobrze zna okolicę krateru!" });
+        list.push({
+          id: "npc_researcher", x: 880, y: 385, w: 150, h: 240, label: "Babcia", type: "talk",
+          look: gameState.krater.baikalRevealed
+            ? "Babcia z uśmiechem rozmawia w kręgu z Klaunem i Mamutem — przekazała mi swój magiczny Paznokietek i wskazała drogę nad Bajkał!"
+            : "Babcia siedzi na pniu i w całkowitym spokoju obcina paznokcie. Na pewno dobrze zna okolicę krateru!"
+        });
         if (gameState.krater.mammothPermanent && gameState.krater.mammothVisible) {
-          list.push({ id: "npc_krater_mammoth", x: 135, y: 415, w: 215, h: 220, label: "Mamut z kilofem", type: "talk", look: "Nasz potężny, krępy Mamut pomocnik — trzyma trąbą kilof, kołysze się z nogi na nogę i pilnuje krateru!" });
+          const mx = Math.round(gameState.krater.mammothX - 108);
+          const my = Math.round(gameState.krater.mammothY - 210);
+          list.push({ id: "npc_krater_mammoth", x: mx, y: my, w: 215, h: 220, label: "Mamut z kilofem", type: "talk", look: "Nasz potężny, krępy Mamut pomocnik — trzyma trąbą kilof, kołysze się z nogi na nogę i żywo uczestniczy w rozmowie!" });
         }
         if (gameState.krater.clownPermanent && gameState.krater.clown.visible) {
-          list.push({ id: "npc_krater_clown", x: 605, y: 385, w: 185, h: 250, label: "Klaun", type: "talk", look: "Nasz solidny przyjaciel Klaun odpoczywa z uśmiechem po upychaniu meteorytu — poprawia różową obręcz i drapie się po długiej brodzie!" });
+          const cx = Math.round(gameState.krater.clown.x - 92);
+          const cy = Math.round(gameState.krater.clown.feetY - 240);
+          list.push({ id: "npc_krater_clown", x: cx, y: cy, w: 185, h: 250, label: "Klaun", type: "talk", look: "Nasz solidny przyjaciel Klaun rozmawia z Babcią i Mamutem — kołysze się na wielkich butach, poprawia różową obręcz i drapie po brodzie!" });
         }
       } else if (sc === "osada") {
         const os = gameState.osada;
@@ -2417,7 +2469,9 @@
           { done: gameState.jakuck.hasCompass,   text: "Zdobądź zwariowany kompas od Przewodnika w Jakucku" },
           { done: gameState.osada.hasPickaxe,    text: "Zabierz solidny kilof z 4. Osady" },
           { done: gameState.osada.inPocket,      text: "Wyciągnij Mamuta z zaspy i schowaj go do kieszeni" },
-          { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta w 3. Kraterze i złap go!" }
+          { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta i Klauna w 3. Kraterze!" },
+          { done: gameState.krater.hasBabciaNail, text: "Porozmawiaj z Babcią i odbierz magiczny Paznokietek Babci" },
+          { done: false, text: gameState.krater.baikalRevealed ? "NOWY CEL: Udaj się nad Bajkał i odszukaj tajemniczą wieżę." : "Odkryj wskazówkę prowadzącą do kolejnej zagadki" }
         ];
         box.innerHTML = tasks.map(t => `
           <div class="flex items-center gap-2.5 bg-slate-900/80 border ${t.done ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-700 text-slate-200'} rounded-xl px-3 py-2">
@@ -3141,6 +3195,17 @@
       goToScene("osada");
     }
 
+    function showBannerToast(icon, title, subtitle, theme = "gold", duration = 4.8) {
+      const bt = gameState.bannerToast;
+      bt.active = true;
+      bt.icon = icon;
+      bt.title = title;
+      bt.subtitle = subtitle;
+      bt.theme = theme;
+      bt.timer = duration;
+      bt.maxTimer = duration;
+    }
+
     function resetKraterCutsceneVisuals(clearPermanent = false) {
       const kr = gameState.krater;
       kr.digStage = "idle";
@@ -3153,11 +3218,34 @@
       kr.pocketBulge = 0;
       kr.pantherGreetBounce = 0;
       kr.pantherResignPhase = 0;
+      kr.pantherShockLevel = 0;
+      kr.pantherShockJump = 0;
+      kr.pantherSalute = 0;
       kr.pantherPoseRow = -1;
       kr.pantherPoseCol = -1;
+      kr.babciaPatAlpha = 0;
+      kr.babciaShoulderHandAlpha = 0;
+      kr.goldenNail.visible = false;
+      kr.goldenNail.glow = 0;
       kr.pickaxeOnGround = false;
       kr.pickaxeTossY = 0;
       kr.pickaxeTossRot = 0;
+
+      gameState.cameraZoom = 1.0;
+      gameState.cameraTargetZoom = 1.0;
+      gameState.cameraFocusX = WORLD_W / 2;
+      gameState.cameraFocusY = WORLD_H / 2;
+      gameState.cameraTargetFocusX = WORLD_W / 2;
+      gameState.cameraTargetFocusY = WORLD_H / 2;
+
+      if (kr.babcia) {
+        kr.babcia.overrideCol = -1;
+        kr.babcia.overrideRow = -1;
+        kr.babcia.overrideLean = 0;
+        kr.babcia.overrideScaleX = 1;
+        kr.babcia.overrideScaleY = 1;
+        kr.babcia.overrideDy = 0;
+      }
 
       if (clearPermanent || !kr.hasMeteorite) {
         kr.meteorFreed = false;
@@ -3165,23 +3253,33 @@
         kr.mammothVisible = false;
         kr.clownPermanent = false;
         kr.clown.visible = false;
+        kr.inCirclePositions = false;
       } else {
-        // Po zakończeniu akcji Mamut i Klaun ZOSTAJĄ NA EKRANIE NA STAŁE w swoich cyklach IDLE!
+        // Po zakończeniu akcji Mamut, Klaun i Babcia ZOSTAJĄ NA EKRANIE NA STAŁE w żywych cyklach IDLE!
         kr.meteorFreed = true;
         kr.mammothPermanent = true;
         kr.mammothVisible = true;
-        kr.mammothX = 242;
-        kr.mammothY = 626;
         kr.mammothScale = 1.0;
         kr.mammothFlipX = true;
         kr.mammothCol = 0;
         kr.mammothRow = 1;
         kr.clownPermanent = true;
         kr.clown.visible = true;
-        kr.clown.poseCol = 0;
-        kr.clown.x = 695;
-        kr.clown.feetY = 626;
-        kr.clown.flipX = false;
+        if (kr.inCirclePositions || kr.baikalRevealed) {
+          kr.mammothX = 505;
+          kr.mammothY = 634;
+          kr.clown.poseCol = 1;
+          kr.clown.x = 678;
+          kr.clown.feetY = 604;
+          kr.clown.flipX = true;
+        } else {
+          kr.mammothX = 242;
+          kr.mammothY = 626;
+          kr.clown.poseCol = 0;
+          kr.clown.x = 635;
+          kr.clown.feetY = 626;
+          kr.clown.flipX = false;
+        }
       }
       kr.clown.dy = 0;
       kr.clown.scaleX = 1;
@@ -3196,6 +3294,8 @@
       kr.clown.motionLines = 0;
       kr.clown.effort = 0;
       kr.clown.waveArm = 0;
+      kr.clown.pointArm = 0;
+      kr.clown.wipeForehead = 0;
       kr.clown.scratchBeard = 0;
       kr.clown.blink = 0;
       kr.clown.laugh = 0;
@@ -3204,10 +3304,16 @@
     function replayKraterSequence() {
       const kr = gameState.krater;
       kr.hasMeteorite = false;
+      kr.hasBabciaNail = false;
+      kr.baikalRevealed = false;
+      kr.inCirclePositions = false;
       kr.triedPickaxe = false;
       kr.pendingAction = null;
+      gameState.currentObjective = "";
+      gameState.bannerToast.active = false;
       resetKraterCutsceneVisuals(true);
       removeItem("meteorite");
+      removeItem("babcia_nail");
       goToScene("krater");
     }
 
@@ -3276,8 +3382,11 @@
       } else if (sceneKey === "krater") {
         p.x = 220; p.targetX = 220; p.feetY = 640; p.targetFeetY = 640; p.facingLeft = false;
         gameState.krater.pendingAction = null;
-        if (gameState.krater.hasMeteorite) {
-          say("Różowa Pantera", "Odłamek meteorytu wpadł prosto do mojego brzucha i jest już w kieszeni! Ekspedycja zakończona sukcesem!");
+        if (gameState.krater.baikalRevealed) {
+          p.x = 796; p.targetX = 796; p.feetY = 648; p.targetFeetY = 648; p.facingLeft = false;
+          say("Różowa Pantera", "Mam meteoryt i magiczny Paznokietek Babci! Nowy cel: ruszamy nad Bajkał odszukać tajemniczą wieżę!");
+        } else if (gameState.krater.hasMeteorite) {
+          say("Różowa Pantera", "Odłamek meteorytu wpadł prosto do mojego brzucha i jest już w kieszeni! Porozmawiajmy z Babcią!");
         } else if (gameState.osada.hasPickaxe && gameState.osada.inPocket) {
           if (gameState.krater.triedPickaxe) {
             say("Różowa Pantera", "Sam nie mam tyle siły! Wybierz 🦣 Mamuta z Kieszeni u góry i kliknij w meteoryt, żeby przekazać mu kilof!");
@@ -3339,6 +3448,20 @@
       gameState.time += dt;
       if (gameState.cameraShake > 0) {
         gameState.cameraShake = Math.max(0, gameState.cameraShake - dt * 28);
+      }
+
+      // Płynna interpolacja przybliżenia i oddalenia kamery
+      const camLerp = Math.min(1, dt * 2.4);
+      gameState.cameraZoom += (gameState.cameraTargetZoom - gameState.cameraZoom) * camLerp;
+      gameState.cameraFocusX += (gameState.cameraTargetFocusX - gameState.cameraFocusX) * camLerp;
+      gameState.cameraFocusY += (gameState.cameraTargetFocusY - gameState.cameraFocusY) * camLerp;
+
+      if (gameState.bannerToast.active) {
+        gameState.bannerToast.timer -= dt;
+        if (gameState.bannerToast.timer <= 0) {
+          gameState.bannerToast.active = false;
+          gameState.bannerToast.timer = 0;
+        }
       }
 
       const p = gameState.pantera;
@@ -3780,81 +3903,144 @@
         const clownStandY = p.feetY + 8;
         const MAMMOTH_IDLE_X = 242;
         const MAMMOTH_IDLE_Y = 626;
-        const CLOWN_IDLE_X = 695;
+        const CLOWN_IDLE_X = 635;
         const CLOWN_IDLE_Y = 626;
+        const MAMMOTH_CIRCLE_X = 505;
+        const MAMMOTH_CIRCLE_Y = 634;
+        const CLOWN_CIRCLE_X = 678;
+        const CLOWN_CIRCLE_Y = 604;
+        const PANTHER_BABCIA_X = 846;
+        const PANTHER_BABCIA_Y = 640;
+        const PANTHER_CIRCLE_X = 826;
+        const PANTHER_CIRCLE_Y = 644;
 
         updateBabciaNailClipping(dt);
 
-        // Stałe, żywe, zapętlone animacje IDLE dla Mamuta (lewa strona) i Klauna (prawa strona) — NIGDY nie znikają!
-        if (kr.mammothPermanent && kr.mammothVisible) {
-          const mt = gameState.time * Math.max(0.55, CHAR_ANIM_SPEED * 1.8);
+        const isMammothCutsceneControlled = (kr.digStage === "circle_gather" || kr.digStage === "baikal_mammoth_trumpet");
+        const isClownCutsceneControlled = (kr.digStage === "clown_wipe" || kr.digStage === "circle_gather" || kr.digStage === "baikal_hint_clown");
+
+        // Stałe, żywe, zapętlone animacje IDLE dla Mamuta — NIGDY nie znika!
+        if (kr.mammothPermanent && kr.mammothVisible && !isMammothCutsceneControlled) {
+          const mt = gameState.time * Math.max(0.58, CHAR_ANIM_SPEED * 1.9);
           const mCycle = mt % 8.4;
-          kr.mammothX = MAMMOTH_IDLE_X;
-          kr.mammothY = MAMMOTH_IDLE_Y;
+          const inCircle = kr.inCirclePositions || kr.baikalRevealed;
+          kr.mammothX = inCircle ? MAMMOTH_CIRCLE_X : MAMMOTH_IDLE_X;
+          kr.mammothY = inCircle ? MAMMOTH_CIRCLE_Y : MAMMOTH_IDLE_Y;
           kr.mammothScale = 1.0;
           kr.mammothFlipX = true;
-          kr.mammothDy = -Math.abs(Math.sin(mt * 1.4)) * 2.5;
-          kr.mammothLean = Math.sin(mt * 1.4) * 0.025;
-          kr.mammothScaleY = 1 + Math.sin(mt * 2.8) * 0.022;
-          kr.mammothScaleX = 1 - Math.sin(mt * 2.8) * 0.015;
-          if (mCycle < 4.6) {
+          kr.mammothDy = -Math.abs(Math.sin(mt * 1.5)) * (inCircle ? 3.2 : 2.5);
+          kr.mammothLean = Math.sin(mt * 1.5) * (inCircle ? 0.032 : 0.025);
+          kr.mammothScaleY = 1 + Math.sin(mt * 2.9) * 0.026;
+          kr.mammothScaleX = 1 - Math.sin(mt * 2.9) * 0.017;
+          if (kr.digStage === "panther_shock") {
+            kr.mammothRow = 0; kr.mammothCol = 3; // Z uwagą patrzy na zszokowaną Panterę
+            kr.mammothLean = 0.045;
+          } else if (mCycle < 3.6) {
             kr.mammothRow = 1; kr.mammothCol = 0; // Trzyma kilof trąbą, kołysze się z nogi na nogę
-          } else if (mCycle < 6.4) {
-            kr.mammothRow = 1; kr.mammothCol = 3; // Z dumą unosi kilof i uśmiecha się
+          } else if (mCycle < 5.8) {
+            kr.mammothRow = 1; kr.mammothCol = 3; // Z dumą unosi kilof i uśmiecha się w rozmowie
           } else {
-            kr.mammothRow = 0; kr.mammothCol = 2; // Unosi trąbę, wącha syberyjskie powietrze
+            kr.mammothRow = 0; kr.mammothCol = 2; // Unosi trąbę, kiwa głową w kręgu
           }
         }
 
-        if (kr.clownPermanent && kr.clown.visible) {
-          const ct = gameState.time * Math.max(0.55, CHAR_ANIM_SPEED * 1.8);
-          const cCycle = ct % 9.0;
-          const rock = Math.sin(ct * 1.9);
-          kr.clown.x = CLOWN_IDLE_X;
-          kr.clown.feetY = CLOWN_IDLE_Y;
-          kr.clown.flipX = false;
-          kr.clown.dy = -Math.abs(rock) * 2.2;
-          kr.clown.rotation = rock * 0.024;
-          kr.clown.scaleY = 1 + Math.sin(ct * 3.1) * 0.02;
-          kr.clown.scaleX = 1 - Math.sin(ct * 3.1) * 0.014;
-          kr.clown.leftShoeLift = Math.max(0, rock) * 4.5;
-          kr.clown.rightShoeLift = Math.max(0, -rock) * 4.5;
+        // Stałe, żywe, zapętlone animacje IDLE dla Klauna — NIGDY nie znika!
+        if (kr.clownPermanent && kr.clown.visible && !isClownCutsceneControlled) {
+          const ct = gameState.time * Math.max(0.58, CHAR_ANIM_SPEED * 1.9);
+          const cCycle = ct % 9.6;
+          const rock = Math.sin(ct * 2.0);
+          const inCircle = kr.inCirclePositions || kr.baikalRevealed;
+          const watchingBabcia = (
+            kr.digStage === "walk_to_babcia" ||
+            kr.digStage === "babcia_talk_1" ||
+            kr.digStage === "babcia_talk_2" ||
+            kr.digStage === "babcia_give_nail"
+          );
+          kr.clown.x = inCircle ? CLOWN_CIRCLE_X : CLOWN_IDLE_X;
+          kr.clown.feetY = inCircle ? CLOWN_CIRCLE_Y : CLOWN_IDLE_Y;
+          kr.clown.flipX = inCircle || watchingBabcia;
+          kr.clown.dy = -Math.abs(rock) * 2.6;
+          kr.clown.rotation = rock * 0.028;
+          kr.clown.scaleY = 1 + Math.sin(ct * 3.1) * 0.024;
+          kr.clown.scaleX = 1 - Math.sin(ct * 3.1) * 0.016;
+          kr.clown.leftShoeLift = Math.max(0, rock) * 4.8;
+          kr.clown.rightShoeLift = Math.max(0, -rock) * 4.8;
           kr.clown.motionLines = 0;
           kr.clown.effort = 0;
-          kr.clown.waveArm = 0;
+          kr.clown.pointArm = 0;
+          kr.clown.wipeForehead = 0;
           kr.clown.shoeKick = 0;
-          // Okresowe mruganie powiekami co ~3.4 s
           const blinkPhase = (gameState.time % 3.4);
           kr.clown.blink = (blinkPhase > 3.22) ? 1 : 0;
 
-          if (cCycle < 3.6) {
-            kr.clown.poseCol = 0; // PRZÓD: sapie z uśmiechem, kołysze się na wielkich butach
-            kr.clown.hoopBounce = Math.sin(ct * 2.2) * 0.25;
-            kr.clown.hoopTilt = rock * 0.03;
-            kr.clown.beardFlutter = Math.sin(ct * 1.8) * 0.18;
+          if (kr.digStage === "panther_shock") {
+            kr.clown.poseCol = 1;
+            kr.clown.waveArm = 0.25;
+            kr.clown.hoopBounce = 0.25;
+            kr.clown.hoopTilt = 0.04;
+            kr.clown.beardFlutter = 0.35;
             kr.clown.scratchBeard = 0;
-            kr.clown.laugh = 0.25;
-          } else if (cCycle < 5.6) {
-            kr.clown.poseCol = 1; // 3/4 PRZÓD: poprawia różowy pas/obręcz z uśmiechem
-            kr.clown.hoopBounce = Math.sin((cCycle - 3.6) * 4.8) * 0.95;
-            kr.clown.hoopTilt = Math.sin((cCycle - 3.6) * 4.8) * 0.09;
-            kr.clown.beardFlutter = 0.2;
+            kr.clown.laugh = 0;
+          } else if (cCycle < 2.8) {
+            kr.clown.poseCol = inCircle ? 1 : 0; // Rozmawia i gestykuluje w kręgu
+            kr.clown.waveArm = inCircle ? (0.45 + Math.sin(ct * 3.2) * 0.35) : 0;
+            kr.clown.hoopBounce = Math.sin(ct * 2.4) * 0.35;
+            kr.clown.hoopTilt = rock * 0.035;
+            kr.clown.beardFlutter = Math.sin(ct * 2.0) * 0.24;
+            kr.clown.scratchBeard = 0;
+            kr.clown.laugh = 0.55;
+          } else if (cCycle < 5.0) {
+            kr.clown.poseCol = 1; // Poprawia różowy pas/obręcz z uśmiechem
+            kr.clown.waveArm = 0;
+            kr.clown.hoopBounce = Math.sin((cCycle - 2.8) * 4.8) * 0.95;
+            kr.clown.hoopTilt = Math.sin((cCycle - 2.8) * 4.8) * 0.09;
+            kr.clown.beardFlutter = 0.22;
             kr.clown.scratchBeard = 0;
             kr.clown.laugh = 0.7;
-          } else if (cCycle < 7.4) {
-            kr.clown.poseCol = 0; // PRZÓD: drapie się po długiej białej brodzie
+          } else if (cCycle < 7.2) {
+            kr.clown.poseCol = 0; // Drapie się po długiej białej brodzie
+            kr.clown.waveArm = 0;
             kr.clown.hoopBounce = 0.15;
             kr.clown.hoopTilt = 0;
-            kr.clown.beardFlutter = Math.sin((cCycle - 5.6) * 9.0) * 0.8;
+            kr.clown.beardFlutter = Math.sin((cCycle - 5.0) * 9.0) * 0.8;
             kr.clown.scratchBeard = 1;
             kr.clown.laugh = 0.4;
           } else {
-            kr.clown.poseCol = 1; // 3/4 PRZÓD: spogląda spokojnie na Panterę
-            kr.clown.hoopBounce = Math.sin(ct * 2.0) * 0.2;
-            kr.clown.hoopTilt = rock * 0.02;
-            kr.clown.beardFlutter = 0.15;
+            kr.clown.poseCol = 1; // Śmieje się i kiwa głową z Babcią i Mamutem
+            kr.clown.waveArm = 0;
+            kr.clown.hoopBounce = Math.sin(ct * 2.2) * 0.3;
+            kr.clown.hoopTilt = rock * 0.025;
+            kr.clown.beardFlutter = 0.2;
             kr.clown.scratchBeard = 0;
-            kr.clown.laugh = 0.3;
+            kr.clown.laugh = 0.6;
+          }
+        }
+
+        // Stała, żywa animacja IDLE dla Babci w stanie końcowym (rozmawia, gestykuluje, oddycha w kręgu z ekipą!)
+        if (kr.digStage === "idle" && kr.babcia) {
+          if (kr.baikalRevealed) {
+            const bt = gameState.time * Math.max(0.55, CHAR_ANIM_SPEED * 1.75);
+            const bCycle = bt % 9.2;
+            kr.babcia.overrideScaleY = 1 + Math.sin(bt * 2.5) * 0.022;
+            kr.babcia.overrideScaleX = 1 - Math.sin(bt * 2.5) * 0.012;
+            kr.babcia.overrideLean = -0.015 + Math.sin(bt * 1.7) * 0.024;
+            kr.babcia.overrideDy = -Math.abs(Math.sin(bt * 1.7)) * 1.8;
+            if (bCycle < 3.0) {
+              kr.babcia.overrideCol = 1; kr.babcia.overrideRow = 1; // Ciepły uśmiech w rozmowie
+            } else if (bCycle < 5.6) {
+              kr.babcia.overrideCol = 1; kr.babcia.overrideRow = 0; // Żywa pogawędka z Klaunem i Mamutem
+            } else if (bCycle < 7.6) {
+              kr.babcia.overrideCol = 2; kr.babcia.overrideRow = 1; // Przyjazna gestykulacja obiema dłońmi
+            } else {
+              kr.babcia.overrideCol = 3; kr.babcia.overrideRow = 1; // Wskazywanie kierunku na Bajkał
+            }
+          } else {
+            kr.babcia.overrideCol = -1;
+            kr.babcia.overrideRow = -1;
+            kr.babcia.overrideLean = 0;
+            kr.babcia.overrideScaleX = 1;
+            kr.babcia.overrideScaleY = 1;
+            kr.babcia.overrideDy = 0;
           }
         }
 
@@ -3870,7 +4056,7 @@
             p.facingLeft = false;
             clearSelectedItem();
             if (kr.hasMeteorite) {
-              say("Różowa Pantera", "Meteoryt siedzi już bezpiecznie w mojej kieszeni — a Mamut z Klaunem trzymają tu straż!");
+              say("Różowa Pantera", "Meteoryt i magiczny Paznokietek Babci siedzą już bezpiecznie w mojej kieszeni — czas ruszać nad Bajkał!");
             } else if (!gameState.osada.hasPickaxe) {
               say("Różowa Pantera", "Ten meteoryt siedzi głęboko w zamarzniętej ziemi! Gołymi łapami go nie ruszę — przydałby się kilof z 4. Osady po prawej.");
             } else {
@@ -3882,18 +4068,30 @@
               say("Różowa Pantera", "Mam solidny kilof! Raz, dwa i wydobędę ten kosmiczny głaz!");
             }
           } else if (act === "npc_krater_mammoth") {
-            p.facingLeft = true;
-            say("Mamut", "TRUUUU! Pilnuję kilofa i podziwiam widoki — gdybyś potrzebował jeszcze coś wykopać, jestem tu cały czas!");
+            p.facingLeft = p.x > kr.mammothX;
+            if (kr.baikalRevealed) {
+              say("Mamut", "TRUUUU! Powodzenia przy wieży nad Bajkałem, Pantero! Popilnuję tu krateru i pogadam jeszcze z Babcią i Klaunem!");
+            } else {
+              say("Mamut", "TRUUUU! Pilnuję kilofa i podziwiam widoki — gdybyś potrzebował jeszcze coś wykopać, jestem tu cały czas!");
+            }
           } else if (act === "npc_krater_clown") {
-            p.facingLeft = false;
-            say("Klaun", "Hehe, dobra robota z tym kamyczkiem! Postoję tu jeszcze chwilkę, rozprostuję buty i poprawię pas!");
+            p.facingLeft = p.x > kr.clown.x;
+            if (kr.baikalRevealed) {
+              say("Klaun", "Haha! Z Paznokietkiem Babci wieża nad Bajkałem nie ma przed tobą żadnych tajemnic! Posiedzimy tu jeszcze z Babcią i Mamutem!");
+            } else {
+              say("Klaun", "Hehe, dobra robota z tym kamyczkiem! Postoję tu jeszcze chwilkę, rozprostuję buty i poprawię pas!");
+            }
           } else if (act === "nail_pile") {
             p.facingLeft = false;
-            say("Różowa Pantera", "Imponująca sterta obciętych paznokci... Babcia ewidentnie poświęca temu zajęciu całe popołudnia — bez żadnego pośpiechu!");
+            say("Różowa Pantera", kr.hasBabciaNail
+              ? "Imponująca sterta obciętych paznokci... a najcenniejszy, złocisty Paznokietek Babci mam już w kieszeni!"
+              : "Imponująca sterta obciętych paznokci... Babcia ewidentnie poświęca temu zajęciu całe popołudnia — bez żadnego pośpiechu!");
           } else if (act === "npc_researcher") {
             p.facingLeft = false;
-            if (kr.hasMeteorite) {
-              say("Babcia", "Widziałam to na własne oczy!! Najpierw ten mały Mamut wyważył meteoryt ze skały, a potem Klaun wskoczył na niego i wepchnął cały głaz do Twojej kieszeni!");
+            if (kr.baikalRevealed) {
+              say("Babcia", "Ruszaj nad Bajkał, mój drogi! Złocisty Paznokietek w twojej kieszeni przetnie absolutnie wszystko, co stanie ci na drodze do tajemniczej wieży!");
+            } else if (kr.hasMeteorite) {
+              say("Babcia", "Widziałam to na własne oczy!! Najpierw ten Mamut wyważył meteoryt ze skały, a potem Klaun wepchnął cały głaz do Twojej kieszeni!");
             } else {
               say("Babcia", "Cii, nie przeszkadzaj, bo mi się paznokieć krzywo obetnie... Chcesz zapytać o ten kamień w kraterze?", false, [
                 {
@@ -4551,7 +4749,7 @@
             }
 
             if (kr.digTimer >= 8.25) {
-              kr.digStage = "clown_celebrate";
+              kr.digStage = "clown_wipe";
               kr.digTimer = 0;
               kr.digBurstMask = 0;
               kr.bellyOpenAlpha = 0;
@@ -4561,49 +4759,575 @@
               kr.clown.feetY = CLOWN_IDLE_Y;
               kr.clown.dy = 0;
               kr.clown.poseCol = 0;
+              kr.clown.flipX = false;
+              kr.clown.wipeForehead = 1.0;
               spawnSnowBurst(CLOWN_IDLE_X, CLOWN_IDLE_Y, 14, 0.55);
-              say("Klaun", "Hahaha! No i po robocie! Odsapnę tu chwilkę z Mamutem — świetna z nas ekipa!");
+              spawnFloatingText("UFF!!", CLOWN_IDLE_X, CLOWN_IDLE_Y - 255 * depthF, "#bae6fd", 28, 1.1);
+              say("Klaun", "Uff! Ale się namachałem! Odpocznę tu sobie chwilkę — świetna z nas ekipa!");
             }
           }
-        } else if (kr.digStage === "clown_celebrate") {
-          // ETAP 5: Finał — NIKT NIE ZNIKA! Pantera idzie na środek (490, 625) i dziękuje ekipie, oddając sterowanie graczowi
+        } else if (kr.digStage === "clown_wipe") {
+          // Finał ETAPU 1: Klaun ociera pot z czoła i przechodzi w stałą animację idle po prawej (ZOSTAJE NA EKRANIE!)
           kr.digTimer += dt;
-          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.2);
-          const centerTargetX = 490;
-          const centerTargetY = 625;
+          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.0);
+          kr.clown.x = CLOWN_IDLE_X;
+          kr.clown.feetY = CLOWN_IDLE_Y;
+          kr.clown.poseCol = 0;
+          kr.clown.flipX = false;
+          kr.clown.wipeForehead = Math.sin(Math.min(1, kr.digTimer / 1.55) * Math.PI);
+          kr.clown.scaleY = 1 + Math.sin(kr.digTimer * 5.0) * 0.025;
+          kr.clown.hoopBounce = Math.sin(kr.digTimer * 4.0) * 0.35;
+          kr.pantherPoseRow = 2; kr.pantherPoseCol = 0;
 
-          if (kr.digTimer < 1.35) {
-            const wu = kr.digTimer / 1.35;
-            const we = wu * wu * (3 - 2 * wu);
-            p.x = m.pantherX + (centerTargetX - m.pantherX) * we;
-            p.feetY = m.pantherFeetY + (centerTargetY - m.pantherFeetY) * we;
+          if (kr.digTimer >= 1.75) {
+            kr.clown.wipeForehead = 0;
+            kr.digStage = "walk_to_babcia";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherPoseRow = 1;
+            kr.pantherPoseCol = 0;
+            if (kr.babcia) {
+              kr.babcia.phase = "idle";
+              kr.babcia.fallingNail = null;
+            }
+          }
+        } else if (kr.digStage === "walk_to_babcia") {
+          // ETAP 2A: Pantera podchodzi klatka po klatce bezpośrednio do obecnej już na scenie Babci (955, 615)
+          kr.digTimer += dt;
+          const walkDur = 1.95;
+          const wu = Math.min(1, kr.digTimer / walkDur);
+          const we = wu * wu * (3 - 2 * wu);
+          p.x = m.pantherX + (PANTHER_BABCIA_X - m.pantherX) * we;
+          p.feetY = m.pantherFeetY + (PANTHER_BABCIA_Y - m.pantherFeetY) * we;
+          p.targetX = p.x;
+          p.targetFeetY = p.feetY;
+          p.facingLeft = false;
+          p.walkCycle += dt * 7.8;
+          kr.pantherPoseRow = 1;
+          kr.pantherPoseCol = Math.floor(p.walkCycle) % 4;
+          p.lean = 0.03 * Math.sin(wu * Math.PI);
+
+          // Babcia przerywa obcinanie paznokci i podnosi wzrok z zaciekawieniem
+          if (kr.babcia) {
+            kr.babcia.overrideCol = wu > 0.45 ? 1 : 0;
+            kr.babcia.overrideRow = 0;
+            kr.babcia.overrideLean = -0.025 * wu;
+            kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 3.0) * 0.014;
+            kr.babcia.overrideScaleX = 1;
+            kr.babcia.overrideDy = 0;
+          }
+
+          if (kr.digTimer >= walkDur) {
+            p.x = PANTHER_BABCIA_X;
+            p.feetY = PANTHER_BABCIA_Y;
             p.targetX = p.x;
             p.targetFeetY = p.feetY;
-            p.facingLeft = false;
-            p.walkCycle += dt * 7.5;
+            p.lean = 0;
+            kr.digStage = "babcia_talk_1";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherPoseRow = 2; kr.pantherPoseCol = 2;
+            say("Różowa Pantera", "Babciu! Przyjrzyj mi się uważnie... Powinnaś mnie pamiętać! To naprawdę ja!");
+          }
+        } else if (kr.digStage === "babcia_talk_1") {
+          // ETAP 2B: Pantera gestykuluje przed Babcią, Babcia przygląda się jej uważnie
+          kr.digTimer += dt;
+          p.x = PANTHER_BABCIA_X;
+          p.feetY = PANTHER_BABCIA_Y;
+          p.facingLeft = false;
+          const gCycle = Math.floor(kr.digTimer * 2.4) % 2;
+          kr.pantherPoseRow = 2;
+          kr.pantherPoseCol = gCycle === 0 ? 2 : 0;
+          p.lean = 0.03 + Math.sin(kr.digTimer * 4.2) * 0.028;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = 0;
+            kr.babcia.overrideLean = -0.048 - Math.sin(kr.digTimer * 2.4) * 0.015;
+            kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 2.8) * 0.016;
+            kr.babcia.overrideScaleX = 1;
+            kr.babcia.overrideDy = 0;
+          }
+
+          if (kr.digTimer >= 4.2) {
+            p.lean = 0;
+            kr.digStage = "babcia_talk_2";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherPoseRow = 2; kr.pantherPoseCol = 0;
+            say("Babcia", "Och, pamiętam, pamiętam... Czas płynie dziwnie, ale serce nie zapomina. Weź to, przyda ci się bardziej niż komukolwiek.");
+          }
+        } else if (kr.digStage === "babcia_talk_2") {
+          // ETAP 2C: Babcia uśmiecha się ciepło (col=1, row=1), kiwa głową i lekko poklepuje Panterę!
+          kr.digTimer += dt;
+          p.x = PANTHER_BABCIA_X;
+          p.feetY = PANTHER_BABCIA_Y;
+          p.facingLeft = false;
+          kr.pantherPoseRow = 2; kr.pantherPoseCol = 0;
+          p.lean = Math.sin(kr.digTimer * 3.0) * 0.02;
+
+          if (kr.babcia) {
+            const nod = Math.sin(kr.digTimer * 4.2);
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = 1; // Ciepły, wzruszony uśmiech Babci!
+            kr.babcia.overrideLean = -0.045 + nod * 0.032;
+            kr.babcia.overrideScaleY = 1 + nod * 0.022;
+            kr.babcia.overrideScaleX = 1 - nod * 0.012;
+            kr.babcia.overrideDy = -Math.abs(nod) * 2.5;
+          }
+
+          // Delikatne poklepanie Pantery przez Babcię w środku kwestii
+          const patU = (kr.digTimer - 0.8) / 2.6;
+          kr.babciaPatAlpha = (patU > 0 && patU < 1) ? Math.sin(patU * Math.PI) : 0;
+          if (kr.digTimer >= 1.5 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            spawnSparks(PANTHER_BABCIA_X + 35, PANTHER_BABCIA_Y - 148, 10, "#f9a8d4", 55);
+          }
+
+          if (kr.digTimer >= 4.7) {
+            kr.babciaPatAlpha = 0;
+            p.lean = 0;
+            kr.digStage = "babcia_give_nail";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.goldenNail.visible = true;
+            kr.goldenNail.x = 905;
+            kr.goldenNail.y = 488;
+            kr.goldenNail.scale = 0.2;
+            kr.goldenNail.glow = 0;
+            kr.goldenNail.t = 0;
+            triggerSceneSfxHook("magic_nail_sparkle", { phase: "reveal", item: "babcia_nail" });
+            spawnSparks(905, 488, 28, "#fde047", 115);
+            spawnFloatingText("✨ ZŁOCISTY PAZNOKIETEK! ✨", 885, 430, "#fde047", 28, 1.8);
+          }
+        } else if (kr.digStage === "babcia_give_nail") {
+          // ETAP 3: Przekazanie lśniącego, złocisto-magicznego Paznokietka Babci -> schowanie -> komunikat o przedmiocie!
+          kr.digTimer += dt;
+          kr.goldenNail.t += dt;
+          p.x = PANTHER_BABCIA_X;
+          p.feetY = PANTHER_BABCIA_Y;
+          p.facingLeft = false;
+
+          if (kr.digTimer < 1.55) {
+            // Faza 3A: Babcia wyciąga dłoń (col=3, row=0 — trzyma w dłoni złoty paznokietek!) i paznokietek lśni magią
+            const u = Math.min(1, kr.digTimer / 1.15);
+            const e = u * u * (3 - 2 * u);
+            if (kr.babcia) {
+              kr.babcia.overrideCol = 3;
+              kr.babcia.overrideRow = 0;
+              kr.babcia.overrideLean = -0.05 * e;
+              kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 4.0) * 0.018;
+              kr.babcia.overrideScaleX = 1;
+              kr.babcia.overrideDy = 0;
+            }
+            kr.pantherPoseRow = 2; kr.pantherPoseCol = 3;
+            kr.goldenNail.visible = true;
+            kr.goldenNail.x = 905;
+            kr.goldenNail.y = 488 - Math.sin(kr.digTimer * 3.8) * 4;
+            kr.goldenNail.scale = 0.35 + e * 0.95;
+            kr.goldenNail.glow = e;
+            if (Math.random() < 0.38) {
+              spawnSparks(kr.goldenNail.x, kr.goldenNail.y, 2, "#fde047", 55);
+            }
+          } else if (kr.digTimer < 2.95) {
+            // Faza 3B: Magiczny Paznokietek płynnie trafia do ostrożnych dłoni Pantery (row=3, col=3!)
+            const u = Math.min(1, (kr.digTimer - 1.55) / 1.05);
+            const e = u * u * (3 - 2 * u);
+            if (kr.babcia) {
+              kr.babcia.overrideCol = u < 0.5 ? 3 : 1;
+              kr.babcia.overrideRow = u < 0.5 ? 0 : 1;
+              kr.babcia.overrideLean = -0.04 * (1 - e * 0.5);
+              kr.babcia.overrideScaleY = 1;
+            }
+            kr.pantherPoseRow = 3; kr.pantherPoseCol = 3; // Pantera ostrożnie ogląda i trzyma złocisty paznokietek!
+            kr.goldenNail.visible = true;
+            kr.goldenNail.x = 905 + (848 - 905) * e;
+            kr.goldenNail.y = 488 + (505 - 488) * e - Math.sin(u * Math.PI) * 32;
+            kr.goldenNail.scale = 1.3 - e * 0.15;
+            kr.goldenNail.glow = 1.0;
+            if (!(kr.digBurstMask & 1) && u >= 0.92) {
+              kr.digBurstMask |= 1;
+              triggerSceneSfxHook("magic_nail_sparkle", { phase: "received" });
+              spawnSparks(848, 505, 24, "#fef08a", 105);
+              say("Różowa Pantera", "Niesamowite... Ten złocisty paznokietek aż lśni magią! Schowam go bardzo ostrożnie!");
+            }
+          } else {
+            // Faza 3C: Pantera chowa paznokietek do kieszeni -> złoty błysk + komunikat o przedmiocie!
+            const u = Math.min(1, (kr.digTimer - 2.95) / 0.85);
+            const e = u * u * (3 - 2 * u);
+            if (kr.babcia) {
+              kr.babcia.overrideCol = 1;
+              kr.babcia.overrideRow = 1;
+              kr.babcia.overrideLean = -0.015;
+            }
+            if (u < 1) {
+              kr.pantherPoseRow = 2; kr.pantherPoseCol = 3;
+              kr.goldenNail.visible = true;
+              kr.goldenNail.x = 848 + (bellyX - 848) * e;
+              kr.goldenNail.y = 505 + (bellyY - 505) * e - Math.sin(u * Math.PI) * 20;
+              kr.goldenNail.scale = Math.max(0.15, 1.15 * (1 - e * 0.82));
+              kr.goldenNail.glow = 1 - e * 0.5;
+            } else {
+              kr.goldenNail.visible = false;
+              kr.pantherPoseRow = 0; kr.pantherPoseCol = 0;
+            }
+
+            if (!(kr.digBurstMask & 2) && u >= 0.88) {
+              kr.digBurstMask |= 2;
+              kr.hasBabciaNail = true;
+              kr.catchBounce = 0.75;
+              spawnSparks(bellyX, bellyY, 32, "#fde047", 130);
+              addItem("babcia_nail", "✨", "Paznokietek Babci", "Lśniący, złocisto-magiczny paznokietek od Babci — przetnie absolutnie wszystko!");
+              showBannerToast("✨", "Zdobyto: Paznokietek Babci", "Przetnie absolutnie wszystko!", "gold", 4.6);
+            }
+          }
+
+          if (kr.digTimer >= 5.1) {
+            kr.goldenNail.visible = false;
+            kr.digStage = "circle_gather";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            say("Babcia", "Chodźcie bliżej, musimy porozmawiać!");
+          }
+        } else if (kr.digStage === "circle_gather") {
+          // ETAP 4A: Babcia gestem przywołuje Klauna i Mamuta -> wszyscy 4 zbierają się ciasno w kółku i żywo rozmawiają!
+          kr.digTimer += dt;
+          const gatherDur = 2.45;
+          const gu = Math.min(1, kr.digTimer / gatherDur);
+          const ge = gu * gu * (3 - 2 * gu);
+
+          // Delikatne przybliżenie kamery na krąg przyjaciół
+          gameState.cameraTargetZoom = 1.09;
+          gameState.cameraTargetFocusX = 735;
+          gameState.cameraTargetFocusY = 540;
+
+          if (kr.babcia) {
+            if (gu < 0.75) {
+              // Babcia gestem obiema rękami przywołuje resztę! (col=2, row=1)
+              kr.babcia.overrideCol = 2;
+              kr.babcia.overrideRow = 1;
+              kr.babcia.overrideLean = -0.04 + Math.sin(kr.digTimer * 7.5) * 0.035;
+              kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 7.5) * 0.025;
+            } else {
+              kr.babcia.overrideCol = 1;
+              kr.babcia.overrideRow = 1;
+              kr.babcia.overrideLean = -0.025 + Math.sin(kr.digTimer * 3.8) * 0.02;
+              kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 3.8) * 0.018;
+            }
+          }
+
+          // Mamut idzie klatka po klatce z (242, 626) do kręgu (495, 634)
+          if (gu < 1) {
+            const mStep = Math.abs(Math.sin(kr.digTimer * 8.8));
+            kr.mammothX = MAMMOTH_IDLE_X + (MAMMOTH_CIRCLE_X - MAMMOTH_IDLE_X) * ge;
+            kr.mammothY = MAMMOTH_IDLE_Y + (MAMMOTH_CIRCLE_Y - MAMMOTH_IDLE_Y) * ge;
+            kr.mammothFlipX = true;
+            kr.mammothRow = mStep > 0.52 ? 2 : 1;
+            kr.mammothCol = 0;
+            kr.mammothDy = -mStep * 11;
+            kr.mammothLean = Math.sin(kr.digTimer * 8.8) * 0.055;
+            kr.mammothScaleX = 1 + (1 - mStep) * 0.04;
+            kr.mammothScaleY = 1 - (1 - mStep) * 0.03;
+            if (Math.random() < 0.22) spawnFootSnowDust(kr.mammothX, kr.mammothY);
+          } else {
+            kr.mammothX = MAMMOTH_CIRCLE_X;
+            kr.mammothY = MAMMOTH_CIRCLE_Y;
+            kr.mammothFlipX = true;
+            kr.mammothRow = Math.floor(kr.digTimer * 2.0) % 2 === 0 ? 1 : 0;
+            kr.mammothCol = kr.mammothRow === 1 ? 3 : 2;
+            kr.mammothDy = -Math.abs(Math.sin(kr.digTimer * 3.5)) * 3.5;
+            kr.mammothLean = Math.sin(kr.digTimer * 3.5) * 0.03;
+            kr.mammothScaleX = 1;
+            kr.mammothScaleY = 1 + Math.sin(kr.digTimer * 4.0) * 0.02;
+          }
+
+          // Klaun podchodzi kołyszącym krokiem z (635, 626) do kręgu (662, 604) i włącza się w pogawędkę!
+          if (gu < 1) {
+            kr.clown.walkPhase += dt * 7.2;
+            const s = Math.sin(kr.clown.walkPhase);
+            kr.clown.x = CLOWN_IDLE_X + (CLOWN_CIRCLE_X - CLOWN_IDLE_X) * ge;
+            kr.clown.feetY = CLOWN_IDLE_Y + (CLOWN_CIRCLE_Y - CLOWN_IDLE_Y) * ge;
+            kr.clown.flipX = true;
+            kr.clown.poseCol = gu < 0.65 ? 2 : 1;
+            kr.clown.leftShoeLift = Math.max(0, s) * 14;
+            kr.clown.rightShoeLift = Math.max(0, -s) * 14;
+            kr.clown.dy = -Math.abs(s) * 9;
+            kr.clown.rotation = s * 0.06;
+            kr.clown.hoopBounce = Math.cos(kr.clown.walkPhase) * 0.9;
+            kr.clown.hoopTilt = s * 0.09;
+            kr.clown.beardFlutter = 0.6;
+            kr.clown.waveArm = 0.4;
+          } else {
+            kr.clown.x = CLOWN_CIRCLE_X;
+            kr.clown.feetY = CLOWN_CIRCLE_Y;
+            kr.clown.flipX = true;
+            kr.clown.poseCol = 1;
+            kr.clown.leftShoeLift = 0;
+            kr.clown.rightShoeLift = 0;
+            kr.clown.dy = -Math.abs(Math.sin(kr.digTimer * 4.2)) * 3;
+            kr.clown.rotation = Math.sin(kr.digTimer * 4.2) * 0.035;
+            kr.clown.hoopBounce = Math.sin(kr.digTimer * 4.2) * 0.45;
+            kr.clown.hoopTilt = Math.sin(kr.digTimer * 4.2) * 0.04;
+            kr.clown.beardFlutter = 0.3;
+            kr.clown.waveArm = 0.85;
+            kr.clown.laugh = 0.7;
+          }
+
+          // Pantera cofa się lekko na (796, 648) i żywo rozmawia w kręgu ze wszystkimi
+          if (gu < 0.55) {
+            const pu = gu / 0.55;
+            const pe = pu * pu * (3 - 2 * pu);
+            p.x = PANTHER_BABCIA_X + (PANTHER_CIRCLE_X - PANTHER_BABCIA_X) * pe;
+            p.feetY = PANTHER_BABCIA_Y + (PANTHER_CIRCLE_Y - PANTHER_BABCIA_Y) * pe;
+            p.targetX = p.x;
+            p.targetFeetY = p.feetY;
+            p.walkCycle += dt * 6.5;
             kr.pantherPoseRow = 1;
             kr.pantherPoseCol = Math.floor(p.walkCycle) % 4;
           } else {
-            p.x = centerTargetX;
-            p.feetY = centerTargetY;
-            p.targetX = centerTargetX;
-            p.targetFeetY = centerTargetY;
+            p.x = PANTHER_CIRCLE_X;
+            p.feetY = PANTHER_CIRCLE_Y;
+            p.targetX = p.x;
+            p.targetFeetY = p.feetY;
+            p.facingLeft = (kr.digTimer > 2.8 && kr.digTimer < 3.45); // Spogląda po wszystkich w kręgu!
             kr.pantherPoseRow = 2;
-            kr.pantherPoseCol = 0; // Ukłon / podziękowanie dla Mamuta i Klauna
-            if (!(kr.digBurstMask & 1)) {
-              kr.digBurstMask |= 1;
-              spawnSparks(p.x, p.feetY - 175 * getDepthFactor("krater", p.feetY), 18, "#fde047", 95);
-              say("Różowa Pantera", "Dzięki wielkie, przyjaciele! Mamut po lewej, Klaun po prawej, a meteoryt w mojej kieszeni — pełen sukces!");
-            }
+            kr.pantherPoseCol = Math.floor(kr.digTimer * 3.0) % 2 === 0 ? 0 : 2;
           }
 
-          if (kr.digTimer >= 2.75) {
+          if (kr.digTimer >= 3.95) {
+            kr.inCirclePositions = true;
+            kr.mammothX = MAMMOTH_CIRCLE_X;
+            kr.mammothY = MAMMOTH_CIRCLE_Y;
+            kr.clown.x = CLOWN_CIRCLE_X;
+            kr.clown.feetY = CLOWN_CIRCLE_Y;
+            kr.clown.flipX = true;
+            kr.clown.waveArm = 0;
+            p.x = PANTHER_CIRCLE_X;
+            p.feetY = PANTHER_CIRCLE_Y;
+            p.facingLeft = false;
+
+            kr.digStage = "panther_shock";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherShockLevel = 1.0;
+            kr.pantherShockJump = 1.0;
+            kr.pantherPoseRow = 2; kr.pantherPoseCol = 3;
+            gameState.cameraShake = 9;
+            gameState.cameraTargetZoom = 1.13;
+            gameState.cameraTargetFocusX = 745;
+            gameState.cameraTargetFocusY = 535;
+            triggerSceneSfxHook("panther_shock", { type: "deja_vu" });
+            spawnSparks(p.x, p.feetY - 210 * getDepthFactor("krater", p.feetY), 24, "#c084fc", 125);
+            spawnFloatingText("⚡ DÉJÀ VU?! ⚡", p.x, p.feetY - 255 * getDepthFactor("krater", p.feetY), "#fde047", 34, 1.8);
+            say("Różowa Pantera", "Czekajcie... To jest jakby sen! Ja... ja już to kiedyś przerabiałem! Widziałem was wszystkich razem, dokładnie tak samo... w przyszłości! Jak to możliwe?!");
+          }
+        } else if (kr.digStage === "panther_shock") {
+          // ETAP 4B: Szok Pantery — zamiera, oczy wyskakują do przodu, łapie się za głowę w kreskówkowym szoku!
+          kr.digTimer += dt;
+          p.x = PANTHER_CIRCLE_X;
+          p.feetY = PANTHER_CIRCLE_Y;
+          p.facingLeft = false;
+          kr.pantherPoseRow = 2; kr.pantherPoseCol = 3;
+
+          // Początkowy podskok ze zdumienia i drżenie całego ciała
+          kr.pantherShockJump = Math.max(0, 1 - kr.digTimer / 0.55);
+          kr.pantherShockLevel = kr.digTimer < 5.1 ? 1.0 : Math.max(0, 1 - (kr.digTimer - 5.1) / 0.5);
+          p.lean = Math.sin(kr.digTimer * 24) * 0.045 * kr.pantherShockLevel - 0.05;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = 0;
+            kr.babcia.overrideLean = -0.055;
+            kr.babcia.overrideScaleY = 1.01;
+            kr.babcia.overrideDy = 0;
+          }
+
+          if (kr.digTimer >= 5.65) {
+            kr.pantherShockLevel = 0;
+            kr.pantherShockJump = 0;
+            p.lean = 0;
+            kr.digStage = "baikal_hint_babcia1";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherPoseRow = 0; kr.pantherPoseCol = 2;
+            say("Babcia", "Bo przeszłość i przyszłość lubią się zapętlać, mój drogi. Skoro to pamiętasz, to znak, że czas nagli.");
+          }
+        } else if (kr.digStage === "baikal_hint_babcia1") {
+          // ETAP 5A: Babcia kładzie dłoń na ramieniu Pantery i mówi o zapętlaniu czasu
+          kr.digTimer += dt;
+          p.x = PANTHER_CIRCLE_X;
+          p.feetY = PANTHER_CIRCLE_Y;
+          p.facingLeft = false;
+          kr.pantherPoseRow = 0; kr.pantherPoseCol = 2;
+          p.lean = 0.025;
+
+          const shU = Math.min(1, kr.digTimer / 0.7);
+          const shOut = kr.digTimer > 3.9 ? Math.max(0, 1 - (kr.digTimer - 3.9) / 0.7) : 1;
+          kr.babciaShoulderHandAlpha = shU * shOut;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = kr.digTimer < 2.2 ? 1 : 0;
+            kr.babcia.overrideLean = -0.065 + Math.sin(kr.digTimer * 3.0) * 0.015;
+            kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 3.0) * 0.016;
+            kr.babcia.overrideDy = 0;
+          }
+
+          if (kr.digTimer >= 4.7) {
+            kr.babciaShoulderHandAlpha = 0;
+            p.lean = 0;
+            kr.digStage = "baikal_hint_clown";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherPoseRow = 0; kr.pantherPoseCol = 0;
+            say("Klaun", "Nie ma czasu na rozmyślania! Kolejne rozwiązanie twojej zagadki znajdziesz w wieży!");
+          }
+        } else if (kr.digStage === "baikal_hint_clown") {
+          // ETAP 5B: Powiększony Klaun żywo gestykuluje i wskazuje kierunek!
+          kr.digTimer += dt;
+          p.x = PANTHER_CIRCLE_X;
+          p.feetY = PANTHER_CIRCLE_Y;
+          p.facingLeft = true; // Pantera odwraca głowę do Klauna!
+          kr.pantherPoseRow = 0; kr.pantherPoseCol = 0;
+
+          kr.clown.x = CLOWN_CIRCLE_X;
+          kr.clown.feetY = CLOWN_CIRCLE_Y;
+          kr.clown.flipX = true;
+          kr.clown.poseCol = 1;
+          kr.clown.pointArm = Math.sin(Math.min(1, kr.digTimer / 0.4) * Math.PI * 0.5);
+          kr.clown.waveArm = 0;
+          kr.clown.dy = -Math.abs(Math.sin(kr.digTimer * 6.5)) * 8;
+          kr.clown.rotation = 0.05 + Math.sin(kr.digTimer * 6.5) * 0.045;
+          kr.clown.hoopBounce = Math.sin(kr.digTimer * 6.5) * 0.95;
+          kr.clown.hoopTilt = Math.sin(kr.digTimer * 6.5) * 0.08;
+          kr.clown.beardFlutter = 0.85;
+          kr.clown.leftShoeLift = Math.max(0, Math.sin(kr.digTimer * 6.5)) * 7;
+          kr.clown.rightShoeLift = Math.max(0, -Math.sin(kr.digTimer * 6.5)) * 7;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = 0;
+            kr.babcia.overrideLean = -0.02;
+          }
+
+          if (kr.digTimer >= 4.4) {
+            kr.clown.pointArm = 0;
+            kr.clown.leftShoeLift = 0;
+            kr.clown.rightShoeLift = 0;
+            p.facingLeft = false;
+            kr.digStage = "baikal_hint_babcia2";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            say("Babcia", "Musisz udać się nad Bajkał. Tam stoi wieża, która skrywa to, czego szukasz. Ruszaj nad Bajkał!");
+          }
+        } else if (kr.digStage === "baikal_hint_babcia2") {
+          // ETAP 5C: Babcia z powagą wskazuje kierunek (col=3, row=1 — zdecydowane wskazanie!)
+          kr.digTimer += dt;
+          p.x = PANTHER_CIRCLE_X;
+          p.feetY = PANTHER_CIRCLE_Y;
+          p.facingLeft = false;
+          kr.pantherPoseRow = 0; kr.pantherPoseCol = 2;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 3;
+            kr.babcia.overrideRow = 1; // Zdecydowane, pełne powagi wskazanie Babci!
+            kr.babcia.overrideLean = -0.055 + Math.sin(kr.digTimer * 2.6) * 0.014;
+            kr.babcia.overrideScaleY = 1.015;
+            kr.babcia.overrideDy = 0;
+          }
+
+          if (kr.digTimer >= 4.8) {
+            kr.digStage = "baikal_mammoth_trumpet";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            gameState.cameraShake = 8;
+            triggerSceneSfxHook("mammoth_trumpet", { phase: "baikal_approval" });
+            spawnSparks(MAMMOTH_CIRCLE_X + 65, MAMMOTH_CIRCLE_Y - 195, 22, "#38bdf8", 115);
+            spawnFloatingText("TRUUUUUU!! 🎺", MAMMOTH_CIRCLE_X + 30, MAMMOTH_CIRCLE_Y - 245, "#fde047", 34, 1.8);
+            say("Mamut", "TRUUUUUU!!");
+          }
+        } else if (kr.digStage === "baikal_mammoth_trumpet") {
+          // ETAP 5D: Mamut głośno, aprobująco trąbi w kółku!
+          kr.digTimer += dt;
+          p.x = PANTHER_CIRCLE_X;
+          p.feetY = PANTHER_CIRCLE_Y;
+          p.facingLeft = true;
+          kr.pantherPoseRow = 2; kr.pantherPoseCol = 0;
+
+          const trWave = Math.sin(kr.digTimer * 7.5);
+          kr.mammothX = MAMMOTH_CIRCLE_X;
+          kr.mammothY = MAMMOTH_CIRCLE_Y;
+          kr.mammothFlipX = true;
+          kr.mammothRow = 0; kr.mammothCol = 2; // Trąba wysoko w górze — głośne trąbienie!
+          kr.mammothDy = -Math.abs(trWave) * 14;
+          kr.mammothLean = -0.07 + trWave * 0.04;
+          kr.mammothScaleY = 1 + Math.abs(trWave) * 0.11;
+          kr.mammothScaleX = 1 - Math.abs(trWave) * 0.06;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = 1;
+            kr.babcia.overrideLean = -0.02;
+          }
+
+          if (kr.digTimer >= 2.35) {
+            kr.mammothDy = 0;
+            kr.mammothLean = 0;
+            kr.mammothScaleX = 1;
+            kr.mammothScaleY = 1;
+            p.facingLeft = false;
+            kr.digStage = "baikal_panther_salute";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.pantherSalute = 1.0;
+            kr.pantherPoseRow = 0; kr.pantherPoseCol = 0;
+            // Kamera lekko i płynnie oddala się z powrotem do pełnego kadru!
+            gameState.cameraTargetZoom = 1.0;
+            gameState.cameraTargetFocusX = WORLD_W / 2;
+            gameState.cameraTargetFocusY = WORLD_H / 2;
+            spawnSparks(p.x + 10, p.feetY - 210 * getDepthFactor("krater", p.feetY), 20, "#fde047", 100);
+            say("Różowa Pantera", "Wieża... Bajkał... Zrozumiałem! Dziękuję wam!");
+          }
+        } else if (kr.digStage === "baikal_panther_salute") {
+          // ETAP 5E: Pantera salutuje z determinacją, kamera oddala się, pojawia się zaktualizowany cel -> powrót sterowania!
+          kr.digTimer += dt;
+          p.x = PANTHER_CIRCLE_X;
+          p.feetY = PANTHER_CIRCLE_Y;
+          p.targetX = p.x;
+          p.targetFeetY = p.feetY;
+          p.facingLeft = false;
+          kr.pantherPoseRow = 0; kr.pantherPoseCol = 0;
+          kr.pantherSalute = kr.digTimer < 3.9 ? 1.0 : Math.max(0, 1 - (kr.digTimer - 3.9) / 0.8);
+          p.lean = -0.02;
+
+          if (kr.babcia) {
+            kr.babcia.overrideCol = 1;
+            kr.babcia.overrideRow = 1;
+            kr.babcia.overrideLean = -0.02 + Math.sin(kr.digTimer * 2.5) * 0.015;
+            kr.babcia.overrideScaleY = 1 + Math.sin(kr.digTimer * 2.5) * 0.016;
+          }
+
+          if (kr.digTimer >= 1.35 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            kr.baikalRevealed = true;
+            gameState.currentObjective = "Udaj się nad Bajkał i odszukaj tajemniczą wieżę.";
+            triggerSceneSfxHook("new_objective", { target: "Bajkał", objective: gameState.currentObjective });
+            showBannerToast("🧭", "NOWY CEL", "Udaj się nad Bajkał i odszukaj tajemniczą wieżę.", "sky", 5.8);
+          }
+
+          if (kr.digTimer >= 4.75) {
+            // STAN KOŃCOWY: Sterowanie wraca do gracza! Babcia, Powiększony Klaun i Powiększony Mamut zostają na stałe w żywym idle!
             kr.digStage = "idle";
             kr.digTimer = 0;
             kr.digBurstMask = 0;
             kr.pantherPoseRow = -1;
             kr.pantherPoseCol = -1;
+            kr.pantherSalute = 0;
+            p.lean = 0;
             kr.hasMeteorite = true;
+            kr.hasBabciaNail = true;
+            kr.baikalRevealed = true;
+            kr.inCirclePositions = true;
             kr.mammothPermanent = true;
             kr.clownPermanent = true;
             updateReplayButtonUI();
@@ -5271,7 +5995,7 @@
       if (!text) return;
       ctx.save();
       ctx.font = "700 15px Inter, sans-serif";
-      const maxLineW = 290;
+      const maxLineW = 360;
       const words = text.split(" ");
       const lines = [];
       let cur = "";
@@ -5285,8 +6009,8 @@
         }
       }
       if (cur) lines.push(cur);
-      const visibleLines = lines.slice(0, 3);
-      if (lines.length > 3) visibleLines[2] = visibleLines[2].slice(0, -1) + "…";
+      const visibleLines = lines.slice(0, 5);
+      if (lines.length > 5) visibleLines[4] = visibleLines[4].slice(0, -1) + "…";
 
       let boxW = 0;
       for (const ln of visibleLines) {
@@ -5762,6 +6486,67 @@
         ctx.stroke();
         ctx.restore();
       }
+
+      // 2D. Ocieranie czoła z wysiłku po upchaniu meteorytu (cl.wipeForehead)
+      if ((cl.wipeForehead || 0) > 0.08) {
+        const wf = cl.wipeForehead;
+        const sweepX = Math.sin(gameState.time * 10.5) * 14 * depthF;
+        ctx.save();
+        ctx.translate(sweepX, -dh * 0.80 + torsoDip);
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.2 * depthF;
+        ctx.beginPath();
+        ctx.roundRect(-24 * depthF, -5 * depthF, 26 * depthF, 13 * depthF, 6 * depthF);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f3d2b3";
+        ctx.beginPath();
+        ctx.arc(4 * depthF, 1 * depthF, 8.5 * depthF, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Kropelki strząsanego potu
+        ctx.fillStyle = "#7dd3fc";
+        ctx.beginPath();
+        ctx.arc(16 * depthF, -4 * depthF - wf * 6 * depthF, 3.2 * depthF, 0, Math.PI * 2);
+        ctx.arc(22 * depthF, 2 * depthF, 2.5 * depthF, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2E. Żywe wskazywanie kierunku wieży nad Bajkałem (cl.pointArm)
+      if ((cl.pointArm || 0) > 0.08) {
+        const pa = cl.pointArm;
+        const jab = Math.sin(gameState.time * 10.0) * 0.14;
+        ctx.save();
+        ctx.translate(-dw * 0.20, -dh * 0.56 + torsoDip);
+        ctx.rotate(-1.28 + jab);
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.4 * depthF;
+        ctx.beginPath();
+        ctx.roundRect(-8 * depthF, -42 * depthF * pa, 16 * depthF, 42 * depthF * pa, 7 * depthF);
+        ctx.fill();
+        ctx.stroke();
+        // Dłoń z wyciągniętym palcem wskazującym
+        ctx.fillStyle = "#f3d2b3";
+        ctx.beginPath();
+        ctx.arc(0, -45 * depthF * pa, 8.5 * depthF, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(-3.2 * depthF, -61 * depthF * pa, 6.4 * depthF, 16 * depthF * pa, 3 * depthF);
+        ctx.fill();
+        ctx.stroke();
+        // Komiksowe kreski dynamicznego gestu
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
+        ctx.lineWidth = 2.2 * depthF;
+        ctx.beginPath();
+        ctx.moveTo(-12 * depthF, -58 * depthF * pa); ctx.lineTo(-18 * depthF, -66 * depthF * pa);
+        ctx.moveTo(12 * depthF, -58 * depthF * pa); ctx.lineTo(18 * depthF, -66 * depthF * pa);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
 
       // 3. Niezależnie podskakująca i przechylająca się różowa obręcz/pas (55%..80% wysokości)
@@ -6000,7 +6785,13 @@
       let scaleY = 1;
       let glintAlpha = 0;
 
-      if (bTalk) {
+      if (bab.overrideCol >= 0 && bab.overrideRow >= 0) {
+        col = bab.overrideCol;
+        row = bab.overrideRow;
+        lean = bab.overrideLean || 0;
+        scaleX = bab.overrideScaleX || 1;
+        scaleY = (bab.overrideScaleY || 1) + bTalk;
+      } else if (bTalk) {
         // Delikatne mówienie bez gwałtownego skakania klatek
         const talkPhase = Math.floor(t * (3.6 * CHAR_ANIM_SPEED)) % 2;
         col = 1;
@@ -6046,8 +6837,9 @@
       }
       // W fazie "idle" (pauza 5.5–7.5 s): 100% całkowity bezruch (col=0, row=0, lean=0, scale=1)!
 
+      const dy = (bab.overrideCol >= 0 ? (bab.overrideDy || 0) : 0);
       drawGroundShadow(bx + 12, by, 68, 0.30);
-      drawGroundedSpriteEx("chars_krater", col, row, bx, by, 232, {
+      drawGroundedSpriteEx("chars_krater", col, row, bx, by + dy, 232, {
         flipX: false,
         scaleX,
         scaleY,
@@ -6076,6 +6868,267 @@
       if (bab.fallingNail) {
         drawFallingClippedNail(bab.fallingNail);
       }
+    }
+
+    // Lśniący, złocisto-magiczny Paznokietek Babci (efekt sparkle + złociste promienie!)
+    function drawGoldenMagicNail(x, y, scale, glow, t) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Promienna złocista aura
+      const auraR = (38 + Math.sin(t * 7.0) * 6) * scale;
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, auraR);
+      aura.addColorStop(0, `rgba(254, 240, 138, ${0.88 * glow})`);
+      aura.addColorStop(0.45, `rgba(250, 204, 21, ${0.42 * glow})`);
+      aura.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Obracające się złote promienie blasku
+      ctx.save();
+      ctx.rotate(t * 1.4);
+      ctx.strokeStyle = `rgba(254, 249, 195, ${0.75 * glow})`;
+      ctx.lineWidth = 2.0 * scale;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const r1 = 12 * scale;
+        const r2 = (i % 2 === 0 ? 30 : 22) * scale;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Sam złocisto-magiczny paznokietek (ostry, lśniący księżycowy pazur!)
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.rotate(-0.35 + Math.sin(t * 5.0) * 0.12);
+      const grad = ctx.createLinearGradient(-15, -14, 16, 12);
+      grad.addColorStop(0, "#fffbeb");
+      grad.addColorStop(0.45, "#fde047");
+      grad.addColorStop(1, "#d97706");
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(-16, 6);
+      ctx.quadraticCurveTo(0, -20, 17, 5);
+      ctx.quadraticCurveTo(2, -3, -16, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Biały blik światła na krawędzi tnącej
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-8, -1);
+      ctx.quadraticCurveTo(0, -10, 9, -2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cztery migoczące gwiazdki sparkle wokół paznokietka
+      for (let i = 0; i < 4; i++) {
+        const ang = t * 2.3 + i * (Math.PI / 2);
+        const dist = (22 + Math.sin(t * 6 + i) * 5) * scale;
+        const sx = Math.cos(ang) * dist;
+        const sy = Math.sin(ang) * dist;
+        const spR = (4.5 + Math.sin(t * 9 + i * 2) * 2.2) * scale;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(sx - spR, sy); ctx.lineTo(sx + spR, sy);
+        ctx.moveTo(sx, sy - spR); ctx.lineTo(sx, sy + spR);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Ciepła dłoń Babci (poklepanie Pantery w Etapie 2 lub dłoń na ramieniu w Etapie 5)
+    function drawBabciaWarmHand(px, py, mode, alpha, t) {
+      if (alpha <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const patMotion = mode === "pat" ? Math.sin(t * 9.5) * 4.5 : Math.sin(t * 2.8) * 1.0;
+      const handX = px + 20;
+      const handY = py - 158 + patMotion;
+
+      // Subtelny, ciepły blask wokół ramienia Pantery
+      const wg = ctx.createRadialGradient(handX, handY + 2, 2, handX, handY + 2, 28);
+      wg.addColorStop(0, mode === "pat" ? "rgba(249, 168, 212, 0.42)" : "rgba(253, 224, 71, 0.42)");
+      wg.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(handX, handY + 2, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ciepła dłoń Babci oparta na ramieniu Pantery
+      ctx.fillStyle = "#f5d0b5";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(handX, handY + 3, 11.5, 7.2, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Drobne komiksowe kreski delikatnego poklepania (tylko w trybie "pat")
+      if (mode === "pat") {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(handX, handY - 4, 13, -2.35, -0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Kreskówkowy SZOK Pantery (wyskakujące oczy do przodu, łapanie się za głowę w zimowych rękawiczkach, fale déjà vu!)
+    function drawPantherCartoonShockOverlay(x, feetY, depthF, level, t) {
+      if (level <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, level * 1.15);
+      const headX = x + 6 * depthF;
+      const headY = feetY - 196 * depthF;
+      const jitterX = Math.sin(t * 48) * 2.2 * depthF * level;
+      const jitterY = Math.cos(t * 42) * 1.8 * depthF * level;
+
+      // 1. Tajemnicze, półprzezroczyste fale zapętlenia czasu (Déjà vu!)
+      for (let i = 0; i < 3; i++) {
+        const ringU = ((t * 0.85 + i * 0.33) % 1);
+        const r = (36 + ringU * 145) * depthF;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(192, 132, 252, ${(1 - ringU) * 0.55 * level})`
+          : `rgba(253, 224, 71, ${(1 - ringU) * 0.45 * level})`;
+        ctx.lineWidth = (3.5 - ringU * 2) * depthF;
+        ctx.setLineDash([10, 7]);
+        ctx.beginPath();
+        ctx.arc(headX, headY + 25 * depthF, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 2. Kreskówkowe linie wytrzeszczu i wyskakujące do przodu OCZY Pantery!
+      const popDist = (26 + Math.sin(t * 28) * 5) * depthF * level;
+      const eyeBaseY = headY - 4 * depthF;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.6 * depthF;
+      ctx.beginPath();
+      ctx.moveTo(headX + 4 * depthF, eyeBaseY - 7 * depthF);
+      ctx.lineTo(headX + popDist, eyeBaseY - 11 * depthF);
+      ctx.moveTo(headX + 4 * depthF, eyeBaseY + 7 * depthF);
+      ctx.lineTo(headX + popDist, eyeBaseY + 9 * depthF);
+      ctx.stroke();
+
+      const eyes = [
+        { ox: headX + popDist + 8 * depthF + jitterX, oy: eyeBaseY - 10 * depthF + jitterY, rx: 11.5 * depthF, ry: 14.5 * depthF },
+        { ox: headX + popDist + 21 * depthF + jitterX, oy: eyeBaseY - 6 * depthF - jitterY, rx: 10.5 * depthF, ry: 13.5 * depthF }
+      ];
+      for (const ey of eyes) {
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.4 * depthF;
+        ctx.beginPath();
+        ctx.ellipse(ey.ox, ey.oy, ey.rx, ey.ry, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(ey.ox + 1.5 * depthF, ey.oy, ey.rx * 0.65, ey.ry * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(ey.ox + 3.5 * depthF, ey.oy + Math.sin(t * 36) * 1.5, 3.0 * depthF, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Zimowe rękawiczki przy skroniach (Pantera łapie się za czapkę/głowę!)
+      ctx.fillStyle = "#6b4226";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2 * depthF;
+      ctx.beginPath();
+      ctx.ellipse(headX - 24 * depthF + jitterX * 0.5, headY - 6 * depthF, 8.5 * depthF, 11.5 * depthF, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. Komiksowe błyskawice szoku i kreski nad głową
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 3.0 * depthF;
+      ctx.lineCap = "round";
+      const rays = [-1.95, -1.55, -1.15, -0.75];
+      for (let i = 0; i < rays.length; i++) {
+        const ang = rays[i] + Math.sin(t * 14 + i) * 0.08;
+        const r1 = 36 * depthF;
+        const r2 = (54 + (i % 2) * 10) * depthF;
+        ctx.beginPath();
+        ctx.moveTo(headX + Math.cos(ang) * r1, headY - 12 * depthF + Math.sin(ang) * r1);
+        ctx.lineTo(headX + Math.cos(ang) * r2, headY - 12 * depthF + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Heroiczny salut Pantery z determinacją (ETAP 5E)
+    function drawPantherSaluteOverlay(x, feetY, depthF, alpha, t) {
+      if (alpha <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const sx = x + 6 * depthF;
+      const sy = feetY - 196 * depthF;
+      // Ramię płaszcza wyraźnie zgięte w łokciu na zewnątrz i podniesione do daszka uszanki!
+      ctx.fillStyle = "#b08458";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5 * depthF;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx + 10 * depthF, sy + 36 * depthF);
+      ctx.lineTo(sx + 40 * depthF, sy + 14 * depthF);
+      ctx.lineTo(sx + 20 * depthF, sy - 16 * depthF);
+      ctx.lineTo(sx + 9 * depthF, sy - 10 * depthF);
+      ctx.lineTo(sx + 25 * depthF, sy + 14 * depthF);
+      ctx.lineTo(sx + 2 * depthF, sy + 28 * depthF);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Zimowa rękawiczka przy brzegu czapki uszanki
+      ctx.fillStyle = "#6b4226";
+      ctx.beginPath();
+      ctx.ellipse(sx + 13 * depthF, sy - 15 * depthF, 10 * depthF, 5.5 * depthF, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Złoty błysk determinacji przy salucie
+      const glint = 0.72 + Math.sin(t * 9.0) * 0.28;
+      const gx = sx + 28 * depthF;
+      const gy = sy - 26 * depthF;
+      ctx.strokeStyle = `rgba(253, 224, 71, ${glint})`;
+      ctx.lineWidth = 2.6 * depthF;
+      ctx.beginPath();
+      ctx.moveTo(gx - 12 * depthF, gy); ctx.lineTo(gx + 12 * depthF, gy);
+      ctx.moveTo(gx, gy - 12 * depthF); ctx.lineTo(gx, gy + 12 * depthF);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Fale dźwiękowe trąbienia Mamuta w kółku (ETAP 5D)
+    function drawMammothTrumpetWaves(mx, my, depthF, t) {
+      ctx.save();
+      const tx = mx + 68 * depthF;
+      const ty = my - 196 * depthF;
+      for (let i = 0; i < 3; i++) {
+        const u = (t * 2.2 + i * 0.33) % 1;
+        const r = (14 + u * 52) * depthF;
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - u) * 0.85})`;
+        ctx.lineWidth = 3.2 * depthF;
+        ctx.beginPath();
+        ctx.arc(tx, ty, r, -1.15, 0.35);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     function renderSceneBackgroundAndProps() {
@@ -6271,6 +7324,11 @@
               ctx.textBaseline = "middle";
               ctx.fillText("⛏️", 0, 0);
               ctx.restore();
+            }
+
+            // Aprobujące fale trąbienia w kółku (ETAP 5D)
+            if (kr.digStage === "baikal_mammoth_trumpet") {
+              drawMammothTrumpetWaves(kr.mammothX, kr.mammothY + (kr.mammothDy || 0), mamDf, t);
             }
           }
         }
@@ -6475,7 +7533,11 @@
         col = 0;
       }
 
-      let walkBobY = (isMoving || (sc === "krater" && kr.digStage === "clown_celebrate" && kr.digTimer < 1.35))
+      const isKraterWalking = (sc === "krater" && (
+        kr.digStage === "walk_to_babcia" ||
+        (kr.digStage === "circle_gather" && kr.digTimer < 1.35)
+      ));
+      let walkBobY = (isMoving || isKraterWalking)
         ? -Math.abs(Math.sin(p.walkCycle * 1.15)) * 4.2 * depthFactor
         : 0;
       let scaleX = 1.0;
@@ -6491,6 +7553,12 @@
         walkBobY -= Math.abs(gb) * 24 * depthFactor * kr.pantherGreetBounce;
         scaleX *= 1.0 - Math.abs(gb) * 0.06;
         scaleY *= 1.0 + Math.abs(gb) * 0.08;
+      }
+      if (sc === "krater" && kr.pantherShockJump > 0.01) {
+        const sj = Math.sin(kr.pantherShockJump * Math.PI);
+        walkBobY -= sj * 34 * depthFactor;
+        scaleX *= 1.0 - sj * 0.09;
+        scaleY *= 1.0 + sj * 0.13;
       }
       if (sc === "krater" && kr.digStage === "panther_digging" && kr.pantherResignPhase > 0.01) {
         // Wzruszenie ramionami i spadek sił Pantery
@@ -6511,6 +7579,25 @@
         scaleX,
         scaleY
       });
+
+      // Nakładki 2D dla ETAPU 2–5 w 3. Kraterze (dłoń Babci, magiczny Paznokietek, szok déjà vu, salut!)
+      if (sc === "krater") {
+        if (kr.babciaPatAlpha > 0.02) {
+          drawBabciaWarmHand(drawX, p.feetY + walkBobY, "pat", kr.babciaPatAlpha, gameState.time);
+        }
+        if (kr.babciaShoulderHandAlpha > 0.02) {
+          drawBabciaWarmHand(drawX, p.feetY + walkBobY, "shoulder", kr.babciaShoulderHandAlpha, gameState.time);
+        }
+        if (kr.goldenNail && kr.goldenNail.visible) {
+          drawGoldenMagicNail(kr.goldenNail.x, kr.goldenNail.y, kr.goldenNail.scale, kr.goldenNail.glow, gameState.time);
+        }
+        if (kr.pantherShockLevel > 0.02) {
+          drawPantherCartoonShockOverlay(drawX, p.feetY + walkBobY, depthFactor, kr.pantherShockLevel, gameState.time);
+        }
+        if (kr.pantherSalute > 0.02) {
+          drawPantherSaluteOverlay(drawX, p.feetY + walkBobY, depthFactor, kr.pantherSalute, gameState.time);
+        }
+      }
 
       if (p.dizzyTimer > 0) {
         drawDizzyStars(drawX, p.feetY - 235 * depthFactor, depthFactor);
@@ -6616,6 +7703,27 @@
       }
     }
 
+    function getCameraTransform() {
+      const z = Math.max(1.0, gameState.cameraZoom || 1.0);
+      if (z <= 1.001) {
+        return { zoom: 1.0, fx: WORLD_W / 2, fy: WORLD_H / 2 };
+      }
+      const halfW = WORLD_W / (2 * z);
+      const halfH = WORLD_H / (2 * z);
+      const fx = Math.max(halfW, Math.min(WORLD_W - halfW, gameState.cameraFocusX || WORLD_W / 2));
+      const fy = Math.max(halfH, Math.min(WORLD_H - halfH, gameState.cameraFocusY || WORLD_H / 2));
+      return { zoom: z, fx, fy };
+    }
+
+    function worldToScreen(wx, wy) {
+      const cam = getCameraTransform();
+      if (cam.zoom <= 1.001) return { x: wx, y: wy };
+      return {
+        x: (wx - cam.fx) * cam.zoom + WORLD_W / 2,
+        y: (wy - cam.fy) * cam.zoom + WORLD_H / 2
+      };
+    }
+
     function renderActiveSpeechBubble() {
       const sp = gameState.speech;
       if (sp.bubbleTimer <= 0 || !sp.bubbleText || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || gameState.bellyInv.expandT > 0.35 || gameState.blackHole.menuExpandT > 0.35 || isBlackHoleTeleporting()) return;
@@ -6655,7 +7763,8 @@
         by = p.feetY - 195 * df;
       }
 
-      drawComicSpeechOverlay(bx, by, sp.bubbleText, color);
+      const screenPt = worldToScreen(bx, by);
+      drawComicSpeechOverlay(screenPt.x, screenPt.y, sp.bubbleText, color);
     }
 
     function renderSmartCursorTooltip() {
@@ -7930,7 +9039,89 @@
       }
     }
 
-    function renderOverlayEffects() {
+    function renderBannerToast() {
+      const bt = gameState.bannerToast;
+      if (!bt || !bt.active || bt.timer <= 0) return;
+
+      const elapsed = bt.maxTimer - bt.timer;
+      const inAlpha = Math.min(1, elapsed / 0.35);
+      const outAlpha = Math.min(1, bt.timer / 0.55);
+      const alpha = Math.max(0, Math.min(inAlpha, outAlpha));
+      const slideY = (1 - inAlpha) * -22;
+
+      const isGold = bt.theme === "gold";
+      const accent = isGold ? "#facc15" : "#38bdf8";
+      const bgTop = isGold ? "rgba(69, 26, 3, 0.94)" : "rgba(12, 34, 62, 0.94)";
+      const bgBot = isGold ? "rgba(30, 15, 5, 0.96)" : "rgba(15, 23, 42, 0.96)";
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "800 18px Inter, sans-serif";
+      const titleW = ctx.measureText(`${bt.icon} ${bt.title}`).width;
+      ctx.font = "600 15px Inter, sans-serif";
+      const subW = ctx.measureText(bt.subtitle).width;
+      const boxW = Math.max(410, Math.min(820, Math.max(titleW, subW) + 64));
+      const boxH = 74;
+      const bx = (WORLD_W - boxW) / 2;
+      const by = 22 + slideY;
+
+      const grad = ctx.createLinearGradient(bx, by, bx, by + boxH);
+      grad.addColorStop(0, bgTop);
+      grad.addColorStop(1, bgBot);
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Złoty / niebieski pasek po lewej stronie karty
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.roundRect(bx + 8, by + 10, 6, boxH - 20, 4);
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 18px Inter, sans-serif";
+      ctx.fillStyle = accent;
+      ctx.fillText(`${bt.icon} ${bt.title}`, WORLD_W / 2, by + 26);
+
+      ctx.font = "600 15px Inter, sans-serif";
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(bt.subtitle, WORLD_W / 2, by + 51);
+      ctx.restore();
+    }
+
+    function renderObjectivePill() {
+      if (!gameState.currentObjective) return;
+      if (gameState.bannerToast.active || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || gameState.bellyInv.expandT > 0.25 || gameState.blackHole.menuExpandT > 0.25 || isAnyCinematicPlaying()) return;
+
+      const text = `🧭 NOWY CEL: ${gameState.currentObjective}`;
+      ctx.save();
+      ctx.font = "700 13px Inter, sans-serif";
+      const tw = ctx.measureText(text).width + 30;
+      const th = 30;
+      const tx = (WORLD_W - tw) / 2;
+      const ty = 12;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.78)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, th, 15);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#e0f2fe";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, WORLD_W / 2, ty + th / 2);
+      ctx.restore();
+    }
+
+    function renderWorldEffects() {
       renderFlyingProps();
 
       if (gameState.scene !== "salon") {
@@ -7973,8 +9164,12 @@
         ctx.fillRect(0, 0, WORLD_W, WORLD_H);
         ctx.restore();
       }
+    }
 
+    function renderOverlayEffects() {
       renderActiveSpeechBubble();
+      renderBannerToast();
+      renderObjectivePill();
       renderSmartCursorTooltip();
       renderBellyInventoryOverlay();
       renderBlackHoleMenuOverlay();
@@ -7989,9 +9184,21 @@
         ctx.translate(sx, sy);
       }
 
+      // Warstwa świata z płynnym przybliżeniem / oddaleniem kamery (bez czarnych krawędzi!)
+      const cam = getCameraTransform();
+      ctx.save();
+      if (cam.zoom > 1.001) {
+        ctx.translate(WORLD_W / 2, WORLD_H / 2);
+        ctx.scale(cam.zoom, cam.zoom);
+        ctx.translate(-cam.fx, -cam.fy);
+      }
       renderSceneBackgroundAndProps();
       drawGroundBlackHolePortal();
       renderPanther();
+      renderWorldEffects();
+      ctx.restore();
+
+      // Warstwa UI ekranu (dymki, banery celu, ekwipunek, celownik)
       renderOverlayEffects();
 
       ctx.restore();
@@ -8200,15 +9407,25 @@
           }
           return;
         }
-        if (gameState.krater.mammothPermanent && gameState.krater.mammothVisible && inBox(x, y, 135, 415, 215, 220)) {
-          p.targetX = 365; p.targetFeetY = 626;
-          gameState.krater.pendingAction = "npc_krater_mammoth";
-          return;
+        if (gameState.krater.mammothPermanent && gameState.krater.mammothVisible) {
+          const mx = Math.round(gameState.krater.mammothX - 108);
+          const my = Math.round(gameState.krater.mammothY - 210);
+          if (inBox(x, y, mx, my, 215, 220)) {
+            p.targetX = Math.min(WORLD_W - 140, Math.round(gameState.krater.mammothX + 125));
+            p.targetFeetY = Math.round(gameState.krater.mammothY + 4);
+            gameState.krater.pendingAction = "npc_krater_mammoth";
+            return;
+          }
         }
-        if (gameState.krater.clownPermanent && gameState.krater.clown.visible && inBox(x, y, 605, 385, 185, 250)) {
-          p.targetX = 580; p.targetFeetY = 626;
-          gameState.krater.pendingAction = "npc_krater_clown";
-          return;
+        if (gameState.krater.clownPermanent && gameState.krater.clown.visible) {
+          const cx = Math.round(gameState.krater.clown.x - 92);
+          const cy = Math.round(gameState.krater.clown.feetY - 240);
+          if (inBox(x, y, cx, cy, 185, 250)) {
+            p.targetX = Math.round(gameState.krater.clown.x + (gameState.krater.inCirclePositions ? 115 : -115));
+            p.targetFeetY = Math.round(gameState.krater.clown.feetY + 26);
+            gameState.krater.pendingAction = "npc_krater_clown";
+            return;
+          }
         }
         if (inBox(x, y, 794, 578, 88, 54)) {
           p.targetX = 745; p.targetFeetY = 628;
