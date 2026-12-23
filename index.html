@@ -1680,7 +1680,7 @@
         boxH,
         pantherX: cx - r.w * 0.088,
         pantherFeetY: cy + r.h * 0.090,
-        mammothX: cx + r.w * 0.098,
+        mammothX: cx + r.w * 0.114,
         mammothFeetY: cy + r.h * 0.092
       };
     }
@@ -1736,10 +1736,10 @@
         list.push({ id: "nail_pile", x: 794, y: 578, w: 88, h: 54, label: "Stos obciętych paznokci", type: "look", look: "Solidna górka obciętych paznokci — Babcia pracuje nad tym z godną podziwu cierpliwością!" });
         list.push({ id: "npc_researcher", x: 880, y: 385, w: 150, h: 240, label: "Babcia", type: "talk", look: "Babcia siedzi na pniu i w całkowitym spokoju obcina paznokcie. Na pewno dobrze zna okolicę krateru!" });
         if (gameState.krater.mammothPermanent && gameState.krater.mammothVisible) {
-          list.push({ id: "npc_krater_mammoth", x: 175, y: 485, w: 150, h: 150, label: "Mamut z kilofem", type: "talk", look: "Nasz dzielny, krępy Mamut — trzyma trąbą kilof, kołysze się z nogi na nogę i pilnuje krateru!" });
+          list.push({ id: "npc_krater_mammoth", x: 135, y: 415, w: 215, h: 220, label: "Mamut z kilofem", type: "talk", look: "Nasz potężny, krępy Mamut pomocnik — trzyma trąbą kilof, kołysze się z nogi na nogę i pilnuje krateru!" });
         }
         if (gameState.krater.clownPermanent && gameState.krater.clown.visible) {
-          list.push({ id: "npc_krater_clown", x: 645, y: 455, w: 138, h: 180, label: "Klaun", type: "talk", look: "Nasz przyjaciel Klaun odpoczywa z uśmiechem po upychaniu meteorytu — poprawia różową obręcz i drapie się po długiej brodzie!" });
+          list.push({ id: "npc_krater_clown", x: 605, y: 385, w: 185, h: 250, label: "Klaun", type: "talk", look: "Nasz solidny przyjaciel Klaun odpoczywa z uśmiechem po upychaniu meteorytu — poprawia różową obręcz i drapie się po długiej brodzie!" });
         }
       } else if (sc === "osada") {
         const os = gameState.osada;
@@ -3170,7 +3170,7 @@
         kr.meteorFreed = true;
         kr.mammothPermanent = true;
         kr.mammothVisible = true;
-        kr.mammothX = 248;
+        kr.mammothX = 242;
         kr.mammothY = 626;
         kr.mammothScale = 1.0;
         kr.mammothFlipX = true;
@@ -3179,7 +3179,7 @@
         kr.clownPermanent = true;
         kr.clown.visible = true;
         kr.clown.poseCol = 0;
-        kr.clown.x = 712;
+        kr.clown.x = 695;
         kr.clown.feetY = 626;
         kr.clown.flipX = false;
       }
@@ -3774,13 +3774,13 @@
         const depthF = getDepthFactor("krater", p.feetY);
         const bellyX = p.x + 12 * depthF;
         const bellyY = p.feetY - 96 * depthF;
-        const freedX = p.x + 76 * depthF;
-        const freedY = p.feetY - 38 * depthF;
-        const clownStandX = p.x + 178 * depthF;
+        const freedX = p.x + 92 * depthF;
+        const freedY = p.feetY - 34 * depthF;
+        const clownStandX = p.x + 212 * depthF;
         const clownStandY = p.feetY + 8;
-        const MAMMOTH_IDLE_X = 248;
+        const MAMMOTH_IDLE_X = 242;
         const MAMMOTH_IDLE_Y = 626;
-        const CLOWN_IDLE_X = 712;
+        const CLOWN_IDLE_X = 695;
         const CLOWN_IDLE_Y = 626;
 
         updateBabciaNailClipping(dt);
@@ -5614,7 +5614,7 @@
       const cell = sheet.cells[0][poseCol];
       const srcImg = cell.canvas || sheet.image;
 
-      const clownH = 194 * depthF;
+      const clownH = 248 * depthF;
       const drawY = cl.feetY + cl.dy;
       const baseScale = clownH / cell.sh;
       const scaleX = baseScale * (cl.scaleX || 1);
@@ -5623,8 +5623,8 @@
       const dh = cell.sh * scaleY;
 
       // Cień pod Klaunem (maleje, gdy skacze wysoko w powietrze)
-      const airFactor = Math.max(0.30, 1 + cl.dy / 220);
-      drawGroundShadow(cl.x, cl.feetY, 56 * depthF * airFactor, 0.34 * airFactor);
+      const airFactor = Math.max(0.30, 1 + cl.dy / 240);
+      drawGroundShadow(cl.x, cl.feetY, 72 * depthF * airFactor, 0.36 * airFactor);
 
       // Kreskówkowe linie ruchu podczas skoku Klauna
       if (cl.motionLines > 0.12) {
@@ -6239,10 +6239,10 @@
           ctx.restore();
         }
 
-        // Mały, krępy Mamut (wszystkie klatki arkusza + stały cykl IDLE po lewej stronie ekranu — NIGDY nie znika!)
+        // Silny, krępy Mamut pomocnik (+38% skali — sięga Panterze do klatki/ramion, stały cykl IDLE po lewej — NIGDY nie znika!)
         if (kr.mammothVisible) {
           const mamDf = getDepthFactor("krater", kr.mammothY);
-          const mamHeight = 168 * mamDf;
+          const mamHeight = 232 * mamDf;
           const bMam = getSpeakerTalkBounce("Mamut");
           if (kr.digStage === "summon_mammoth") {
             drawGroundedSpriteEx("mamut", kr.mammothCol, kr.mammothRow, kr.mammothX, kr.mammothY, mamHeight, {
@@ -6253,7 +6253,7 @@
             });
           } else {
             const airRatio = Math.max(0.45, 1 + (kr.mammothDy || 0) / 140);
-            drawGroundShadow(kr.mammothX, kr.mammothY, 54 * mamDf * airRatio, 0.34 * airRatio);
+            drawGroundShadow(kr.mammothX, kr.mammothY, 74 * mamDf * airRatio, 0.36 * airRatio);
             drawGroundedSpriteEx("mamut", kr.mammothCol, kr.mammothRow, kr.mammothX, kr.mammothY + (kr.mammothDy || 0), mamHeight, {
               flipX: kr.mammothFlipX,
               lean: kr.mammothLean || 0,
@@ -6264,9 +6264,9 @@
             // Triumfalny podrzut kilofa w powietrze tuż po wyważeniu meteorytu!
             if (kr.pickaxeTossY > 1) {
               ctx.save();
-              ctx.translate(kr.mammothX - 24 * mamDf, kr.mammothY - 115 * mamDf - kr.pickaxeTossY);
+              ctx.translate(kr.mammothX - 34 * mamDf, kr.mammothY - 158 * mamDf - kr.pickaxeTossY);
               ctx.rotate(kr.pickaxeTossRot || 0);
-              ctx.font = `${Math.round(50 * mamDf)}px sans-serif`;
+              ctx.font = `${Math.round(62 * mamDf)}px sans-serif`;
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.fillText("⛏️", 0, 0);
@@ -6277,8 +6277,8 @@
 
         // Oryginalny, niezmieniony kosmiczny meteoryt leżący na śniegu (ETAP 2E, 3 i 4 — zanim zacznie być upychany w kieszeni)
         if (kr.digStage === "meteor_freed" || kr.digStage === "clown_enter" || kr.digStage === "clown_dialog") {
-          drawGroundShadow(kr.meteorX, kr.meteorY + 46, 62, 0.34);
-          drawFlyingMeteorRock(kr.meteorX, kr.meteorY, kr.meteorRot, kr.meteorScale, 148);
+          drawGroundShadow(kr.meteorX, kr.meteorY + 38, 52, 0.34);
+          drawFlyingMeteorRock(kr.meteorX, kr.meteorY, kr.meteorRot, kr.meteorScale, 122);
         }
 
         // Klaun podczas wejścia, dialogu ORAZ na stałe w cyklu IDLE po prawej (w trakcie skoków rysowany w renderPanther nad kieszenią!)
@@ -6545,7 +6545,7 @@
             ctx.beginPath();
             ctx.rect(mouthX - rx * 2.1, mouthY - 240 * depthFactor, rx * 4.2, 240 * depthFactor + ry * 0.65);
             ctx.clip();
-            drawFlyingMeteorRock(kr.meteorX, kr.meteorY + sinkOffset, kr.meteorRot + kr.pocketBulge * 0.14, rockScale, 148);
+            drawFlyingMeteorRock(kr.meteorX, kr.meteorY + sinkOffset, kr.meteorRot + kr.pocketBulge * 0.14, rockScale, 122);
             ctx.restore();
           }
 
@@ -6630,7 +6630,7 @@
       const who = sp.bubbleSpeaker || "";
       if (who === "Mamut") {
         if (sc === "osada") { bx = gameState.osada.landX; by = gameState.osada.landY - 258; }
-        else if (sc === "krater") { bx = gameState.krater.mammothX; by = gameState.krater.mammothY - 205; }
+        else if (sc === "krater") { bx = gameState.krater.mammothX; by = gameState.krater.mammothY - 236 * getDepthFactor("krater", gameState.krater.mammothY); }
         color = "#f59e0b";
       } else if (who === "Zawiadowca stacji") {
         bx = 615; by = 385; color = "#38bdf8";
@@ -6644,7 +6644,7 @@
         bx = 945; by = 390; color = "#38bdf8";
       } else if (who === "Klaun") {
         bx = gameState.krater.clown.x;
-        by = gameState.krater.clown.feetY + gameState.krater.clown.dy - 195 * getDepthFactor("krater", gameState.krater.clown.feetY);
+        by = gameState.krater.clown.feetY + gameState.krater.clown.dy - 248 * getDepthFactor("krater", gameState.krater.clown.feetY);
         color = "#ec4899";
       } else if (who === "Kot") {
         bx = 165; by = 560; color = "#f59e0b";
@@ -8200,13 +8200,13 @@
           }
           return;
         }
-        if (gameState.krater.mammothPermanent && gameState.krater.mammothVisible && inBox(x, y, 175, 485, 150, 150)) {
-          p.targetX = 355; p.targetFeetY = 626;
+        if (gameState.krater.mammothPermanent && gameState.krater.mammothVisible && inBox(x, y, 135, 415, 215, 220)) {
+          p.targetX = 365; p.targetFeetY = 626;
           gameState.krater.pendingAction = "npc_krater_mammoth";
           return;
         }
-        if (gameState.krater.clownPermanent && gameState.krater.clown.visible && inBox(x, y, 645, 455, 138, 180)) {
-          p.targetX = 595; p.targetFeetY = 626;
+        if (gameState.krater.clownPermanent && gameState.krater.clown.visible && inBox(x, y, 605, 385, 185, 250)) {
+          p.targetX = 580; p.targetFeetY = 626;
           gameState.krater.pendingAction = "npc_krater_clown";
           return;
         }
