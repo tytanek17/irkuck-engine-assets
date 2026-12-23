@@ -349,7 +349,7 @@
     const CHAR_ANIM_SPEED = 0.4;
 
     function getAssetUrls(filename) {
-      const bust = "v=20261222c";
+      const bust = "v=20261223a";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -388,6 +388,10 @@
         ],
         label: "Postaci: Krater (Babcia)"
       },
+      clown_krater:   {
+        file: "clown_krater.png", cols: 1, rows: 1, isSprite: true, rawGrid: true,
+        label: "Postać: Klaun"
+      },
       bg_osada_przed: { file: "1797777333004.jpg", isSprite: false, label: "Tło: Osada (przed)" },
       bg_osada_po:    { file: "1797781311806.jpg", isSprite: false, label: "Tło: Osada (po)" },
       mamut:          { file: "1797777334186.png", cols: 4, rows: 3, isSprite: true,  label: "Mamut" }
@@ -399,7 +403,31 @@
     // 2. KLIMATYCZNA MUZYKA KULTUROWA (STYL MIDI Z GIER O RÓŻOWEJ PANTERZE)
     // =========================================================================
     function playSfx() {
-      // Celowo wyciszone — brak irytujących efektów dźwiękowych SFX
+      // Celowo wyciszone — brak irytujących efektów dźwiękowych SFX (zgodnie z AGENTS.md)
+    }
+
+    // Rejestr i hooki zdarzeń dźwiękowych dla sekwencji w 3. Kraterze (gotowe do podpięcia audio bez naruszania ciszy SFX)
+    const SCENE_SFX_HOOKS = {
+      pickaxe_clang:   "Brzdęk kilofa o kamień",
+      mammoth_trumpet: "Trąbnięcie mamuta",
+      clown_greet:     "Radosne powitanie Klauna",
+      clown_boing:     "Sprężyste 'boing' podczas skoków Klauna",
+      pocket_stretch:  "Dźwięk rozciąganej kieszeni/tkaniny"
+    };
+    window.__SFX_HOOK_LOG__ = [];
+    function triggerSceneSfxHook(hookName, detail = {}) {
+      const entry = {
+        hook: hookName,
+        label: SCENE_SFX_HOOKS[hookName] || hookName,
+        time: typeof gameState !== "undefined" ? Number(gameState.time.toFixed(2)) : 0,
+        detail
+      };
+      window.__SFX_HOOK_LOG__.push(entry);
+      if (window.__SFX_HOOK_LOG__.length > 60) window.__SFX_HOOK_LOG__.shift();
+      try {
+        window.dispatchEvent(new CustomEvent("pinkpanther:sfx", { detail: entry }));
+      } catch (_) {}
+      playSfx(hookName, detail);
     }
 
     const MusicEngine = {
@@ -909,6 +937,27 @@
         meteorScale: 1,
         bellyOpenAlpha: 0,
         catchBounce: 0,
+        pocketStuffDepth: 0,
+        pocketStretch: 0,
+        pocketBulge: 0,
+        pantherGreetBounce: 0,
+        pantherResignPhase: 0,
+        meteorFreed: false,
+        clown: {
+          visible: false,
+          x: 1180,
+          feetY: 500,
+          dy: 0,
+          flipX: false,
+          scaleX: 1,
+          scaleY: 1,
+          rotation: 0,
+          hoopBounce: 0,
+          beardFlutter: 0,
+          shoeKick: 0,
+          motionLines: 0,
+          effort: 0
+        },
         pendingAction: null,
         babcia: {
           phase: "idle",
@@ -1675,6 +1724,7 @@
       if (s.includes("przewodnik")) return "🧭";
       if (s.includes("husky") || s.includes("pies")) return "🐺";
       if (s.includes("babci")) return "👵";
+      if (s.includes("klaun")) return "🤡";
       if (s.includes("badacz") || s.includes("naukowiec")) return "🔬";
       if (s.includes("podróżnicz")) return "👧";
       if (s.includes("podróżnik")) return "🧳";
@@ -3051,16 +3101,40 @@
       goToScene("osada");
     }
 
-    function replayKraterSequence() {
+    function resetKraterCutsceneVisuals() {
       const kr = gameState.krater;
-      kr.hasMeteorite = false;
-      kr.triedPickaxe = false;
       kr.digStage = "idle";
       kr.digTimer = 0;
       kr.digBurstMask = 0;
       kr.bellyOpenAlpha = 0;
       kr.catchBounce = 0;
+      kr.pocketStuffDepth = 0;
+      kr.pocketStretch = 0;
+      kr.pocketBulge = 0;
+      kr.pantherGreetBounce = 0;
+      kr.pantherResignPhase = 0;
+      kr.meteorFreed = false;
+      kr.clown.visible = false;
+      kr.clown.x = 1180;
+      kr.clown.feetY = 500;
+      kr.clown.dy = 0;
+      kr.clown.flipX = false;
+      kr.clown.scaleX = 1;
+      kr.clown.scaleY = 1;
+      kr.clown.rotation = 0;
+      kr.clown.hoopBounce = 0;
+      kr.clown.beardFlutter = 0;
+      kr.clown.shoeKick = 0;
+      kr.clown.motionLines = 0;
+      kr.clown.effort = 0;
+    }
+
+    function replayKraterSequence() {
+      const kr = gameState.krater;
+      kr.hasMeteorite = false;
+      kr.triedPickaxe = false;
       kr.pendingAction = null;
+      resetKraterCutsceneVisuals();
       removeItem("meteorite");
       goToScene("krater");
     }
@@ -3087,11 +3161,7 @@
       gameState.particles = [];
       gameState.floatingTexts = [];
       gameState.flyingProps = [];
-      gameState.krater.digStage = "idle";
-      gameState.krater.digTimer = 0;
-      gameState.krater.digBurstMask = 0;
-      gameState.krater.bellyOpenAlpha = 0;
-      gameState.krater.catchBounce = 0;
+      resetKraterCutsceneVisuals();
 
       const lookBtn = document.getElementById("btn-look");
       lookBtn.classList.remove("nav-btn-active");
@@ -3630,43 +3700,37 @@
         const kr = gameState.krater;
         const m = getKraterMeteorCoords();
         const depthF = getDepthFactor("krater", p.feetY);
+        const bellyX = p.x + 12 * depthF;
+        const bellyY = p.feetY - 96 * depthF;
+        const freedX = p.x + 76 * depthF;
+        const freedY = p.feetY - 38 * depthF;
+        const clownStandX = p.x + 178 * depthF;
+        const clownStandY = p.feetY + 8;
 
         updateBabciaNailClipping(dt);
+
+        // Wygaszanie sprężystego wybrzuszenia kieszeni i podskoku powitalnego
+        if (kr.pocketBulge > 0) kr.pocketBulge = Math.max(0, kr.pocketBulge - dt * 2.4);
+        if (kr.pantherGreetBounce > 0) kr.pantherGreetBounce = Math.max(0, kr.pantherGreetBounce - dt * 1.4);
 
         if (kr.digStage === "idle" && !isLocked && dist <= 5 && kr.pendingAction) {
           const act = kr.pendingAction;
           kr.pendingAction = null;
 
-          if (act === "meteorite") {
+          if (act === "meteorite" || act === "use_mammoth_on_meteorite") {
             p.facingLeft = false;
+            clearSelectedItem();
             if (kr.hasMeteorite) {
-              say("Różowa Pantera", "Kosmiczny odłamek meteorytu wpadł już prosto do mojego brzucha i jest bezpieczny w kieszeni!");
+              say("Różowa Pantera", "Meteoryt siedzi już głęboko w kieszeni dzięki Mamutowi i Klaunowi — nie trzeba go drugi raz kopać!");
             } else if (!gameState.osada.hasPickaxe) {
               say("Różowa Pantera", "Ten meteoryt siedzi głęboko w zamarzniętej ziemi! Gołymi łapami go nie ruszę — przydałby się kilof z 4. Osady po prawej.");
             } else {
+              resetKraterCutsceneVisuals();
               kr.digStage = "panther_digging";
               kr.digTimer = 0;
               kr.digBurstMask = 0;
               updateGagBadgeUI();
-              say("Różowa Pantera", "Mam solidny kilof! Raz, dwa i rozbiję ten kamyczek jak orzeszek!");
-            }
-          } else if (act === "use_mammoth_on_meteorite") {
-            p.facingLeft = false;
-            clearSelectedItem();
-            if (kr.hasMeteorite) {
-              say("Różowa Pantera", "Meteoryt już mamy w kieszeni — Mamut może teraz odpocząć!");
-            } else if (!gameState.osada.hasPickaxe) {
-              say("Różowa Pantera", "Mamut chętnie by pomógł, ale bez kilofa nawet on może sobie ukruszyć kły! Zgarnijmy najpierw kilof w 4. Osadzie.");
-            } else {
-              kr.digStage = "summon_mammoth";
-              kr.digTimer = 0;
-              kr.digBurstMask = 0;
-              kr.bellyOpenAlpha = 0;
-              kr.catchBounce = 0;
-              updateGagBadgeUI();
-              spawnSparks(p.x + 10, p.feetY - 75 * depthF, 24, "#f472b6", 110);
-              spawnFloatingText("PYK!", p.x + 10, p.feetY - 175 * depthF, "#f472b6", 34, 1.4);
-              say("Różowa Pantera", "Przyjacielu, wyskakuj z kieszeni! Czas pokazać temu kamieniowi prawdziwą syberyjską siłę!");
+              say("Różowa Pantera", "Mam solidny kilof! Raz, dwa i wydobędę ten kosmiczny głaz!");
             }
           } else if (act === "nail_pile") {
             p.facingLeft = false;
@@ -3674,12 +3738,12 @@
           } else if (act === "npc_researcher") {
             p.facingLeft = false;
             if (kr.hasMeteorite) {
-              say("Babcia", "Widziałam to na własne oczy!! Mamut wystrzelił ten kamień w chmury, a Ty złapałeś go prosto do brzucha! Aż mi nożyczki zadrżały!");
+              say("Babcia", "Widziałam to na własne oczy!! Najpierw Mamut go wyłupał, a potem ten Klaun z różową obręczą wepchnął cały głaz do Twojej kieszeni! Aż mi nożyczki zadrżały!");
             } else {
               say("Babcia", "Cii, nie przeszkadzaj, bo mi się paznokieć krzywo obetnie... Chcesz zapytać o ten kamień w kraterze?", false, [
                 {
                   label: "⛏️ Jak mogę wydobyć ten meteoryt?",
-                  action: () => say("Babcia", "Twardy jak moje paznokcie u nóg! Będziesz potrzebować porządnego kilofa z 4. Osady po prawej — i kogoś o naprawdę mamuciej sile!")
+                  action: () => say("Babcia", "Twardy jak moje paznokcie u nóg! Weź kilof z 4. Osady po prawej i użyj go na meteorycie — a potem przyda się naprawdę mocne wsparcie!")
                 },
                 {
                   label: "☄️ Czy ten meteoryt jest groźny?",
@@ -3695,233 +3759,463 @@
             return;
           }
         } else if (kr.digStage === "panther_digging") {
+          // KROK 1: Nieudana próba Pantery + wyraźna gestykulacja rezygnacji ("nie dam rady")
           kr.digTimer += dt;
-          const strikeX = m.cx - m.boxW * 0.25;
+          const strikeX = m.cx - m.boxW * 0.22;
           const strikeY = m.cy + 6;
 
-          if (kr.digTimer >= 0.9 && !(kr.digBurstMask & 1)) {
+          if (kr.digTimer >= 0.85 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
             gameState.cameraShake = 6;
             p.recoilX = -16;
+            triggerSceneSfxHook("pickaxe_clang", { attempt: 1 });
             spawnSparks(strikeX, strikeY, 18, "#fde047", 105);
-            spawnFloatingText("BRZDĘK!!", m.cx, m.cy - 65, "#fde047", 30, 1.4);
-            say("Różowa Pantera", "Auć! Ale twardy! Spróbuję mocniej!");
+            spawnFloatingText("BRZDĘK!!", m.cx, m.cy - 65, "#fde047", 30, 1.3);
+            say("Różowa Pantera", "Auć! Ale twardy! Kilof aż się odbił — spróbuję jeszcze mocniej!");
           }
-          if (kr.digTimer >= 2.5 && !(kr.digBurstMask & 2)) {
+          if (kr.digTimer >= 2.15 && !(kr.digBurstMask & 2)) {
             kr.digBurstMask |= 2;
             gameState.cameraShake = 9;
-            p.recoilX = -28;
-            p.dizzyTimer = 1.3;
+            p.recoilX = -26;
+            p.dizzyTimer = 1.1;
+            triggerSceneSfxHook("pickaxe_clang", { attempt: 2, stuck: true });
             spawnSparks(strikeX, strikeY, 22, "#fb923c", 125);
             spawnSnowBurst(strikeX, strikeY + 18, 16, 0.8);
-            spawnFloatingText("DZWOOONG!!", m.cx, m.cy - 80, "#fb923c", 32, 1.5);
-            say("Różowa Pantera", "OJOJ! Aż mi wąsy zadrżały! Jeszcze jeden raz...");
+            spawnFloatingText("DZWOOONG!!", m.cx, m.cy - 80, "#fb923c", 32, 1.4);
           }
-          if (kr.digTimer >= 4.1 && !(kr.digBurstMask & 4)) {
-            kr.digBurstMask |= 4;
-            spawnSparks(strikeX, strikeY, 6, "#bae6fd", 45);
-            spawnFloatingText("pik...", m.cx, m.cy - 55, "#cbd5e1", 22, 1.4);
-          }
-
-          if (kr.digTimer >= 5.2) {
-            kr.digStage = "idle";
-            kr.digTimer = 0;
-            kr.triedPickaxe = true;
-            updateGagBadgeUI();
-            if (gameState.osada.inPocket) {
-              say("Różowa Pantera", "Uff! Nie mogę, nie mam tyle siły! Wybierz z Kieszeni 🦣 Mamuta i użyj go na meteorycie — przekażę mu kilof!");
-            } else {
-              say("Różowa Pantera", "Uff! Nie mogę, nie mam tyle siły! Muszę znaleźć kogoś znacznie silniejszego w 4. Osadzie po prawej!");
+          if (kr.digTimer >= 2.85) {
+            kr.pantherResignPhase = Math.min(1, (kr.digTimer - 2.85) / 1.95);
+            // Wyraźne kręcenie głową / wzruszenie ramionami
+            p.lean = Math.sin((kr.digTimer - 2.85) * 6.5) * 0.085 * (1 - kr.pantherResignPhase * 0.35);
+            if (!(kr.digBurstMask & 4)) {
+              kr.digBurstMask |= 4;
+              spawnFloatingText("Ech... nie dam rady! 😓", p.x + 95, p.feetY - 118 * depthF, "#cbd5e1", 24, 1.5);
+              say("Różowa Pantera", "Uff! Nie dam rady — ten kamień ani drgnie, a mnie już łapy opadają! Czas na ciężką artylerię z kieszeni!");
             }
           }
+
+          if (kr.digTimer >= 4.85) {
+            p.lean = 0;
+            kr.pantherResignPhase = 0;
+            kr.triedPickaxe = true;
+            kr.digStage = "summon_mammoth";
+            kr.digTimer = 0;
+            kr.digBurstMask = 0;
+            kr.bellyOpenAlpha = 0.9;
+            triggerSceneSfxHook("pocket_stretch", { reason: "summon_mammoth" });
+            spawnSparks(bellyX, bellyY, 24, "#f472b6", 110);
+            spawnFloatingText("PYK!", bellyX, bellyY - 85 * depthF, "#f472b6", 34, 1.3);
+            say("Różowa Pantera", "Przyjacielu, wyskakuj z kieszeni! Potrzebuję Twojej mamuciej siły!");
+          }
         } else if (kr.digStage === "summon_mammoth") {
+          // KROK 2A: Pantera wyciąga Mamuta z kieszeni
           kr.digTimer += dt;
-          const u = Math.min(1, kr.digTimer / 1.35);
+          const u = Math.min(1, kr.digTimer / 1.25);
           const e = u * u * (3 - 2 * u);
-          const startX = p.x + 12;
-          const startY = p.feetY - 75 * depthF;
-          const endX = m.mammothX;
-          const endY = m.mammothFeetY;
-          kr.mammothX = startX + (endX - startX) * e;
-          kr.mammothY = startY + (endY - startY) * e - Math.sin(u * Math.PI) * 115;
+          kr.bellyOpenAlpha = Math.max(0, 1 - u * 1.4);
+          kr.mammothX = bellyX + (m.mammothX - bellyX) * e;
+          kr.mammothY = bellyY + (m.mammothFeetY - bellyY) * e - Math.sin(u * Math.PI) * 115;
           kr.mammothScale = 0.08 + e * 0.92;
 
-          if (u < 1 && Math.random() < 0.65) {
+          if (u < 1 && Math.random() < 0.6) {
             spawnSparks(kr.mammothX, kr.mammothY - 45 * kr.mammothScale, 2, "#fde047", 55);
           }
           if (u >= 1 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
-            kr.mammothX = endX;
-            kr.mammothY = endY;
+            kr.mammothX = m.mammothX;
+            kr.mammothY = m.mammothFeetY;
             kr.mammothScale = 1.0;
             gameState.cameraShake = 10;
-            spawnSnowBurst(endX, endY, 26, 0.95);
-            spawnFloatingText("BUM!", endX, endY - 190 * depthF, "#fb923c", 32, 1.2);
+            triggerSceneSfxHook("mammoth_trumpet", { phase: "arrive" });
+            spawnSnowBurst(m.mammothX, m.mammothFeetY, 26, 0.95);
+            spawnFloatingText("TRUUUU! BUM!", m.mammothX, m.mammothFeetY - 190 * depthF, "#fb923c", 30, 1.2);
           }
 
-          if (kr.digTimer >= 1.95) {
+          if (kr.digTimer >= 1.65) {
             kr.digStage = "handing_pickaxe";
             kr.digTimer = 0;
             kr.digBurstMask = 0;
-            say("Różowa Pantera", "Proszę bardzo, przyjacielu — trzymaj kilof! Pokaż temu kamieniowi, kto tu rządzi!");
+            kr.bellyOpenAlpha = 0;
+            say("Różowa Pantera", "Łap kilof trąbą, przyjacielu! Wyłupmy ten głaz!");
           }
         } else if (kr.digStage === "handing_pickaxe") {
+          // KROK 2B: Mamut chwyta kilof trąbą
           kr.digTimer += dt;
-          const u = Math.min(1, kr.digTimer / 1.35);
+          const u = Math.min(1, kr.digTimer / 1.05);
           const e = u * u * (3 - 2 * u);
           const sx = p.x + 28 * depthF;
           const sy = p.feetY - 115 * depthF;
           const ex = m.mammothX - 42 * depthF;
           const ey = m.mammothFeetY - 108 * depthF;
           kr.pickaxeX = sx + (ex - sx) * e;
-          kr.pickaxeY = sy + (ey - sy) * e - Math.sin(u * Math.PI) * 75;
+          kr.pickaxeY = sy + (ey - sy) * e - Math.sin(u * Math.PI) * 72;
 
           if (u >= 1 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
             spawnSparks(ex, ey, 14, "#fde047", 75);
-            spawnFloatingText("MAM GO!", ex, ey - 55, "#fde047", 26, 1.2);
+            spawnFloatingText("MAM GO!", ex, ey - 55, "#fde047", 26, 1.1);
           }
 
-          if (kr.digTimer >= 1.95) {
+          if (kr.digTimer >= 1.35) {
             kr.digStage = "mammoth_windup";
             kr.digTimer = 0;
             kr.digBurstMask = 0;
-            say("Mamut", "TRUUUU! Odsuń się trochę, Różowa Pantero... biorę zamach stulecia!!");
+            triggerSceneSfxHook("mammoth_trumpet", { phase: "windup" });
+            say("Mamut", "TRUUUU! Odsuń się trochę, Pantero — biorę zamach stulecia!!");
           }
         } else if (kr.digStage === "mammoth_windup") {
           kr.digTimer += dt;
-          if (kr.digTimer >= 0.45 && !(kr.digBurstMask & 1)) {
+          if (kr.digTimer >= 0.35 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
-            spawnFloatingText("EEEEEEE...", m.mammothX, m.mammothFeetY - 210 * depthF, "#fb923c", 30, 1.3);
+            spawnFloatingText("HUUUUP...", m.mammothX, m.mammothFeetY - 210 * depthF, "#fb923c", 30, 1.2);
           }
-          if (kr.digTimer >= 1.85) {
+          if (kr.digTimer >= 1.4) {
             kr.digStage = "mammoth_striking";
             kr.digTimer = 0;
             kr.digBurstMask = 0;
           }
         } else if (kr.digStage === "mammoth_striking") {
+          // KROK 2C: Energiczne uderzenie Mamuta uwalniające meteoryt
           kr.digTimer += dt;
 
           if (kr.digTimer >= 0.28 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
-            gameState.cameraShake = 20;
-            spawnSnowBurst(m.cx, m.cy + 12, 52, 1.35);
-            spawnSparks(m.cx, m.cy, 44, "#fde047", 175);
-            spawnFloatingText("ŁUUUUP!!", m.cx, m.cy - 75, "#fb923c", 46, 1.5);
+            gameState.cameraShake = 18;
+            triggerSceneSfxHook("pickaxe_clang", { by: "mammoth", heavy: true });
+            spawnSnowBurst(m.cx, m.cy + 12, 50, 1.3);
+            spawnSparks(m.cx, m.cy, 42, "#fde047", 170);
+            spawnFloatingText("ŁUUUUP!!", m.cx, m.cy - 75, "#fb923c", 44, 1.4);
           }
 
-          if (kr.digTimer >= 1.35) {
-            kr.digStage = "meteor_flying";
+          if (kr.digTimer >= 1.05) {
+            kr.digStage = "meteor_freed";
             kr.digTimer = 0;
             kr.digBurstMask = 0;
+            kr.meteorFreed = true;
             kr.meteorX = m.cx;
             kr.meteorY = m.cy;
             kr.meteorRot = 0;
-            kr.meteorScale = 1.0;
-            kr.bellyOpenAlpha = 0;
-            spawnFloatingText("WZIUUUUU!!", m.cx, m.cy - 115, "#38bdf8", 36, 1.6);
-            say("Różowa Pantera", "O RANY!! Ale go wystrzeliłeś w chmury!! Patrz — zawisł w powietrzu!");
+            kr.meteorScale = 1.26;
+            spawnFloatingText("CHRUP! WYSKOCZYŁ!", m.cx, m.cy - 105, "#38bdf8", 32, 1.4);
+            say("Mamut", "Gotowe — skała wolna! Wskakuję z powrotem do Twojej kieszeni!");
           }
-        } else if (kr.digStage === "meteor_flying") {
+        } else if (kr.digStage === "meteor_freed") {
+          // KROK 2D: Meteoryt odskakuje z krateru na śnieg, a Mamut wraca do kieszeni
           kr.digTimer += dt;
-          const bellyX = p.x + 8 * depthF;
-          const bellyY = p.feetY - 96 * depthF;
-          const peakX = (m.cx + bellyX) * 0.5 - 15;
-          const peakY = 58;
+          const rockU = Math.min(1, kr.digTimer / 0.95);
+          const rockE = rockU * rockU * (3 - 2 * rockU);
+          kr.meteorX = m.cx + (freedX - m.cx) * rockE;
+          kr.meteorY = m.cy + (freedY - m.cy) * rockE - Math.sin(rockU * Math.PI) * 95;
+          kr.meteorRot = rockU * 3.8;
+          kr.meteorScale = 1.28;
 
-          if (kr.digTimer < 1.6) {
-            const k = kr.digTimer / 1.6;
-            const easeOut = 1 - Math.pow(1 - k, 2.2);
-            kr.meteorX = m.cx + (peakX - m.cx) * k;
-            kr.meteorY = m.cy + (peakY - m.cy) * easeOut;
-            kr.meteorScale = 1.0 - k * 0.25;
-            kr.bellyOpenAlpha = 0;
-            kr.meteorRot += dt * 7.5;
-          } else if (kr.digTimer < 2.5) {
-            const hoverT = kr.digTimer - 1.6;
-            kr.meteorX = peakX;
-            kr.meteorY = peakY + Math.sin(hoverT * 10) * 4;
-            kr.meteorScale = 0.75;
-            kr.meteorRot += dt * 2.0;
-            kr.bellyOpenAlpha = Math.min(1, hoverT / 0.55);
+          if (rockU >= 1 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            kr.meteorX = freedX;
+            kr.meteorY = freedY;
+            gameState.cameraShake = 11;
+            spawnSnowBurst(freedX, freedY + 26, 26, 0.9);
+            spawnFloatingText("BUM!!", freedX, freedY - 58, "#fb923c", 32, 1.1);
+          }
 
-            if (!(kr.digBurstMask & 1)) {
-              kr.digBurstMask |= 1;
-              spawnFloatingText("...?!", peakX + 45, peakY + 12, "#fde047", 34, 1.0);
-              say("Różowa Pantera", "Oho! Zaczyna spadać prosto na mnie! Szybko — OTWIERAM BRZUCH, wpadaj do środka!!");
-            }
-          } else {
-            const k = Math.min(1, (kr.digTimer - 2.5) / 1.9);
-            const easeIn = k * k;
-            kr.meteorX = peakX + (bellyX - peakX) * k;
-            kr.meteorY = peakY + (bellyY - peakY) * easeIn;
-            kr.meteorScale = 0.75 - k * 0.35;
-            kr.bellyOpenAlpha = 1;
-            kr.meteorRot += dt * 10.5;
-
-            if (!(kr.digBurstMask & 2)) {
+          if (kr.digTimer >= 0.7) {
+            const retU = Math.min(1, (kr.digTimer - 0.7) / 1.05);
+            const retE = retU * retU * (3 - 2 * retU);
+            kr.mammothX = m.mammothX + (bellyX - m.mammothX) * retE;
+            kr.mammothY = (m.mammothFeetY - 60) + (bellyY - (m.mammothFeetY - 60)) * retE - Math.sin(retU * Math.PI) * 95;
+            kr.mammothScale = Math.max(0.05, 1 - Math.pow(retU, 1.3) * 0.95);
+            kr.bellyOpenAlpha = Math.sin(retU * Math.PI) * 0.85;
+            if (retU >= 1 && !(kr.digBurstMask & 2)) {
               kr.digBurstMask |= 2;
-              spawnFloatingText("ŚWIIIIIST!!", peakX, peakY + 75, "#fb923c", 32, 1.4);
+              spawnSparks(bellyX, bellyY, 18, "#f472b6", 90);
+              spawnFloatingText("PYK!", bellyX, bellyY - 65, "#f472b6", 28, 1.0);
             }
           }
 
-          if (Math.random() < 0.75) {
-            spawnSparks(kr.meteorX, kr.meteorY, 2, "#fb923c", 48);
-          }
-
-          if (kr.digTimer >= 4.4) {
-            kr.digStage = "meteor_caught";
+          if (kr.digTimer >= 1.9) {
+            kr.digStage = "clown_enter";
             kr.digTimer = 0;
             kr.digBurstMask = 0;
             kr.bellyOpenAlpha = 0;
-            kr.catchBounce = 1.0;
-            kr.hasMeteorite = true;
-            gameState.cameraShake = 12;
-            spawnSparks(bellyX, bellyY, 36, "#fde047", 140);
-            spawnFloatingText("PLUM!!", bellyX, bellyY - 88, "#f472b6", 42, 1.5);
-            addItem("meteorite", "☄️", "Odłamek meteorytu", "Wystrzelony przez Mamuta kilofem i złapany przez Panterę prosto do brzucha!");
-            say("Różowa Pantera", "GULP!! Idealnie wpadł do środka! Mamy kolejny element — kosmiczny meteoryt!");
+            kr.clown.visible = true;
+            kr.clown.x = 1220;
+            kr.clown.feetY = clownStandY;
+            kr.clown.dy = 0;
+            kr.clown.flipX = false; // Profil skierowany w lewo (w stronę Pantery)
+            kr.clown.scaleX = 1;
+            kr.clown.scaleY = 1;
+            kr.clown.rotation = 0;
+            kr.clown.motionLines = 0;
+            kr.clown.effort = 0;
           }
-        } else if (kr.digStage === "meteor_caught") {
+        } else if (kr.digStage === "clown_enter") {
+          // KROK 3: Pojawienie się Klauna i żywiołowe powitanie Pantery
           kr.digTimer += dt;
-          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.85);
+          const walkU = Math.min(1, kr.digTimer / 1.95);
+          const walkE = walkU * walkU * (3 - 2 * walkU);
+          kr.clown.visible = true;
+          kr.clown.flipX = false;
+          kr.clown.x = 1220 + (clownStandX - 1220) * walkE;
+          kr.clown.feetY = clownStandY;
 
-          if (kr.digTimer >= 1.25 && !(kr.digBurstMask & 1)) {
+          if (walkU < 1) {
+            const stepWave = Math.sin(kr.digTimer * 9.5);
+            kr.clown.dy = -Math.abs(stepWave) * 11;
+            kr.clown.rotation = stepWave * 0.055;
+            kr.clown.hoopBounce = stepWave * 0.8;
+            kr.clown.shoeKick = Math.abs(stepWave);
+            kr.clown.beardFlutter = stepWave * 0.6;
+          } else {
+            kr.clown.dy = 0;
+            kr.clown.rotation = 0;
+            kr.clown.hoopBounce = 0;
+            kr.clown.shoeKick = 0;
+            kr.clown.beardFlutter = 0;
+          }
+
+          // Żywiołowe powitanie Pantery (podskok, machanie, uśmiech)
+          if (kr.digTimer >= 0.45 && !(kr.digBurstMask & 1)) {
             kr.digBurstMask |= 1;
-            spawnSparks(p.x + 12 * depthF, p.feetY - 175 * depthF, 12, "#cbd5e1", 55);
-            spawnFloatingText("*puff!* Cieplutki!", p.x + 15, p.feetY - 220 * depthF, "#fde047", 26, 1.4);
+            kr.pantherGreetBounce = 1.0;
+            triggerSceneSfxHook("clown_greet", { speaker: "Różowa Pantera" });
+            spawnSparks(p.x + 15, p.feetY - 185 * depthF, 18, "#fde047", 90);
+            spawnFloatingText("HEJ!! KLAUN!! 🎉", p.x + 15, p.feetY - 225 * depthF, "#f472b6", 32, 1.6);
+            say("Różowa Pantera", "O! Kogo ja widzę! Cześć, stary druhu — ale fajnie, że wpadłeś!");
+          }
+          if (kr.digTimer >= 1.35 && !(kr.digBurstMask & 2)) {
+            kr.digBurstMask |= 2;
+            kr.pantherGreetBounce = 0.85;
           }
 
-          if (kr.digTimer >= 2.4) {
-            kr.digStage = "mammoth_returning";
+          if (kr.digTimer >= 2.65) {
+            kr.digStage = "clown_dialog";
             kr.digTimer = 0;
-            say("Mamut", "Hahaha, co za chwyt stulecia! Oddaję kilof i wskakuję z powrotem do Twojej kieszeni!");
+            kr.digBurstMask = 0;
+            kr.clown.x = clownStandX;
+            kr.clown.dy = 0;
+            kr.clown.rotation = 0;
+            say("Klaun", "Hej, widzę, że masz robotę! Pomóc ci?");
           }
-        } else if (kr.digStage === "mammoth_returning") {
+        } else if (kr.digStage === "clown_dialog") {
+          // KROK 4: Dialog — Klaun proponuje pomoc, Pantera wskazuje meteoryt i kieszeń
           kr.digTimer += dt;
-          const u = Math.min(1, kr.digTimer / 1.35);
-          const e = u * u * (3 - 2 * u);
-          const startX = m.mammothX;
-          const startY = m.mammothFeetY - 75;
-          const endX = p.x + 12;
-          const endY = p.feetY - 75 * depthF;
-          kr.mammothX = startX + (endX - startX) * e;
-          kr.mammothY = startY + (endY - startY) * e - Math.sin(u * Math.PI) * 105;
-          kr.mammothScale = Math.max(0.05, 1 - Math.pow(u, 1.3) * 0.95);
+          kr.clown.visible = true;
+          kr.clown.x = clownStandX;
+          kr.clown.feetY = clownStandY;
 
-          if (Math.random() < 0.65) {
-            spawnSparks(kr.mammothX, kr.mammothY, 2, "#f472b6", 50);
+          if (kr.digTimer >= 2.55 && !(kr.digBurstMask & 1)) {
+            kr.digBurstMask |= 1;
+            triggerSceneSfxHook("pocket_stretch", { phase: "open_for_clown" });
+            spawnFloatingText("👉 DO KIESZENI!", freedX, freedY - 58, "#f472b6", 26, 1.5);
+            say("Różowa Pantera", "Świetnie! Pomóż mi upchać ten meteoryt do kieszeni!");
+          }
+          if (kr.digTimer >= 2.55) {
+            kr.bellyOpenAlpha = Math.min(1, (kr.digTimer - 2.55) / 0.65);
           }
 
-          if (kr.digTimer >= 1.5) {
-            kr.digStage = "idle";
+          if (kr.digTimer >= 5.15) {
+            kr.digStage = "clown_stuffing";
             kr.digTimer = 0;
-            kr.catchBounce = 0;
-            spawnSparks(p.x + 12, p.feetY - 75 * depthF, 26, "#fde047", 115);
-            spawnFloatingText("PYK!", p.x + 12, p.feetY - 175 * depthF, "#f472b6", 34, 1.4);
+            kr.digBurstMask = 0;
+            kr.bellyOpenAlpha = 1;
+            kr.pocketStuffDepth = 0.12;
+            kr.pocketStretch = 0.35;
+            kr.pocketBulge = 0.4;
+            triggerSceneSfxHook("pocket_stretch", { phase: "start_stuffing" });
+            spawnFloatingText("NACIĄĄĄG!!", bellyX + 18, bellyY - 68, "#f472b6", 30, 1.3);
+            say("Różowa Pantera", "Rozchylam kieszeń najszerzej jak się da... Dawaj, wskakuj na niego!!");
+          }
+        } else if (kr.digStage === "clown_stuffing") {
+          // KROK 5: Kulminacja slapstick — upychanie ogromnego meteorytu do kieszeni ze skokami Klauna
+          kr.digTimer += dt;
+          const pocketMouthX = bellyX + 26 * depthF;
+          const pocketMouthY = bellyY - 2 * depthF;
+          const meteorTargetX = pocketMouthX + 10 * depthF;
+          const meteorTargetY = pocketMouthY - 12 * depthF;
+
+          if (kr.digTimer < 0.95) {
+            // Włożenie krawędzi wielkiego meteorytu w rozciągniętą kieszeń + rozbieg Klauna
+            const su = kr.digTimer / 0.95;
+            const se = su * su * (3 - 2 * su);
+            kr.pocketStretch = 0.35 + se * 0.65;
+            kr.pocketStuffDepth = 0.12;
+            kr.meteorX = freedX + (meteorTargetX - freedX) * se;
+            kr.meteorY = freedY + (meteorTargetY - freedY) * se - Math.sin(su * Math.PI) * 28;
+            kr.meteorRot = 0.35 * se;
+            kr.meteorScale = 1.32;
+            p.lean = -0.07 * se;
+            // Klaun cofa się leciutko do rozbiegu i przysiada
+            kr.clown.x = clownStandX + Math.sin(su * Math.PI) * 26;
+            kr.clown.feetY = clownStandY;
+            kr.clown.dy = 0;
+            kr.clown.scaleX = 1 + se * 0.14;
+            kr.clown.scaleY = 1 - se * 0.12;
+            kr.clown.effort = se;
+            kr.clown.motionLines = 0;
+          } else if (kr.digTimer < 6.35) {
+            // 3 coraz bardziej komiczne skoki Klauna na meteoryt (po 1.8 s każdy)
+            const jumpElapsed = kr.digTimer - 0.95;
+            const jumpDur = 1.8;
+            const jumpIdx = Math.min(2, Math.floor(jumpElapsed / jumpDur));
+            const u = Math.min(1, (jumpElapsed - jumpIdx * jumpDur) / jumpDur);
+
+            const depths = [0.12, 0.44, 0.78, 1.08];
+            const prevDepth = depths[jumpIdx];
+            const nextDepth = depths[jumpIdx + 1];
+            const arcHeights = [122, 148, 178];
+            const startX = jumpIdx === 0 ? clownStandX + 20 : meteorTargetX + 58 * depthF;
+            const landX = meteorTargetX + 6 * depthF;
+            const landFeetY = meteorTargetY + 14 * depthF + prevDepth * 14 * depthF;
+
+            kr.pocketStretch = 1.0;
+            kr.meteorX = meteorTargetX;
+            kr.meteorY = meteorTargetY;
+            kr.meteorScale = 1.32;
+            kr.clown.effort = 1.0;
+
+            if (u < 0.18) {
+              // Komiczny przysiad przed wybiciem (squash)
+              const q = u / 0.18;
+              const sq = Math.sin(q * Math.PI);
+              kr.pocketStuffDepth = prevDepth;
+              kr.clown.x = startX;
+              kr.clown.feetY = clownStandY;
+              kr.clown.dy = 0;
+              kr.clown.scaleX = 1 + sq * 0.24;
+              kr.clown.scaleY = 1 - sq * 0.22;
+              kr.clown.rotation = 0.08 * sq;
+              kr.clown.hoopBounce = -sq * 1.2;
+              kr.clown.beardFlutter = sq * 0.5;
+              kr.clown.shoeKick = 0;
+              kr.clown.motionLines = 0;
+              p.lean = -0.09;
+            } else if (u < 0.72) {
+              // Lot wysoko w górę nad meteoryt z liniami ruchu, podskakującym pasem, brodą i wielkimi butami
+              const f = (u - 0.18) / 0.54;
+              const fe = f * f * (3 - 2 * f);
+              const arc = Math.sin(f * Math.PI);
+              kr.pocketStuffDepth = prevDepth;
+              kr.clown.x = startX + (landX - startX) * fe;
+              kr.clown.feetY = clownStandY + (landFeetY - clownStandY) * f;
+              kr.clown.dy = -arc * arcHeights[jumpIdx];
+              kr.clown.scaleX = 0.85 + (1 - arc) * 0.15;
+              kr.clown.scaleY = 1.18 - (1 - arc) * 0.18;
+              kr.clown.rotation = (f - 0.5) * (jumpIdx === 2 ? -0.45 : -0.26);
+              kr.clown.hoopBounce = arc * 1.35 * Math.sin(f * Math.PI * 3);
+              kr.clown.beardFlutter = arc * 1.4;
+              kr.clown.shoeKick = arc;
+              kr.clown.motionLines = arc;
+              p.lean = -0.09 - arc * 0.04;
+
+              if (jumpIdx === 2 && f >= 0.45 && !(kr.digBurstMask & 16)) {
+                kr.digBurstMask |= 16;
+                spawnFloatingText("UWAGA!! BOMBA!!", kr.clown.x, kr.clown.feetY + kr.clown.dy - 155 * depthF, "#fde047", 30, 0.9);
+              }
+            } else {
+              // Lądowanie na meteorycie — silny squash, wybrzuszenie kieszeni, kurz i wciśnięcie głazu głębiej!
+              const l = (u - 0.72) / 0.28;
+              const sq = Math.sin((1 - l) * Math.PI * 0.5);
+              const pushE = Math.min(1, l * 1.5);
+              kr.pocketStuffDepth = prevDepth + (nextDepth - prevDepth) * pushE;
+              kr.clown.x = landX + l * 46 * depthF;
+              kr.clown.feetY = landFeetY + (clownStandY - landFeetY) * (l * l);
+              kr.clown.dy = -Math.sin(l * Math.PI) * 32;
+              kr.clown.scaleX = 1 + sq * 0.30;
+              kr.clown.scaleY = 1 - sq * 0.26;
+              kr.clown.rotation = sq * 0.14;
+              kr.clown.hoopBounce = sq * 1.6;
+              kr.clown.beardFlutter = sq * 1.1;
+              kr.clown.shoeKick = 0.4 * sq;
+              kr.clown.motionLines = 0;
+              p.lean = -0.14 * sq - 0.05;
+
+              const bit = 1 << jumpIdx;
+              if (!(kr.digBurstMask & bit)) {
+                kr.digBurstMask |= bit;
+                kr.pocketBulge = 1.0;
+                gameState.cameraShake = 11 + jumpIdx * 4.5;
+                triggerSceneSfxHook("clown_boing", { jump: jumpIdx + 1 });
+                triggerSceneSfxHook("pocket_stretch", { jump: jumpIdx + 1, depth: nextDepth });
+                spawnSnowBurst(meteorTargetX, meteorTargetY + 18, 20 + jumpIdx * 8, 0.9 + jumpIdx * 0.18);
+                spawnSparks(meteorTargetX, meteorTargetY, 18 + jumpIdx * 10, jumpIdx === 2 ? "#f472b6" : "#fde047", 115 + jumpIdx * 25);
+                if (jumpIdx === 0) {
+                  spawnFloatingText("BOING!! HUP!!", meteorTargetX, meteorTargetY - 78, "#fde047", 34, 1.2);
+                  say("Klaun", "Hup! Trochę się klinuje... biorę wyższy skok!");
+                } else if (jumpIdx === 1) {
+                  spawnFloatingText("BOOOING!! GŁĘBIEJ!!", meteorTargetX, meteorTargetY - 88, "#fb923c", 36, 1.2);
+                  say("Różowa Pantera", "Uff!! Jeszcze trochę, już prawie cały wszedł!!");
+                } else {
+                  spawnFloatingText("PLUM!! WPADŁ!!", bellyX, bellyY - 95, "#f472b6", 42, 1.5);
+                }
+              }
+            }
+          } else {
+            // Sprężyste zamknięcie kieszeni + lądowanie Klauna obok na śniegu
+            const endU = Math.min(1, (kr.digTimer - 6.35) / 1.05);
+            const endE = endU * endU * (3 - 2 * endU);
+            kr.pocketStuffDepth = 1.12;
+            kr.pocketStretch = Math.max(0, 1 - endU * 2.5);
+            kr.bellyOpenAlpha = Math.max(0, 1 - endU * 2.2);
+            kr.catchBounce = Math.max(0, 1 - endU);
+            p.lean = 0;
+
+            kr.clown.x = (meteorTargetX + 52 * depthF) + (clownStandX - (meteorTargetX + 52 * depthF)) * endE;
+            kr.clown.feetY = clownStandY;
+            kr.clown.dy = -Math.sin(endU * Math.PI) * 48;
+            kr.clown.scaleX = 1;
+            kr.clown.scaleY = 1;
+            kr.clown.rotation = 0;
+            kr.clown.hoopBounce = Math.sin(endU * Math.PI * 2) * 0.5 * (1 - endU);
+            kr.clown.beardFlutter = 0;
+            kr.clown.shoeKick = 0;
+            kr.clown.motionLines = 0;
+            kr.clown.effort = 0;
+
+            if (!(kr.digBurstMask & 32)) {
+              kr.digBurstMask |= 32;
+              kr.hasMeteorite = true;
+              kr.catchBounce = 1.0;
+              spawnSparks(bellyX, bellyY, 34, "#fde047", 145);
+              addItem("meteorite", "☄️", "Odłamek meteorytu", "Wyłupany kilofem przez Mamuta i komicznie upchany do kieszeni Pantery przy pomocy Klauna!");
+              say("Różowa Pantera", "GULP!! Zmieścił się co do milimetra! Dzięki, przyjacielu!");
+            }
+
+            if (kr.digTimer >= 7.45) {
+              kr.digStage = "clown_outro";
+              kr.digTimer = 0;
+              kr.digBurstMask = 0;
+              kr.bellyOpenAlpha = 0;
+              kr.pocketStretch = 0;
+              kr.clown.x = clownStandX;
+              kr.clown.feetY = clownStandY;
+              kr.clown.dy = 0;
+              spawnSnowBurst(clownStandX, clownStandY, 12, 0.55);
+              say("Klaun", "No i po robocie! Jakbyś miał jeszcze jakiś głaz, wołaj!");
+            }
+          }
+        } else if (kr.digStage === "clown_outro") {
+          // Zakończenie: Klaun odwraca się (flipX: true) i spokojnie wychodzi w prawo, oddając sterowanie graczowi
+          kr.digTimer += dt;
+          kr.catchBounce = Math.max(0, 1 - kr.digTimer / 1.4);
+
+          if (kr.digTimer >= 1.15) {
+            const exitU = Math.min(1, (kr.digTimer - 1.15) / 1.55);
+            const exitE = exitU * exitU;
+            kr.clown.flipX = true; // Odbicie lustrzane w prawo
+            kr.clown.x = clownStandX + (1360 - clownStandX) * exitE;
+            kr.clown.feetY = clownStandY;
+            const sw = Math.sin(kr.digTimer * 9.0);
+            kr.clown.dy = -Math.abs(sw) * 9;
+            kr.clown.rotation = sw * 0.045;
+            kr.clown.hoopBounce = sw * 0.6;
+          }
+
+          if (kr.digTimer >= 2.75) {
+            resetKraterCutsceneVisuals();
+            kr.hasMeteorite = true;
             updateReplayButtonUI();
             updateGagBadgeUI();
-            say("Różowa Pantera", "Mistrzowska akcja! Meteoryt jest już bezpieczny w mojej kieszeni! Sprawdź 📱 PDA, żeby zobaczyć ukończone zadania.");
+            say("Różowa Pantera", "Mistrzowska akcja zespołowa! Meteoryt siedzi już w mojej kieszeni — zajrzyj do 🐾 Brzucha albo 📱 PDA!");
           }
         }
       }
@@ -4808,6 +5102,181 @@
       ctx.restore();
     }
 
+    function drawStretchedPocketBack(x, y, depthF, stretch, bulge) {
+      const rx = (28 + stretch * 34 + bulge * 14) * depthF;
+      const ry = (32 + stretch * 24 + bulge * 10) * depthF;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Złoty przerywany pierścień napięcia (styl spójny z brzuchem Pantery)
+      ctx.save();
+      ctx.rotate(gameState.time * 1.1);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+      ctx.lineWidth = 2.6 * depthF;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx + 9 * depthF, ry + 8 * depthF, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Głębokie wnętrze rozciągniętej kieszeni
+      const grad = ctx.createRadialGradient(0, -6 * depthF, 4 * depthF, 0, 0, Math.max(rx, ry));
+      grad.addColorStop(0, "#1e1b4b");
+      grad.addColorStop(0.55, "#0f172a");
+      grad.addColorStop(1, "#020617");
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 4.5 * depthF;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+      return { rx, ry };
+    }
+
+    function drawStretchedPocketFront(x, y, depthF, stretch, bulge) {
+      // Przednia warstwa rozciągniętej kieszeni rysowana NAD dolną częścią meteorytu (prawidłowy z-index!)
+      const rx = (28 + stretch * 34 + bulge * 14) * depthF;
+      const ry = (32 + stretch * 24 + bulge * 10) * depthF;
+      const bulgeDrop = (14 + bulge * 18) * depthF;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Wybrzuszony, rozciągnięty dolny brzeg kieszeni Pantery (zakrywa dolną połowę wciskanego głazu)
+      const lipGrad = ctx.createLinearGradient(0, 0, 0, ry + bulgeDrop);
+      lipGrad.addColorStop(0, "#f472b6");
+      lipGrad.addColorStop(0.45, "#ec4899");
+      lipGrad.addColorStop(1, "#9d174d");
+      ctx.fillStyle = lipGrad;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 3.0 * depthF;
+      ctx.beginPath();
+      ctx.moveTo(-rx - 2 * depthF, 2 * depthF);
+      ctx.quadraticCurveTo(0, ry * 0.58, rx + 2 * depthF, 2 * depthF);
+      ctx.quadraticCurveTo(rx * 0.92, ry + bulgeDrop * 0.85, 0, ry + bulgeDrop);
+      ctx.quadraticCurveTo(-rx * 0.92, ry + bulgeDrop * 0.85, -rx - 2 * depthF, 2 * depthF);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Jasny rant przedniej krawędzi kieszeni
+      ctx.strokeStyle = "#fbcfe8";
+      ctx.lineWidth = 2.6 * depthF;
+      ctx.beginPath();
+      ctx.moveTo(-rx + 4 * depthF, 4 * depthF);
+      ctx.quadraticCurveTo(0, ry * 0.56, rx - 4 * depthF, 4 * depthF);
+      ctx.stroke();
+
+      // Kreskówkowe linie naprężenia rozciąganej tkaniny
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.lineWidth = 2.0 * depthF;
+      for (let i = -1; i <= 1; i++) {
+        const sx = i * rx * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(sx, ry * 0.48);
+        ctx.lineTo(sx * 1.12, ry * 0.88 + bulgeDrop * 0.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawPantherSweatAndEffort(x, y, depthF, intensity = 1.0) {
+      if (intensity <= 0.05) return;
+      ctx.save();
+      ctx.translate(x, y);
+      const t = gameState.time;
+      // Kreskówkowe kropelki potu przy wysiłku / rezygnacji
+      for (let i = 0; i < 3; i++) {
+        const cyc = (t * 2.1 + i * 0.33) % 1;
+        const side = i % 2 === 0 ? -1 : 1;
+        const dx = side * (22 + cyc * 24) * depthF;
+        const dy = (-12 - Math.sin(cyc * Math.PI) * 18 + cyc * 28) * depthF;
+        ctx.globalAlpha = Math.sin(cyc * Math.PI) * intensity;
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.5 * depthF;
+        ctx.beginPath();
+        ctx.ellipse(dx, dy, 4.2 * depthF, 6.2 * depthF, side * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawClownSprite(kr, depthF) {
+      const cl = kr.clown;
+      if (!cl || !cl.visible) return;
+      const clownH = 186 * depthF;
+      const drawY = cl.feetY + cl.dy;
+
+      // Cień pod Klaunem (maleje, gdy skacze wysoko w powietrze)
+      const airFactor = Math.max(0.32, 1 + cl.dy / 220);
+      drawGroundShadow(cl.x, cl.feetY, 54 * depthF * airFactor, 0.34 * airFactor);
+
+      // Kreskówkowe linie ruchu podczas skoku Klauna
+      if (cl.motionLines > 0.12) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.75 * cl.motionLines})`;
+        ctx.lineWidth = 2.6 * depthF;
+        ctx.lineCap = "round";
+        for (let i = -2; i <= 2; i++) {
+          const lx = cl.x + i * 18 * depthF;
+          const ly = drawY - clownH * 0.2 + Math.abs(i) * 8 * depthF;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx + (cl.flipX ? -12 : 12) * depthF, ly + (36 + cl.motionLines * 24) * depthF);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Rysowanie wyciętego sprite'a Klauna z zachowaniem odbicia lustrzanego (flipX) i squash & stretch
+      drawGroundedSpriteEx("clown_krater", 0, 0, cl.x, drawY, clownH, {
+        flipX: cl.flipX,
+        scaleX: cl.scaleX,
+        scaleY: cl.scaleY,
+        rotation: cl.rotation
+      });
+
+      // Komiczne akcenty wtórne w rytm skoków: podskakujący różowy pas/obręcz, długa biała broda, wielkie buty i pot
+      ctx.save();
+      ctx.translate(cl.x, drawY - clownH * 0.5);
+      if (cl.rotation) ctx.rotate(cl.rotation);
+      if (cl.flipX) ctx.scale(-1, 1);
+
+      if (Math.abs(cl.hoopBounce) > 0.12) {
+        const hb = cl.hoopBounce * 8 * depthF;
+        ctx.strokeStyle = "rgba(244, 114, 182, 0.85)";
+        ctx.lineWidth = 3.2 * depthF;
+        ctx.beginPath();
+        ctx.ellipse(0, 26 * depthF + hb, 62 * depthF * cl.scaleX, 10 * depthF, 0, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      }
+      if (Math.abs(cl.beardFlutter) > 0.15) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.lineWidth = 2.2 * depthF;
+        const bf = cl.beardFlutter * 6 * depthF;
+        ctx.beginPath();
+        ctx.moveTo(-26 * depthF, -6 * depthF);
+        ctx.quadraticCurveTo(-40 * depthF, 2 * depthF - bf, -46 * depthF, -5 * depthF - bf);
+        ctx.stroke();
+      }
+      if (cl.shoeKick > 0.25) {
+        ctx.strokeStyle = "rgba(180, 83, 9, 0.72)";
+        ctx.lineWidth = 2.6 * depthF;
+        ctx.beginPath();
+        ctx.arc(-6 * depthF, 82 * depthF, 26 * depthF, 0.25, 1.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (cl.effort > 0.35) {
+        drawPantherSweatAndEffort(cl.x, drawY - clownH * 0.85, depthF * 0.85, cl.effort * 0.8);
+      }
+    }
+
     function drawDizzyStars(x, y, depthF) {
       ctx.save();
       for (let i = 0; i < 3; i++) {
@@ -5193,7 +5662,7 @@
         const depthF = getDepthFactor("krater", m.mammothFeetY);
         const mamHeight = 255 * depthF;
 
-        if (!kr.hasMeteorite && kr.digStage !== "meteor_flying") {
+        if (!kr.hasMeteorite && !kr.meteorFreed && kr.digStage !== "meteor_flying") {
           ctx.save();
           const glow = 0.26 + Math.sin(t * 4.2) * 0.09;
           const grad = ctx.createRadialGradient(m.cx, m.cy, 15, m.cx, m.cy, 115);
@@ -5210,7 +5679,7 @@
         // Babcia obcinająca paznokcie (odwrócona w LEWO) + trwały stos obciętych paznokci po jej lewej stronie
         renderBabciaAndNailPile(t);
 
-        if (kr.digStage === "summon_mammoth" || kr.digStage === "mammoth_returning") {
+        if (kr.digStage === "summon_mammoth" || (kr.digStage === "meteor_freed" && kr.digTimer >= 0.7)) {
           drawGroundedSpriteEx("mamut", 0, 0, kr.mammothX, kr.mammothY, mamHeight, {
             flipX: true,
             scale: kr.mammothScale,
@@ -5220,8 +5689,7 @@
           kr.digStage === "handing_pickaxe" ||
           kr.digStage === "mammoth_windup" ||
           kr.digStage === "mammoth_striking" ||
-          kr.digStage === "meteor_flying" ||
-          kr.digStage === "meteor_caught"
+          (kr.digStage === "meteor_freed" && kr.digTimer < 0.7)
         ) {
           const bMam = getSpeakerTalkBounce("Mamut");
           drawGroundShadow(kr.mammothX, kr.mammothY, 62, 0.35);
@@ -5241,6 +5709,17 @@
           ctx.textBaseline = "middle";
           ctx.fillText("⛏️", 0, 0);
           ctx.restore();
+        }
+
+        // Uwolniony meteoryt leżący na śniegu (Krok 2D, 3 i 4 — zanim zacznie być upychany w kieszeni w Kroku 5)
+        if (kr.digStage === "meteor_freed" || kr.digStage === "clown_enter" || kr.digStage === "clown_dialog") {
+          drawGroundShadow(kr.meteorX, kr.meteorY + 34, 46, 0.34);
+          drawFlyingMeteorRock(kr.meteorX, kr.meteorY, kr.meteorRot, kr.meteorScale);
+        }
+
+        // Klaun podczas wejścia, dialogu i pożegnania (podczas skakania na meteoryt rysowany w renderPanther nad kieszenią!)
+        if (kr.clown.visible && kr.digStage !== "clown_stuffing") {
+          drawClownSprite(kr, getDepthFactor("krater", kr.clown.feetY));
         }
 
         drawExitArrow(75, 385, "left", "2. Jakuck");
@@ -5438,6 +5917,22 @@
         scaleX = 1.0 + b;
         scaleY = 1.0 - b * 0.7;
       }
+      if (sc === "krater" && kr.pantherGreetBounce > 0.01) {
+        const gb = Math.sin(kr.pantherGreetBounce * Math.PI * 2.0);
+        walkBobY -= Math.abs(gb) * 24 * depthFactor * kr.pantherGreetBounce;
+        scaleX *= 1.0 - Math.abs(gb) * 0.06;
+        scaleY *= 1.0 + Math.abs(gb) * 0.08;
+      }
+      if (sc === "krater" && kr.digStage === "panther_digging" && kr.pantherResignPhase > 0.01) {
+        // Wzruszenie ramionami i spadek sił Pantery
+        const shrug = Math.sin(kr.pantherResignPhase * Math.PI * 3.0);
+        scaleX *= 1.0 + Math.abs(shrug) * 0.06;
+        scaleY *= 1.0 - Math.abs(shrug) * 0.05;
+      }
+      if (sc === "krater" && kr.digStage === "clown_stuffing" && kr.pocketBulge > 0.02) {
+        scaleX *= 1.0 + kr.pocketBulge * 0.09;
+        scaleY *= 1.0 - kr.pocketBulge * 0.07;
+      }
 
       const drawX = p.x + p.recoilX;
       drawGroundShadow(drawX, p.feetY, 48 * depthFactor, 0.34);
@@ -5453,19 +5948,52 @@
       }
 
       if (sc === "krater" && kr.digStage === "panther_digging") {
-        drawPickaxeSwing(drawX + 34 * depthFactor, p.feetY - 120 * depthFactor, kr.digTimer, depthFactor * 1.05);
+        if (kr.digTimer < 2.85) {
+          drawPickaxeSwing(drawX + 34 * depthFactor, p.feetY - 120 * depthFactor, kr.digTimer, depthFactor * 1.05);
+        } else {
+          // Gestykulacja rezygnacji: kropelki potu przy skroni + opuszczony kilof
+          drawPantherSweatAndEffort(drawX, p.feetY - 205 * depthFactor, depthFactor, 1.0);
+        }
       }
 
-      const krBellyAlpha = (sc === "krater" && kr.digStage === "meteor_flying") ? kr.bellyOpenAlpha : 0;
-      const bi = gameState.bellyInv;
-      const effectiveBellyAlpha = Math.max(krBellyAlpha, bi.portalAlpha, bi.swallowAlpha);
-      if (effectiveBellyAlpha > 0.02) {
+      if (sc === "krater" && kr.digStage === "clown_stuffing") {
+        // KROK 5 — Właściwa kolejność warstw (z-index):
+        // 1) Tył rozciągniętej kieszeni -> 2) Meteoryt przycięty do otworu -> 3) Przednia warga kieszeni NAD meteorytem -> 4) Klaun skaczący na meteoryt!
         const bp = getPantherBellyPos();
-        drawPantherOpenBelly(bp.x, bp.y, effectiveBellyAlpha, bp.df, bi.swallowFlash);
-      }
+        const mouthX = bp.x + 26 * depthFactor;
+        const mouthY = bp.y - 2 * depthFactor;
+        drawPantherSweatAndEffort(drawX, p.feetY - 205 * depthFactor, depthFactor, 0.95);
 
-      if (sc === "krater" && kr.digStage === "meteor_flying") {
-        drawFlyingMeteorRock(kr.meteorX, kr.meteorY, kr.meteorRot, kr.meteorScale);
+        if (kr.pocketStretch > 0.04) {
+          const { rx, ry } = drawStretchedPocketBack(mouthX, mouthY, depthFactor, kr.pocketStretch, kr.pocketBulge);
+
+          // Meteoryt wizualnie wchodzi i chowa się między krawędziami kieszeni
+          if (kr.pocketStuffDepth < 1.04) {
+            const sinkOffset = kr.pocketStuffDepth * 62 * depthFactor;
+            const rockScale = kr.meteorScale * Math.max(0.45, 1 - Math.max(0, kr.pocketStuffDepth - 0.5) * 0.55);
+            ctx.save();
+            // Przytnij dolną krawędź, żeby część wepchnięta do środka znikała we wnętrzu kieszeni
+            ctx.beginPath();
+            ctx.rect(mouthX - rx * 1.9, mouthY - 220 * depthFactor, rx * 3.8, 220 * depthFactor + ry * 0.65);
+            ctx.clip();
+            drawFlyingMeteorRock(kr.meteorX, kr.meteorY + sinkOffset, kr.meteorRot + kr.pocketBulge * 0.14, rockScale);
+            ctx.restore();
+          }
+
+          // Przednia warstwa rozciągniętej kieszeni NAD dolną częścią meteorytu
+          drawStretchedPocketFront(mouthX, mouthY, depthFactor, kr.pocketStretch, kr.pocketBulge);
+        }
+
+        // Klaun rysowany NA WIERZCHU podczas skoków i odbijania się od meteorytu
+        drawClownSprite(kr, depthFactor);
+      } else {
+        const krBellyAlpha = (sc === "krater" && (kr.digStage === "summon_mammoth" || kr.digStage === "meteor_freed" || kr.digStage === "clown_dialog")) ? kr.bellyOpenAlpha : 0;
+        const bi = gameState.bellyInv;
+        const effectiveBellyAlpha = Math.max(krBellyAlpha, bi.portalAlpha, bi.swallowAlpha);
+        if (effectiveBellyAlpha > 0.02) {
+          const bp = getPantherBellyPos();
+          drawPantherOpenBelly(bp.x, bp.y, effectiveBellyAlpha, bp.df, bi.swallowFlash);
+        }
       }
 
       if (gameState.pocketAnim.active) {
@@ -5535,8 +6063,17 @@
         bx = 602; by = 572; color = "#38bdf8";
       } else if (who === "Badacz" || who === "Babcia") {
         bx = 945; by = 390; color = "#38bdf8";
+      } else if (who === "Klaun") {
+        bx = gameState.krater.clown.x;
+        by = gameState.krater.clown.feetY + gameState.krater.clown.dy - 195 * getDepthFactor("krater", gameState.krater.clown.feetY);
+        color = "#ec4899";
       } else if (who === "Kot") {
         bx = 165; by = 560; color = "#f59e0b";
+      }
+
+      if (sc === "krater" && gameState.krater.digStage === "clown_stuffing") {
+        bx = Math.max(175, p.x - 165);
+        by = p.feetY - 195 * df;
       }
 
       drawComicSpeechOverlay(bx, by, sp.bubbleText, color);
