@@ -333,6 +333,11 @@
           Buforowanie animacji pociągu...
         </div>
 
+        <!-- Pasek postępu odtwarzania cutscenki -->
+        <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-900/80 z-50 pointer-events-none">
+          <div id="cutsceneProgressBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-[width] duration-150"></div>
+        </div>
+
         <!-- Przyciski sterowania filmikiem -->
         <div class="absolute bottom-3 right-3 z-50 flex items-center gap-2">
           <button id="btnToggleMute" onclick="toggleVideoMute()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold shadow-lg">
@@ -385,7 +390,7 @@
     const CHAR_ANIM_SPEED = 0.4;
 
     function getAssetUrls(filename) {
-      const bust = "v=20261224b";
+      const bust = "v=20261224c";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -393,10 +398,20 @@
       ];
     }
 
+    function getVideoUrls(filename) {
+      const bust = "v=20261224c";
+      return [
+        `./${filename}?${bust}`,
+        `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
+        `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`
+      ];
+    }
+
     const ASSETS_CONFIG = {
       bg_salon:       { file: "1797838926802.jpg", isSprite: false, label: "Tło: Pokój Pantery" },
-      pantera_dom:    { file: "1797838901017.png", cols: 4, rows: 3, isSprite: true,  label: "Pantera (zapas)" },
-      pantera:        { file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,  label: "Różowa Pantera" },
+      salon_armchair: { file: "salon_armchair.png", isSprite: false, label: "Mebel: Zielony fotel (z-sort)" },
+      pantera_dom:    { file: "1797838901017.png", cols: 4, rows: 3, isSprite: true,  label: "Różowa Pantera (w domu, bez ubrań)" },
+      pantera:        { file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,  label: "Różowa Pantera (strój zimowy)" },
       bg_irkuck:      { file: "1797751076110.jpg", isSprite: false, label: "Tło: Irkuck" },
       chars_dworzec:  { file: "1797751629762.png", cols: 4, rows: 3, isSprite: true,  label: "Postaci: Dworzec" },
       bg_jakuck:      { file: "1797756113441.jpg", isSprite: false, label: "Tło: Jakuck" },
@@ -1616,10 +1631,11 @@
       },
 
       pantera: {
-        x: 560,
-        feetY: 635,
-        targetX: 560,
-        targetFeetY: 635,
+        x: 520,
+        feetY: 642,
+        targetX: 520,
+        targetFeetY: 642,
+        waypoints: [],
         speed: 220,
         facingLeft: false,
         walkCycle: 0,
@@ -1631,6 +1647,16 @@
       salon: {
         readNewspaper: false,
         packedBag: false,
+        packedClothes: false,
+        packedHatScarf: false,
+        packedJacket: false,
+        packSeqActive: false,
+        packStep: "idle",
+        packTimer: 0,
+        exitFadeActive: false,
+        exitFadeAlpha: 0,
+        pantherPoseRow: -1,
+        pantherPoseCol: -1,
         pendingAction: null
       },
 
@@ -2432,6 +2458,7 @@
       if (gameState.baikalCutscene && gameState.baikalCutscene.active) return true;
       if (gameState.gag.active) return true;
       if (typeof isBlackHoleTeleporting === "function" && isBlackHoleTeleporting()) return true;
+      if (gameState.scene === "salon" && (gameState.salon.packSeqActive || gameState.salon.exitFadeActive)) return true;
       if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
       if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || gameState.brzeg.bottleNoteOpen)) return true;
       if (gameState.scene === "osada") {
@@ -2445,7 +2472,7 @@
 
     function updateGagBadgeUI() {
       const badge = document.getElementById("gagActiveBadge");
-      if (isAnyCinematicPlaying() && !(gameState.baikalCutscene && gameState.baikalCutscene.active) && !(gameState.brzeg && gameState.brzeg.bottleNoteOpen)) {
+      if (isAnyCinematicPlaying() && !(gameState.baikalCutscene && gameState.baikalCutscene.active) && !(gameState.brzeg && gameState.brzeg.bottleNoteOpen) && !(gameState.salon && gameState.salon.exitFadeActive)) {
         badge.classList.remove("hidden");
       } else {
         badge.classList.add("hidden");
@@ -2461,8 +2488,63 @@
     }
 
     // =========================================================================
-    // 7. MAPOWANIE TŁA I WSPÓŁRZĘDNYCH HOTSPOTÓW + LOGIKA CHODZENIA NA BRZEGU
+    // 7. MAPOWANIE TŁA I WSPÓŁRZĘDNYCH HOTSPOTÓW + LOGIKA CHODZENIA (POKÓJ I BRZEG)
     // =========================================================================
+    function clampSalonWalkPoint(rawX, rawY) {
+      // Strefa chodzenia WYŁĄCZNIE po płaskiej podłodze i dywanie (fotel, stolik, torba, kominek i poduszka kotka są wycięte jako kolizje!)
+      let x = Math.max(272, Math.min(960, rawX));
+      let y = Math.max(534, Math.min(704, rawY));
+
+      // Kolizja 1: Kamienny kominek i kosz z drewnem (lewa góra — krawędź ukośna od (272, 622) do (488, 534))
+      if (x < 488) {
+        const minHearthY = 622 - (x - 272) * 0.408;
+        if (y < minHearthY) y = minHearthY;
+      }
+
+      // Kolizja 2: Śpiący kotek na poduszce w lewym dolnym rogu (x < 284, y > 612)
+      if (x < 284 && y > 612) {
+        x = 284;
+      }
+
+      // Kolizja 3: Zielony fotel (x: 696..1015, y: 332..664) + stolik z gazetą (x: 924..1088)
+      // Pantera NIGDY nie staje stopami na siedzisku ani oparciu fotela!
+      if (x > 690 && y < 668) {
+        const distLeft = x - 690;
+        const distFront = 668 - y;
+        if (distLeft < distFront && x < 765 && y < 648) {
+          x = 682;
+        } else {
+          y = 674;
+        }
+      }
+
+      // Kolizja 4: Brązowa torba podróżna i biurko po prawej (x > 958)
+      if (x > 956) x = 956;
+      if (y < 668 && x > 690) x = 682;
+
+      return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    function setSalonWalkTarget(destX, destY) {
+      const p = gameState.pantera;
+      const dst = clampSalonWalkPoint(destX, destY);
+      const inLeftZone = (px, py) => (px < 692 && py < 666);
+      const inRightFrontZone = (px, py) => (px > 700 && py >= 664);
+
+      const pts = [];
+      // Jeśli trasa przecinałaby róg zielonego fotela, obejdź fotel płynnie po podłodze przed nim!
+      if (
+        (inLeftZone(p.x, p.feetY) && inRightFrontZone(dst.x, dst.y)) ||
+        (inRightFrontZone(p.x, p.feetY) && inLeftZone(dst.x, dst.y))
+      ) {
+        pts.push({ x: 676, y: 682 });
+      }
+      pts.push(dst);
+      p.waypoints = pts;
+      p.targetX = pts[0].x;
+      p.targetFeetY = pts[0].y;
+    }
+
     function isPointOnBrzegIce(x, y) {
       // Dolny zaśnieżony brzeg (y >= 624) i pas śniegu po prawej to śnieg; środkowa niebieska tafla to gładki lód!
       if (y >= 624) return false;
@@ -2623,12 +2705,18 @@
         if (gameState.salon.packedBag) {
           list.push({ id: "exit_train", x: 20, y: 325, w: 130, h: 135, label: "Wyjdź na dworzec", type: "exit", look: "Drzwi wyjściowe! Pociąg na Syberię zaraz odjeżdża!" });
         }
+        if (!gameState.salon.packedClothes || !gameState.salon.packedHatScarf) {
+          list.push({ id: "salon_clothes", x: 585, y: 418, w: 138, h: 62, label: "Ubrania podróżne", type: "take", look: "Poskładany ciepły sweter, spodnie, skarpety, szalik i zimowa uszanka — gotowe do spakowania do torby!" });
+        }
+        if (!gameState.salon.packedJacket) {
+          list.push({ id: "salon_jacket", x: 694, y: 448, w: 96, h: 120, label: "Ciepła zimowa kurtka", type: "take", look: "Gruba, ciepła kurtka zimowa na mróz — trzeba ją spakować do torby na wyprawę!" });
+        }
         list.push({ id: "newspaper", x: 910, y: 470, w: 155, h: 115, label: "Poranna gazeta", type: "use", look: "Na pierwszej stronie wielki nagłówek o syberyjskim meteorycie!" });
-        list.push({ id: "bag",       x: 955, y: 560, w: 225, h: 145, label: "Torba podróżna", type: "take", look: "Moja wierna skórzana torba — wygląda na małą, ale mieści nawet mały fortepian!" });
+        list.push({ id: "bag",       x: 955, y: 560, w: 225, h: 145, label: "Torba podróżna", type: "take", look: "Moja wierna skórzana torba podróżna — zmieszczą się w niej ciepłe ubrania, szalik, czapka i zimowa kurtka!" });
         list.push({ id: "cat",       x: 55,  y: 570, w: 205, h: 120, label: "Śpiący kotek",   type: "talk", look: "Słodko chrapie przy kominku. Ten to ma dobrze!" });
         list.push({ id: "fireplace", x: 165, y: 320, w: 210, h: 220, label: "Kominek",        type: "use",  look: "Płomienie tańczą wesoło. Idealne miejsce na szybką piankę z ogniska!" });
-        list.push({ id: "window",    x: 565, y: 165, w: 365, h: 225, label: "Okno",           type: "look", look: "Za szybą już prószy biały puch. Idealna pogoda na wielką wyprawę!" });
-        list.push({ id: "armchair",  x: 675, y: 425, w: 225, h: 215, label: "Zielony fotel",  type: "look", look: "Najwygodniejszy fotel w mieście — ale tajemnica nie poczeka." });
+        list.push({ id: "window",    x: 565, y: 165, w: 365, h: 210, label: "Okno",           type: "look", look: "Za szybą już prószy biały puch. Idealna pogoda na wielką wyprawę!" });
+        list.push({ id: "armchair",  x: 745, y: 360, w: 210, h: 270, label: "Zielony fotel",  type: "look", look: "Najwygodniejszy fotel w mieście — ale tajemnica nie poczeka." });
       } else if (sc === "irkuck") {
         list.push({ id: "exit_left",     x: 20,           y: 325, w: 130, h: 135, label: "Wróć do Pokoju",     type: "exit", look: "Powrót do mojego ciepłego salonu." });
         list.push({ id: "exit_right",    x: WORLD_W - 150, y: 325, w: 130, h: 135, label: "Idź do 2. Jakucka",  type: "exit", look: "Droga na północ, prosto do mroźnego Jakucka." });
@@ -3832,6 +3920,7 @@
     const cutsceneOverlay = document.getElementById("cutsceneOverlay");
     const trainVideo = document.getElementById("trainVideo");
     const videoLoadingMsg = document.getElementById("videoLoadingMsg");
+    const cutsceneProgressBar = document.getElementById("cutsceneProgressBar");
     const btnToggleMute = document.getElementById("btnToggleMute");
     let videoUrlIdx = 0;
     let cutsceneActive = false;
@@ -3856,8 +3945,11 @@
       cutsceneActive = false;
       trainVideo.pause();
       trainVideo.oncanplay = null;
+      trainVideo.onplaying = null;
+      trainVideo.ontimeupdate = null;
       trainVideo.onended = null;
       trainVideo.onerror = null;
+      if (cutsceneProgressBar) cutsceneProgressBar.style.width = "0%";
       cutsceneOverlay.classList.add("hidden");
       videoLoadingMsg.classList.add("hidden");
       MusicEngine.resumeFromVideo();
@@ -3868,7 +3960,7 @@
       closeBellyInventory(true);
       closeBlackHoleImmediate();
       MusicEngine.pauseForVideo();
-      const urls = getAssetUrls(filename);
+      const urls = getVideoUrls(filename);
       videoUrlIdx = 0;
       cutsceneActive = true;
       cutsceneOnFinish = onFinish || null;
@@ -3878,15 +3970,24 @@
         ? "w-full h-full object-cover bg-black"
         : "w-full h-full object-contain bg-black";
       videoLoadingMsg.textContent = loadingText || "Buforowanie animacji...";
+      if (cutsceneProgressBar) cutsceneProgressBar.style.width = "0%";
       cutsceneOverlay.classList.remove("hidden");
       videoLoadingMsg.classList.remove("hidden");
 
       trainVideo.pause();
+      trainVideo.loop = false;
       trainVideo.muted = false;
-      trainVideo.currentTime = 0;
+      try { trainVideo.currentTime = 0; } catch (_) {}
       updateMuteButtonUI();
 
-      let canPlayFired = false;
+      let playbackReady = false;
+      const clearLoadGuard = () => {
+        if (cutsceneLoadTimeout !== null) {
+          clearTimeout(cutsceneLoadTimeout);
+          cutsceneLoadTimeout = null;
+        }
+      };
+
       const triggerFallback = () => {
         if (!cutsceneActive) return;
         const fb = cutsceneOnFallback;
@@ -3897,21 +3998,50 @@
       };
 
       const scheduleLoadGuard = () => {
-        if (cutsceneLoadTimeout !== null) clearTimeout(cutsceneLoadTimeout);
+        clearLoadGuard();
         cutsceneLoadTimeout = setTimeout(() => {
-          if (!canPlayFired && cutsceneActive) {
-            triggerFallback();
+          if (!playbackReady && cutsceneActive) {
+            videoUrlIdx++;
+            if (videoUrlIdx < urls.length) {
+              trainVideo.src = urls[videoUrlIdx];
+              trainVideo.load();
+              startVideoPlayback();
+              scheduleLoadGuard();
+            } else {
+              triggerFallback();
+            }
           }
-        }, 10000);
+        }, 25000);
       };
 
       trainVideo.oncanplay = () => {
-        canPlayFired = true;
-        if (cutsceneLoadTimeout !== null) {
-          clearTimeout(cutsceneLoadTimeout);
-          cutsceneLoadTimeout = null;
-        }
+        if (!cutsceneActive) return;
+        playbackReady = true;
+        clearLoadGuard();
         videoLoadingMsg.classList.add("hidden");
+        if (trainVideo.paused) {
+          startVideoPlayback();
+        }
+      };
+
+      trainVideo.onplaying = () => {
+        if (!cutsceneActive) return;
+        playbackReady = true;
+        clearLoadGuard();
+        videoLoadingMsg.classList.add("hidden");
+      };
+
+      trainVideo.ontimeupdate = () => {
+        if (!cutsceneActive) return;
+        if (trainVideo.currentTime > 0.05) {
+          playbackReady = true;
+          clearLoadGuard();
+          videoLoadingMsg.classList.add("hidden");
+        }
+        if (cutsceneProgressBar && trainVideo.duration && isFinite(trainVideo.duration)) {
+          const pct = Math.max(0, Math.min(100, (trainVideo.currentTime / trainVideo.duration) * 100));
+          cutsceneProgressBar.style.width = pct.toFixed(1) + "%";
+        }
       };
 
       trainVideo.onerror = () => {
@@ -3928,6 +4058,7 @@
       };
 
       trainVideo.onended = () => {
+        if (cutsceneProgressBar) cutsceneProgressBar.style.width = "100%";
         finishActiveCutscene();
       };
 
@@ -3941,6 +4072,7 @@
       const playPromise = trainVideo.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
+          if (!cutsceneActive) return;
           trainVideo.muted = true;
           updateMuteButtonUI();
           trainVideo.play().catch(() => {});
@@ -3964,7 +4096,7 @@
     function playTrainCutscene() {
       playVideoCutscene({
         filename: VIDEO_FILENAME,
-        loadingText: "Buforowanie animacji pociągu...",
+        loadingText: "Buforowanie animacji pociągu na Syberię...",
         fitMode: "contain",
         onFinish: () => goToScene("irkuck"),
         onFallback: () => goToScene("irkuck")
@@ -4417,17 +4549,25 @@
       clearDialogChoices();
 
       const p = gameState.pantera;
+      p.waypoints = [];
       p.lean = 0;
       p.recoilX = 0;
       p.dizzyTimer = 0;
+      gameState.salon.packSeqActive = false;
+      gameState.salon.packStep = "idle";
+      gameState.salon.packTimer = 0;
+      gameState.salon.exitFadeActive = false;
+      gameState.salon.exitFadeAlpha = 0;
+      gameState.salon.pantherPoseRow = -1;
+      gameState.salon.pantherPoseCol = -1;
 
       if (sceneKey === "salon") {
-        p.x = 560; p.targetX = 560; p.feetY = 635; p.targetFeetY = 635; p.facingLeft = false;
+        p.x = 520; p.targetX = 520; p.feetY = 642; p.targetFeetY = 642; p.facingLeft = false;
         gameState.salon.pendingAction = null;
         if (gameState.salon.packedBag) {
-          say("Różowa Pantera", "Torba spakowana! Kliknij białą strzałkę po lewej, aby ruszyć pociągiem na Syberię!");
+          say("Różowa Pantera", "Ubrania i kurtka spakowane do torby! Kliknij białą strzałkę po lewej, aby wyjść i ruszyć pociągiem na Syberię!");
         } else if (gameState.salon.readNewspaper) {
-          say("Różowa Pantera", "Tajemniczy meteoryt na Syberii! Muszę spakować brązową torbę podróżną w prawym dolnym rogu.");
+          say("Różowa Pantera", "Tajemniczy meteoryt na Syberii! Spakujmy ciepłe ubrania i zimową kurtkę do brązowej torby podróżnej.");
         } else {
           say("Różowa Pantera", "Ale przytulnie przy kominku... Zerknę do gazety na stoliku obok fotela — może na świecie dzieje się coś ciekawego?");
         }
@@ -4706,12 +4846,163 @@
         } else {
           p.x = p.targetX;
           p.feetY = p.targetFeetY;
-          p.lean += (0 - p.lean) * Math.min(1, dt * (12.0 * CHAR_ANIM_SPEED));
+          if (p.waypoints && p.waypoints.length > 0) {
+            p.waypoints.shift();
+          }
+          if (p.waypoints && p.waypoints.length > 0) {
+            p.targetX = p.waypoints[0].x;
+            p.targetFeetY = p.waypoints[0].y;
+            dist = Math.hypot(p.targetX - p.x, p.targetFeetY - p.feetY);
+          } else {
+            p.lean += (0 - p.lean) * Math.min(1, dt * (12.0 * CHAR_ANIM_SPEED));
+          }
+        }
+      }
+
+      // Sekwencja pakowania naturalnych ubrań / kurtki oraz płynne wyjście z pokoju do cutscenki pociągu
+      if (sc === "salon" && (gameState.salon.packSeqActive || gameState.salon.exitFadeActive)) {
+        const s = gameState.salon;
+        if (s.exitFadeActive) {
+          s.exitFadeAlpha = Math.min(1, s.exitFadeAlpha + dt * 1.45);
+          p.facingLeft = true;
+          p.walkCycle += dt * (8.0 * CHAR_ANIM_SPEED);
+          p.x = Math.max(255, p.x - dt * 36);
+          if (s.exitFadeAlpha >= 1) {
+            s.exitFadeActive = false;
+            s.exitFadeAlpha = 0;
+            updateGagBadgeUI();
+            playTrainCutscene();
+            return;
+          }
+        } else if (s.packSeqActive) {
+          const moveToward = (tx, ty) => {
+            const dx = tx - p.x;
+            const dy = ty - p.feetY;
+            const d = Math.hypot(dx, dy);
+            if (d > 4) {
+              const step = Math.min(d, p.speed * dt);
+              p.x += (dx / d) * step;
+              p.feetY += (dy / d) * step;
+              p.facingLeft = dx < -2;
+              p.walkCycle += dt * (10.0 * CHAR_ANIM_SPEED);
+              const tl = p.facingLeft ? -0.038 : 0.038;
+              p.lean += (tl - p.lean) * Math.min(1, dt * 6);
+              s.pantherPoseRow = 1;
+              s.pantherPoseCol = Math.floor(p.walkCycle) % 4;
+              return false;
+            }
+            p.x = tx;
+            p.feetY = ty;
+            p.targetX = tx;
+            p.targetFeetY = ty;
+            p.lean += (0 - p.lean) * Math.min(1, dt * 8);
+            return true;
+          };
+
+          s.packTimer += dt;
+          if (s.packStep === "walk_bench_wp") {
+            if (moveToward(676, 682)) {
+              s.packStep = "walk_bench";
+              s.packTimer = 0;
+            }
+          } else if (s.packStep === "walk_bench") {
+            if (moveToward(622, 550)) {
+              p.facingLeft = false;
+              s.packStep = "pick_clothes";
+              s.packTimer = 0;
+              s.pantherPoseRow = 2;
+              s.pantherPoseCol = 2;
+              say("Różowa Pantera", "Pakujemy się na Syberię! Najpierw złożony ciepły sweter i grube spodnie z ławy pod oknem...");
+            }
+          } else if (s.packStep === "pick_clothes") {
+            s.pantherPoseRow = 2;
+            s.pantherPoseCol = s.packTimer < 0.55 ? 2 : 0;
+            if (!s.packedClothes && s.packTimer >= 0.48) {
+              s.packedClothes = true;
+              spawnFlyingProp("🧥", 596, 418, 1055, 620, 1.05, 115, 2.5, 1.15, 0.45);
+              spawnSparks(596, 418, 10, "#38bdf8", 65);
+              spawnFloatingText("SWETER I SPODNIE!", 775, 420, "#38bdf8", 24, 1.4);
+            }
+            if (s.packTimer >= 1.45) {
+              s.packStep = "pick_hat_scarf";
+              s.packTimer = 0;
+              s.pantherPoseRow = 2;
+              s.pantherPoseCol = 2;
+              say("Różowa Pantera", "...do tego ciepłe skarpety, miękki szalik i zimowa uszanka, żeby nie zmarznąć w pociągu!");
+            }
+          } else if (s.packStep === "pick_hat_scarf") {
+            s.pantherPoseRow = 2;
+            s.pantherPoseCol = s.packTimer < 0.52 ? 2 : 0;
+            if (!s.packedHatScarf && s.packTimer >= 0.45) {
+              s.packedHatScarf = true;
+              spawnFlyingProp("🧣", 670, 424, 1055, 620, 1.0, 105, 3.0, 1.2, 0.45);
+              spawnSparks(670, 424, 10, "#fde047", 65);
+              spawnFloatingText("SZALIK, SKARPETY I CZAPKA!", 830, 445, "#fde047", 23, 1.4);
+            }
+            if (s.packTimer >= 1.45) {
+              s.packStep = "walk_armchair";
+              s.packTimer = 0;
+            }
+          } else if (s.packStep === "walk_armchair") {
+            if (moveToward(674, 646)) {
+              p.facingLeft = false;
+              s.packStep = "pick_jacket";
+              s.packTimer = 0;
+              s.pantherPoseRow = 2;
+              s.pantherPoseCol = 2;
+              say("Różowa Pantera", "I najważniejsze — moja gruba, ciepła kurtka zimowa z fotela! Wkładam ją do torby, ubiorę ją dopiero po wyjściu na mróz.");
+            }
+          } else if (s.packStep === "pick_jacket") {
+            s.pantherPoseRow = 2;
+            s.pantherPoseCol = s.packTimer < 0.55 ? 2 : 0;
+            if (!s.packedJacket && s.packTimer >= 0.48) {
+              s.packedJacket = true;
+              spawnFlyingProp("🧥", 734, 496, 1055, 620, 1.05, 115, 2.0, 1.38, 0.48);
+              spawnSparks(734, 496, 14, "#f472b6", 75);
+              spawnFloatingText("CIEPŁA KURTKA ZIMOWA!", 880, 485, "#f472b6", 25, 1.5);
+            }
+            if (s.packTimer >= 1.55) {
+              s.packStep = "walk_bag_wp";
+              s.packTimer = 0;
+            }
+          } else if (s.packStep === "walk_bag_wp") {
+            if (moveToward(678, 684)) {
+              s.packStep = "walk_bag";
+              s.packTimer = 0;
+            }
+          } else if (s.packStep === "walk_bag") {
+            if (moveToward(946, 686)) {
+              p.facingLeft = false;
+              s.packStep = "close_bag";
+              s.packTimer = 0;
+              s.pantherPoseRow = 2;
+              s.pantherPoseCol = 2;
+              gameState.cameraShake = 4;
+              spawnSparks(1055, 620, 22, "#fde047", 110);
+              spawnFloatingText("ZAPIĘTE!", 1030, 540, "#fde047", 28, 1.4);
+            }
+          } else if (s.packStep === "close_bag") {
+            s.pantherPoseRow = 2;
+            s.pantherPoseCol = s.packTimer < 0.55 ? 2 : 3;
+            if (s.packTimer >= 1.15) {
+              s.packSeqActive = false;
+              s.packStep = "done";
+              s.packTimer = 0;
+              s.pantherPoseRow = -1;
+              s.pantherPoseCol = -1;
+              s.packedBag = true;
+              addItem("winter_gear", "🎒", "Zimowe ubrania i kurtka", "Spakowane w torbie: ciepła zimowa kurtka, gruby sweter, spodnie, skarpety, szalik i uszanka — gotowy na syberyjski mróz!", 1055, 620);
+              spawnSparks(1055, 620, 26, "#fde047", 120);
+              spawnFloatingText("PRZYGODO, ZACZYNAMY!", 740, 385, "#f472b6", 34, 1.8);
+              say("Różowa Pantera", "Wszystko spakowane: ubrania i ciepła kurtka są już w torbie! Kliknij białą strzałkę po lewej, aby wyjść i ruszyć pociągiem na Syberię!");
+              updateGagBadgeUI();
+            }
+          }
         }
       }
 
       // SCENA 0: POKÓJ PANTERY
-      if (sc === "salon" && !isLocked && dist <= 5 && gameState.salon.pendingAction) {
+      if (sc === "salon" && !isLocked && dist <= 5 && (!p.waypoints || p.waypoints.length === 0) && gameState.salon.pendingAction) {
         const act = gameState.salon.pendingAction;
         gameState.salon.pendingAction = null;
 
@@ -4738,54 +5029,25 @@
               duration: 0.4,
               onEnter: () => {
                 gameState.salon.readNewspaper = true;
-                say("Różowa Pantera", "„SENSACJA NA SYBERII! Pod Jakuckiem spadł tajemniczy meteoryt!” — To robota dla mnie! Czas spakować brązową torbę podróżną!");
+                say("Różowa Pantera", "„SENSACJA NA SYBERII! Pod Jakuckiem spadł tajemniczy meteoryt!” — To robota dla mnie! Czas spakować ciepłe ubrania i zimową kurtkę do torby podróżnej!");
               }
             }
           ]);
-        } else if (act === "bag") {
+        } else if (act === "bag" || act === "salon_clothes" || act === "salon_jacket") {
           p.facingLeft = false;
           if (!gameState.salon.readNewspaper) {
-            say("Różowa Pantera", "Moja wierna torba podróżna. Ale najpierw zerknę do gazety na stoliku, żeby wiedzieć, w którą stronę świata lecimy!");
+            say("Różowa Pantera", act === "bag"
+              ? "Moja wierna torba podróżna. Ale najpierw zerknę do gazety na stoliku, żeby wiedzieć, w którą stronę świata ruszamy!"
+              : "Moje ciepłe ubrania i zimowa kurtka! Zerknę najpierw do porannej gazety na stoliku — może szykuje się daleka wyprawa?");
           } else if (!gameState.salon.packedBag) {
-            startGagSequence("salon_pack_bag", [
-              {
-                duration: 1.5,
-                onEnter: () => {
-                  spawnFlyingProp("🧣", p.x + 20, p.feetY - 150, 1055, 620, 1.0, 95, 3, 1.15, 0.4);
-                  spawnFloatingText("CIEPŁY SZALIK!", 1015, 520, "#38bdf8", 24, 1.3);
-                  say("Różowa Pantera", "Pakujemy się na Syberię! Najpierw ciepły szalik i termos z gorącą herbatą...");
-                }
-              },
-              {
-                duration: 1.7,
-                onEnter: () => {
-                  spawnFlyingProp("🦆", p.x + 15, p.feetY - 155, 1055, 620, 1.1, 115, 6, 1.2, 0.45);
-                  spawnFloatingText("KWAK!", 1020, 505, "#fde047", 30, 1.4);
-                  say("Różowa Pantera", "...oczywiście moja szczęśliwa gumowa kaczuszka (nigdy nie wiadomo, kiedy się przyda!)...");
-                }
-              },
-              {
-                duration: 1.9,
-                onEnter: () => {
-                  gameState.cameraShake = 6;
-                  spawnFlyingProp("🎹", p.x - 10, p.feetY - 175, 1055, 620, 1.25, 130, 4, 1.45, 0.35);
-                  spawnFloatingText("ZMIEŚCI SIĘ!", 1015, 490, "#f472b6", 28, 1.5);
-                  say("Różowa Pantera", "...i jeszcze mały fortepian na długie syberyjskie wieczory — o, idealnie wszedł na samo dno!");
-                }
-              },
-              {
-                duration: 0.5,
-                onEnter: () => {
-                  gameState.salon.packedBag = true;
-                  addItem("winter_gear", "🎒", "Zimowy ekwipunek", "Ciepły szalik, termos, gumowa kaczuszka i miniaturowy fortepian — gotowy na Syberię!", 1055, 620);
-                  spawnSparks(1055, 620, 26, "#fde047", 120);
-                  spawnFloatingText("PRZYGODO, ZACZYNAMY!", 740, 385, "#f472b6", 34, 1.8);
-                  say("Różowa Pantera", "Wszystko spakowane! Kliknij białą strzałkę po lewej, aby ruszyć pociągiem na Syberię!");
-                }
-              }
-            ]);
+            const s = gameState.salon;
+            s.packSeqActive = true;
+            s.packTimer = 0;
+            s.packStep = (p.x > 700 && p.feetY >= 660) ? "walk_bench_wp" : "walk_bench";
+            p.waypoints = [];
+            updateGagBadgeUI();
           } else {
-            say("Różowa Pantera", "Torba jest już wypchana po brzegi! Wyjdźmy białą strzałką po lewej stronie.");
+            say("Różowa Pantera", "Torba jest już spakowana ubraniami i ciepłą kurtką! Wyjdźmy białą strzałką po lewej stronie.");
           }
         } else if (act === "cat") {
           p.facingLeft = true;
@@ -4825,11 +5087,15 @@
             }
           ]);
         } else if (act === "window") {
-          say("Różowa Pantera", "Za oknem prószy biały puch. Na Syberii będzie pewnie dziesięć razy chłodniej — dobrze, że nie zdejmuję płaszcza!");
+          say("Różowa Pantera", "Za oknem prószy biały puch. Na Syberii będzie pewnie dziesięć razy chłodniej — koniecznie trzeba spakować ciepłą kurtkę i zimowe ubrania do torby!");
         } else if (act === "armchair") {
           say("Różowa Pantera", "Mój ulubiony zielony fotel. Obiecuję, że wrócę tu z kosmiczną pamiątką!");
         } else if (act === "exit_train") {
-          playTrainCutscene();
+          gameState.salon.exitFadeActive = true;
+          gameState.salon.exitFadeAlpha = 0;
+          p.facingLeft = true;
+          say("Różowa Pantera", "Torba w garści — wychodzę z pokoju i ruszam prosto na pociąg na Syberię!");
+          updateGagBadgeUI();
           return;
         }
       }
@@ -8569,6 +8835,188 @@
       ctx.restore();
     }
 
+    function drawSalonBenchClothes() {
+      const s = gameState.salon;
+      // 1) Poskładany ciepły sweter i spodnie leżące naturalnie na poduszce ławy pod oknem
+      if (!s.packedClothes) {
+        ctx.save();
+        ctx.translate(626, 454);
+        ctx.fillStyle = "rgba(42, 26, 14, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(2, 13, 38, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Poskładane granatowo-dżinsowe spodnie (dolna warstwa)
+        const pantsGrad = ctx.createLinearGradient(-32, -2, 32, 12);
+        pantsGrad.addColorStop(0, "#3b5278");
+        pantsGrad.addColorStop(1, "#253652");
+        ctx.fillStyle = pantsGrad;
+        ctx.strokeStyle = "#2b1d12";
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.roundRect(-32, -1, 64, 14, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Poskładany ciepły wełniany sweter w odcieniu bordo/krem
+        const swGrad = ctx.createLinearGradient(-28, -16, 28, 2);
+        swGrad.addColorStop(0, "#b84336");
+        swGrad.addColorStop(1, "#8a2d23");
+        ctx.fillStyle = swGrad;
+        ctx.beginPath();
+        ctx.roundRect(-28, -15, 56, 16, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Kremowy pasek norweski i zakładka kołnierza
+        ctx.fillStyle = "#e6d5b8";
+        ctx.fillRect(-26, -9, 52, 4.2);
+        ctx.strokeStyle = "#5c2c22";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-24, -1); ctx.lineTo(24, -1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2) Złożony szalik, ciepłe skarpety i uszanka na prawej części ławy pod oknem
+      if (!s.packedHatScarf) {
+        ctx.save();
+        ctx.translate(690, 456);
+        ctx.fillStyle = "rgba(42, 26, 14, 0.25)";
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 30, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Złożony ciepły czerwono-złoty szalik z frędzelkami
+        ctx.fillStyle = "#a8332a";
+        ctx.strokeStyle = "#2b1d12";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-24, -2, 48, 13, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#d9a94e";
+        ctx.fillRect(-13, -1, 5.5, 11);
+        ctx.fillRect(7, -1, 5.5, 11);
+
+        // Wełniane skarpety zwinięte obok
+        ctx.fillStyle = "#dfd2bc";
+        ctx.beginPath();
+        ctx.roundRect(-29, 3, 14, 8, 3.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Zimowa czapka uszanka z miękkim futerkiem
+        const hatGrad = ctx.createLinearGradient(-10, -22, 14, 0);
+        hatGrad.addColorStop(0, "#7c4b2b");
+        hatGrad.addColorStop(1, "#543018");
+        ctx.fillStyle = hatGrad;
+        ctx.beginPath();
+        ctx.arc(4, -8, 13.5, Math.PI, 0);
+        ctx.lineTo(17.5, 1);
+        ctx.lineTo(-9.5, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#e6d8be";
+        ctx.beginPath();
+        ctx.roundRect(-8.5, -12, 25, 9.5, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawSalonArmchairJacket() {
+      const s = gameState.salon;
+      if (s.packedJacket) return;
+      // Ciepła brązowa kurtka zimowa z kożuszkiem miękko przewieszona przez lewy podłokietnik fotela
+      ctx.save();
+      ctx.translate(736, 496);
+
+      // Miękki cień kurtki padający na zielony fotel
+      ctx.fillStyle = "rgba(28, 18, 10, 0.30)";
+      ctx.beginPath();
+      ctx.ellipse(5, 14, 34, 42, -0.06, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tylna część / przewieszony rękaw zwisający swobodnie po lewej stronie podłokietnika
+      const sleeveGrad = ctx.createLinearGradient(-34, -14, -6, 46);
+      sleeveGrad.addColorStop(0, "#6e4325");
+      sleeveGrad.addColorStop(1, "#4c2c16");
+      ctx.fillStyle = sleeveGrad;
+      ctx.strokeStyle = "#2b1b0f";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-20, -22);
+      ctx.bezierCurveTo(-36, -6, -40, 22, -30, 46);
+      ctx.quadraticCurveTo(-20, 50, -12, 44);
+      ctx.bezierCurveTo(-18, 22, -16, 2, -6, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Główny korpus kurtki narzucony na podłokietnik z naturalnymi fałdami
+      const bodyGrad = ctx.createLinearGradient(-22, -34, 32, 42);
+      bodyGrad.addColorStop(0, "#8f5b34");
+      bodyGrad.addColorStop(0.55, "#754726");
+      bodyGrad.addColorStop(1, "#573218");
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-22, -26);
+      ctx.bezierCurveTo(-8, -38, 16, -36, 28, -22);
+      ctx.bezierCurveTo(36, -4, 34, 24, 24, 44);
+      ctx.quadraticCurveTo(2, 49, -16, 42);
+      ctx.bezierCurveTo(-24, 18, -26, -6, -22, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Naturalna fałda zapięcia i przeszycie kieszeni kurtki
+      ctx.strokeStyle = "#3f2412";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(4, -22);
+      ctx.quadraticCurveTo(8, 10, 5, 44);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(10, 14, 14, 13, 3);
+      ctx.stroke();
+
+      // Miękki kremowy kołnierz z futerka / kożuszka i mankiet rękawa
+      const furGrad = ctx.createLinearGradient(-16, -38, 22, -20);
+      furGrad.addColorStop(0, "#ede0c8");
+      furGrad.addColorStop(1, "#cbb694");
+      ctx.fillStyle = furGrad;
+      ctx.strokeStyle = "#2b1b0f";
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(-19, -24);
+      ctx.quadraticCurveTo(-10, -40, 6, -37);
+      ctx.quadraticCurveTo(22, -36, 25, -21);
+      ctx.quadraticCurveTo(12, -16, 3, -24);
+      ctx.quadraticCurveTo(-6, -17, -19, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Futerkowy mankiet na końcu zwisającego rękawa
+      ctx.beginPath();
+      ctx.roundRect(-33, 39, 22, 8.5, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Drewniane guziczki / pętelki na kurtce
+      ctx.fillStyle = "#3a1e0d";
+      for (const gy of [-10, 5, 20]) {
+        ctx.beginPath();
+        ctx.ellipse(2, gy, 3.6, 2.2, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function renderSceneBackgroundAndProps() {
       const sc = gameState.scene;
       const t = gameState.time;
@@ -8586,6 +9034,10 @@
         ctx.arc(275, 455, 210, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+
+        // Naturalne rzeczy do spakowania widoczne w pokoju przed włożeniem do torby
+        drawSalonBenchClothes();
+        drawSalonArmchairJacket();
 
         if (!gameState.salon.readNewspaper) {
           ctx.save();
@@ -9046,6 +9498,7 @@
 
       const depthFactor = getDepthFactor(sc, p.feetY);
       const pantherHeight = 245 * depthFactor;
+      const spriteKey = (sc === "salon" && ASSETS.pantera_dom) ? "pantera_dom" : "pantera";
 
       // Animacja Fazy A: flegmatyczny skok i spiralne wpadnięcie do czarnej dziury
       if (bh.phase === "jump_in") {
@@ -9070,7 +9523,7 @@
         ctx.beginPath();
         ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
         ctx.clip();
-        drawGroundedSpriteEx("pantera", 0, 0, px, py, pantherHeight, {
+        drawGroundedSpriteEx(spriteKey, 0, 0, px, py, pantherHeight, {
           flipX: p.facingLeft,
           rotation: rot,
           scaleX: scVal,
@@ -9106,7 +9559,7 @@
           ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
           ctx.clip();
         }
-        drawGroundedSpriteEx("pantera", 0, 0, p.x, py, pantherHeight, {
+        drawGroundedSpriteEx(spriteKey, 0, 0, p.x, py, pantherHeight, {
           flipX: p.facingLeft,
           rotation: rot,
           scaleX: scX,
@@ -9117,11 +9570,16 @@
       }
 
       const isMoving = !isAnyCinematicPlaying() && Math.hypot(p.targetX - p.x, p.targetFeetY - p.feetY) > 4;
-      const spriteKey = "pantera";
       let row = 0;
       let col = 0;
 
-      if (sc === "krater" && kr.pantherPoseRow >= 0 && kr.pantherPoseCol >= 0) {
+      if (sc === "salon" && gameState.salon.exitFadeActive) {
+        row = 1;
+        col = Math.floor(p.walkCycle) % 4;
+      } else if (sc === "salon" && gameState.salon.pantherPoseRow >= 0 && gameState.salon.pantherPoseCol >= 0) {
+        row = Math.min(2, gameState.salon.pantherPoseRow);
+        col = Math.min(3, gameState.salon.pantherPoseCol);
+      } else if (sc === "krater" && kr.pantherPoseRow >= 0 && kr.pantherPoseCol >= 0) {
         row = kr.pantherPoseRow;
         col = kr.pantherPoseCol;
       } else if (sc === "brzeg") {
@@ -9157,13 +9615,23 @@
         col = 0;
       }
 
+      const isSalonWalking = (sc === "salon" && (
+        gameState.salon.exitFadeActive ||
+        (gameState.salon.packSeqActive && (
+          gameState.salon.packStep === "walk_bench_wp" ||
+          gameState.salon.packStep === "walk_bench" ||
+          gameState.salon.packStep === "walk_armchair" ||
+          gameState.salon.packStep === "walk_bag_wp" ||
+          gameState.salon.packStep === "walk_bag"
+        ))
+      ));
       const isKraterWalking = (sc === "krater" && (
         kr.digStage === "walk_to_babcia" ||
         (kr.digStage === "circle_gather" && kr.digTimer < 1.35)
       ));
       const isBrzegWalking = (sc === "brzeg" && gameState.brzeg.introStage === "fade_walk");
       const bobAmp = (sc === "brzeg" && gameState.brzeg.onIce) ? 2.4 : 4.2;
-      let walkBobY = (isMoving || isKraterWalking || isBrzegWalking)
+      let walkBobY = (isMoving || isSalonWalking || isKraterWalking || isBrzegWalking)
         ? -Math.abs(Math.sin(p.walkCycle * 1.15)) * bobAmp * depthFactor
         : 0;
       let scaleX = 1.0;
@@ -9623,15 +10091,16 @@
         ctx.fill();
         ctx.stroke();
 
-        // Mała gumowa kaczuszka wyglądająca z górnego suwaka
+        // Złożony ciepły szalik i kołnierz kurtki wyglądające z górnego suwaka
+        ctx.fillStyle = "#dc2626";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(2, -20, 18, 9, 4);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(10, -15, 5.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#f97316";
-        ctx.beginPath();
-        ctx.moveTo(14, -15); ctx.lineTo(19, -13.5); ctx.lineTo(14, -12); ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(8, -19, 4, 7);
 
         // Subtelna iskierka w narożniku
         const spA = 0.45 + 0.55 * Math.sin(t * 4.2);
@@ -12451,6 +12920,11 @@
       renderSceneBackgroundAndProps();
       drawGroundBlackHolePortal();
       renderPanther();
+      if (gameState.scene === "salon" && gameState.pantera.feetY < 654 && ASSETS.salon_armchair) {
+        // Z-sorting: gdy Pantera przechodzi za / obok zielonego fotela, fotel i kurtka na nim kryją ją naturalnie od przodu!
+        ctx.drawImage(ASSETS.salon_armchair, 704, 331);
+        drawSalonArmchairJacket();
+      }
       if (gameState.scene === "brzeg") {
         renderBrzegPropsLayer("front", gameState.pantera.feetY);
       }
@@ -12459,6 +12933,14 @@
 
       // Warstwa UI ekranu (dymki, banery celu, ekwipunek, celownik)
       renderOverlayEffects();
+
+      // Płynne wygaszenie (fade-out) przy wyjściu z pokoju przed cutscenką pociągu
+      if (gameState.scene === "salon" && gameState.salon.exitFadeAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(2, 6, 23, ${Math.min(1, gameState.salon.exitFadeAlpha)})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
 
       // Płynne rozjaśnienie (fade-in) przy wejściu na zimowy brzeg Bajkału po cutscence z pociągiem
       if (gameState.scene === "brzeg" && gameState.brzeg.fadeAlpha > 0.01) {
@@ -12579,43 +13061,52 @@
 
       if (sc === "salon") {
         if (gameState.salon.packedBag && inBox(x, y, 20, 325, 130, 135)) {
-          p.targetX = 210; p.targetFeetY = 620;
+          setSalonWalkTarget(286, 632);
           gameState.salon.pendingAction = "exit_train";
           return;
         }
+        if ((!gameState.salon.packedClothes || !gameState.salon.packedHatScarf) && inBox(x, y, 585, 418, 138, 62)) {
+          setSalonWalkTarget(622, 550);
+          gameState.salon.pendingAction = "salon_clothes";
+          return;
+        }
+        if (!gameState.salon.packedJacket && inBox(x, y, 694, 448, 96, 120)) {
+          setSalonWalkTarget(674, 646);
+          gameState.salon.pendingAction = "salon_jacket";
+          return;
+        }
         if (inBox(x, y, 910, 470, 155, 115)) {
-          p.targetX = 855; p.targetFeetY = 625;
+          setSalonWalkTarget(936, 682);
           gameState.salon.pendingAction = "newspaper";
           return;
         }
         if (inBox(x, y, 955, 560, 225, 145)) {
-          p.targetX = 910; p.targetFeetY = 655;
+          setSalonWalkTarget(946, 686);
           gameState.salon.pendingAction = "bag";
           return;
         }
         if (inBox(x, y, 55, 570, 205, 120)) {
-          p.targetX = 310; p.targetFeetY = 645;
+          setSalonWalkTarget(296, 662);
           gameState.salon.pendingAction = "cat";
           return;
         }
         if (inBox(x, y, 165, 320, 210, 220)) {
-          p.targetX = 385; p.targetFeetY = 615;
+          setSalonWalkTarget(435, 588);
           gameState.salon.pendingAction = "fireplace";
           return;
         }
-        if (inBox(x, y, 565, 165, 365, 225)) {
-          p.targetX = 665; p.targetFeetY = 585;
+        if (inBox(x, y, 565, 165, 365, 210)) {
+          setSalonWalkTarget(622, 550);
           gameState.salon.pendingAction = "window";
           return;
         }
-        if (inBox(x, y, 675, 425, 225, 215)) {
-          p.targetX = 635; p.targetFeetY = 635;
+        if (inBox(x, y, 745, 360, 210, 270)) {
+          setSalonWalkTarget(674, 648);
           gameState.salon.pendingAction = "armchair";
           return;
         }
         gameState.salon.pendingAction = null;
-        p.targetX = Math.max(220, Math.min(960, x));
-        p.targetFeetY = Math.max(575, Math.min(680, y));
+        setSalonWalkTarget(x, y);
       } else if (sc === "irkuck") {
         if (inBox(x, y, 20, 325, 130, 135)) {
           p.targetX = 160; p.targetFeetY = 635;
