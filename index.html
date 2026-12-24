@@ -1558,7 +1558,7 @@
         conductor:  createNpcIdleSlot("irkuck", 615, 608, 178, 7.2),
         local:      createNpcIdleSlot("irkuck", 785, 642, 134, 9.4),
         guide:      createNpcIdleSlot("jakuck", 685, 625, 174, 7.6),
-        caretaker:  createNpcIdleSlot("bajkal", 706, 616, 174, 8.2)
+        caretaker:  createNpcIdleSlot("bajkal", 716, 618, 154, 8.2)
       },
 
       gag: {
@@ -1654,6 +1654,12 @@
         packSeqActive: false,
         packStep: "idle",
         packTimer: 0,
+        newsSeqActive: false,
+        newsStep: "idle",
+        newsTimer: 0,
+        holdingNewspaper: false,
+        seatedProgress: 0,
+        surpriseLevel: 0,
         exitFadeActive: false,
         exitFadeAlpha: 0,
         pantherPoseRow: -1,
@@ -2461,7 +2467,7 @@
       if (gameState.baikalCutscene && gameState.baikalCutscene.active) return true;
       if (gameState.gag.active) return true;
       if (typeof isBlackHoleTeleporting === "function" && isBlackHoleTeleporting()) return true;
-      if (gameState.scene === "salon" && (gameState.salon.packSeqActive || gameState.salon.exitFadeActive)) return true;
+      if (gameState.scene === "salon" && (gameState.salon.packSeqActive || gameState.salon.newsSeqActive || gameState.salon.exitFadeActive)) return true;
       if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
       if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || gameState.brzeg.bottleNoteOpen)) return true;
       if (gameState.scene === "osada") {
@@ -2697,7 +2703,7 @@
         return Math.max(0.82, Math.min(1.04, 0.84 + ((feetY - 535) / 145) * 0.20));
       }
       if (scene === "salon") {
-        return Math.max(0.94, Math.min(1.08, 0.94 + ((feetY - 575) / 105) * 0.14));
+        return Math.max(0.93, Math.min(1.00, 0.93 + ((feetY - 550) / 145) * 0.07));
       }
       return Math.max(0.88, Math.min(1.02, 0.88 + ((feetY - 585) / 100) * 0.14));
     }
@@ -2793,7 +2799,7 @@
       } else if (sc === "bajkal") {
         list.push({ id: "exit_left",      x: 20,           y: 315, w: 120, h: 135, label: "Wróć do 3. Krateru", type: "exit", look: "Powrót przez portal w stronę 3. Krateru." });
         list.push({ id: "exit_brzeg",     x: WORLD_W - 150, y: 382, w: 130, h: 135, label: "Zejdź nad 6. Bajkał", type: "exit", look: "Śnieżna ścieżka schodząca prosto w dół nad zamarznięty brzeg jeziora Bajkał!" });
-        list.push({ id: "npc_caretaker",  x: 648,          y: 425, w: 118, h: 198, label: "Gospodyni Dworca", type: "talk", look: "Uśmiechnięta Gospodyni Dworca z gorącą herbatą w szklance — zna wszystkie sekrety Kręconej Wieży i zejście nad Bajkał!" });
+        list.push({ id: "npc_caretaker",  x: 668,          y: 460, w: 100, h: 162, label: "Gospodyni Dworca", type: "talk", look: "Uśmiechnięta Gospodyni Dworca z gorącą herbatą w szklance — zna wszystkie sekrety Kręconej Wieży i zejście nad Bajkał!" });
         list.push({ id: "train_signpost", x: 112,          y: 300, w: 118, h: 270, label: "Przystanek nad Bajkałem", type: "use", look: "Stary drewniany drogowskaz przy torach — właśnie tutaj wysiadłem z parowego ekspresu z Krateru!" });
         list.push({ id: "frozen_lake",    x: 420,          y: 355, w: 225, h: 165, label: "Zamarznięty Bajkał w dole", type: "look", look: "W dole lśni zamarznięta tafla jeziora Bajkał! Ścieżką w prawo („6. Bajkał”) można zejść prosto na brzeg." });
         list.push({ id: "tower_lantern",  x: 785,          y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
@@ -4563,6 +4569,12 @@
       gameState.salon.packSeqActive = false;
       gameState.salon.packStep = "idle";
       gameState.salon.packTimer = 0;
+      gameState.salon.newsSeqActive = false;
+      gameState.salon.newsStep = "idle";
+      gameState.salon.newsTimer = 0;
+      gameState.salon.holdingNewspaper = false;
+      gameState.salon.seatedProgress = 0;
+      gameState.salon.surpriseLevel = 0;
       gameState.salon.exitFadeActive = false;
       gameState.salon.exitFadeAlpha = 0;
       gameState.salon.pantherPoseRow = -1;
@@ -4870,9 +4882,33 @@
         }
       }
 
-      // Sekwencja pakowania naturalnych ubrań / kurtki oraz płynne wyjście z pokoju do cutscenki pociągu
-      if (sc === "salon" && (gameState.salon.packSeqActive || gameState.salon.exitFadeActive)) {
+      // Sekwencje w Pokoju: czytanie gazety na fotelu, pakowanie ubrań/kurtki oraz płynne wyjście do pociągu
+      if (sc === "salon" && (gameState.salon.packSeqActive || gameState.salon.newsSeqActive || gameState.salon.exitFadeActive)) {
         const s = gameState.salon;
+        const moveSalonToward = (tx, ty) => {
+          const dx = tx - p.x;
+          const dy = ty - p.feetY;
+          const d = Math.hypot(dx, dy);
+          if (d > 4) {
+            const step = Math.min(d, p.speed * dt);
+            p.x += (dx / d) * step;
+            p.feetY += (dy / d) * step;
+            p.facingLeft = dx < -2;
+            p.walkCycle += dt * (10.0 * CHAR_ANIM_SPEED);
+            const tl = p.facingLeft ? -0.038 : 0.038;
+            p.lean += (tl - p.lean) * Math.min(1, dt * 6);
+            s.pantherPoseRow = 1;
+            s.pantherPoseCol = Math.floor(p.walkCycle) % 4;
+            return false;
+          }
+          p.x = tx;
+          p.feetY = ty;
+          p.targetX = tx;
+          p.targetFeetY = ty;
+          p.lean += (0 - p.lean) * Math.min(1, dt * 8);
+          return true;
+        };
+
         if (s.exitFadeActive) {
           s.exitFadeAlpha = Math.min(1, s.exitFadeAlpha + dt * 1.45);
           p.facingLeft = true;
@@ -4885,39 +4921,108 @@
             playTrainCutscene();
             return;
           }
-        } else if (s.packSeqActive) {
-          const moveToward = (tx, ty) => {
-            const dx = tx - p.x;
-            const dy = ty - p.feetY;
-            const d = Math.hypot(dx, dy);
-            if (d > 4) {
-              const step = Math.min(d, p.speed * dt);
-              p.x += (dx / d) * step;
-              p.feetY += (dy / d) * step;
-              p.facingLeft = dx < -2;
-              p.walkCycle += dt * (10.0 * CHAR_ANIM_SPEED);
-              const tl = p.facingLeft ? -0.038 : 0.038;
-              p.lean += (tl - p.lean) * Math.min(1, dt * 6);
-              s.pantherPoseRow = 1;
-              s.pantherPoseCol = Math.floor(p.walkCycle) % 4;
-              return false;
+        } else if (s.newsSeqActive) {
+          s.newsTimer += dt;
+          if (s.newsStep === "pick_paper") {
+            p.facingLeft = false;
+            s.pantherPoseRow = 2;
+            s.pantherPoseCol = s.newsTimer < 0.35 ? 2 : 0;
+            if (!s.holdingNewspaper && s.newsTimer >= 0.32) {
+              s.holdingNewspaper = true;
+              spawnFloatingText("SZELEST...", 985, 498, "#cbd5e1", 22, 1.2);
+              spawnSparks(985, 535, 10, "#fde047", 55);
             }
-            p.x = tx;
-            p.feetY = ty;
-            p.targetX = tx;
-            p.targetFeetY = ty;
-            p.lean += (0 - p.lean) * Math.min(1, dt * 8);
-            return true;
-          };
-
+            if (s.newsTimer >= 0.72) {
+              s.newsStep = "walk_to_chair";
+              s.newsTimer = 0;
+            }
+          } else if (s.newsStep === "walk_to_chair") {
+            if (moveSalonToward(820, 678)) {
+              p.facingLeft = true;
+              s.newsStep = "sit_down";
+              s.newsTimer = 0;
+              s.seatedProgress = 0;
+              s.surpriseLevel = 0;
+              s.pantherPoseRow = 0;
+              s.pantherPoseCol = 0;
+            }
+          } else if (s.newsStep === "sit_down") {
+            p.facingLeft = true;
+            s.seatedProgress = Math.min(1, s.newsTimer / 0.55);
+            if (s.newsTimer >= 0.58) {
+              s.seatedProgress = 1;
+              s.newsStep = "reading";
+              s.newsTimer = 0;
+              spawnFloatingText("SZELEST...", 812, 435, "#e2e8f0", 21, 1.3);
+              say("Różowa Pantera", "Zaraz, zaraz... co tu piszą na pierwszej stronie?");
+            }
+          } else if (s.newsStep === "reading") {
+            s.seatedProgress = 1;
+            s.surpriseLevel = 0;
+            if (s.newsTimer >= 2.45) {
+              s.newsStep = "surprised";
+              s.newsTimer = 0;
+              s.readNewspaper = true;
+              gameState.cameraShake = 5;
+              spawnSparks(818, 405, 18, "#fde047", 90);
+              spawnFloatingText("?!", 826, 365, "#fde047", 44, 1.6);
+              say("Różowa Pantera", "Co takiego?! Piszą tu o tajemniczym meteorycie na Syberii! Nie do wiary — muszę się temu przyjrzeć!");
+            }
+          } else if (s.newsStep === "surprised") {
+            s.seatedProgress = 1;
+            s.surpriseLevel = Math.min(1, s.newsTimer / 0.22);
+            if (s.newsTimer >= 3.0) {
+              s.newsStep = "stand_up";
+              s.newsTimer = 0;
+              s.surpriseLevel = 0;
+            }
+          } else if (s.newsStep === "stand_up") {
+            p.facingLeft = true;
+            s.seatedProgress = Math.max(0, 1 - s.newsTimer / 0.55);
+            if (s.newsTimer >= 0.58) {
+              s.seatedProgress = 0;
+              s.newsStep = "walk_return_paper";
+              s.newsTimer = 0;
+            }
+          } else if (s.newsStep === "walk_return_paper") {
+            if (moveSalonToward(936, 682)) {
+              p.facingLeft = false;
+              s.newsStep = "put_paper";
+              s.newsTimer = 0;
+              s.pantherPoseRow = 2;
+              s.pantherPoseCol = 0;
+            }
+          } else if (s.newsStep === "put_paper") {
+            p.facingLeft = false;
+            s.pantherPoseRow = 2;
+            s.pantherPoseCol = s.newsTimer < 0.28 ? 0 : 2;
+            if (s.holdingNewspaper && s.newsTimer >= 0.28) {
+              s.holdingNewspaper = false;
+              spawnFloatingText("ODŁOŻONE", 985, 505, "#cbd5e1", 19, 1.0);
+            }
+            if (s.newsTimer >= 0.58) {
+              s.newsSeqActive = false;
+              s.newsStep = "done";
+              s.newsTimer = 0;
+              s.seatedProgress = 0;
+              s.surpriseLevel = 0;
+              s.pantherPoseRow = -1;
+              s.pantherPoseCol = -1;
+              say("Różowa Pantera", s.packedBag
+                ? "Meteoryt nie poczeka! Torba jest już spakowana — kliknij białą strzałkę po lewej, żeby ruszyć pociągiem!"
+                : "Tajemniczy meteoryt pod Jakuckiem — to robota dla mnie! Czas spakować ciepłe ubrania i zimową kurtkę do torby!");
+              updateGagBadgeUI();
+            }
+          }
+        } else if (s.packSeqActive) {
           s.packTimer += dt;
           if (s.packStep === "walk_bench_wp") {
-            if (moveToward(676, 682)) {
+            if (moveSalonToward(676, 682)) {
               s.packStep = "walk_bench";
               s.packTimer = 0;
             }
           } else if (s.packStep === "walk_bench") {
-            if (moveToward(622, 550)) {
+            if (moveSalonToward(580, 566)) {
               p.facingLeft = false;
               s.packStep = "pick_clothes";
               s.packTimer = 0;
@@ -4930,8 +5035,8 @@
             s.pantherPoseCol = s.packTimer < 0.55 ? 2 : 0;
             if (!s.packedClothes && s.packTimer >= 0.48) {
               s.packedClothes = true;
-              spawnFlyingProp("🧥", 596, 418, 1055, 620, 1.05, 115, 2.5, 1.15, 0.45);
-              spawnSparks(596, 418, 10, "#38bdf8", 65);
+              spawnFlyingProp("🧶", 626, 454, 1055, 620, 1.05, 115, 2.5, 1.15, 0.45);
+              spawnSparks(626, 454, 10, "#38bdf8", 65);
               spawnFloatingText("SWETER I SPODNIE!", 775, 420, "#38bdf8", 24, 1.4);
             }
             if (s.packTimer >= 1.45) {
@@ -4946,8 +5051,8 @@
             s.pantherPoseCol = s.packTimer < 0.52 ? 2 : 0;
             if (!s.packedHatScarf && s.packTimer >= 0.45) {
               s.packedHatScarf = true;
-              spawnFlyingProp("🧣", 670, 424, 1055, 620, 1.0, 105, 3.0, 1.2, 0.45);
-              spawnSparks(670, 424, 10, "#fde047", 65);
+              spawnFlyingProp("🧣", 690, 456, 1055, 620, 1.0, 105, 3.0, 1.2, 0.45);
+              spawnSparks(690, 456, 10, "#fde047", 65);
               spawnFloatingText("SZALIK, SKARPETY I CZAPKA!", 830, 445, "#fde047", 23, 1.4);
             }
             if (s.packTimer >= 1.45) {
@@ -4955,7 +5060,7 @@
               s.packTimer = 0;
             }
           } else if (s.packStep === "walk_armchair") {
-            if (moveToward(674, 646)) {
+            if (moveSalonToward(660, 660)) {
               p.facingLeft = false;
               s.packStep = "pick_jacket";
               s.packTimer = 0;
@@ -4968,8 +5073,8 @@
             s.pantherPoseCol = s.packTimer < 0.55 ? 2 : 0;
             if (!s.packedJacket && s.packTimer >= 0.48) {
               s.packedJacket = true;
-              spawnFlyingProp("🧥", 734, 496, 1055, 620, 1.05, 115, 2.0, 1.38, 0.48);
-              spawnSparks(734, 496, 14, "#f472b6", 75);
+              spawnFlyingProp("🧥", 736, 496, 1055, 620, 1.05, 115, 2.0, 1.32, 0.48);
+              spawnSparks(736, 496, 14, "#f472b6", 75);
               spawnFloatingText("CIEPŁA KURTKA ZIMOWA!", 880, 485, "#f472b6", 25, 1.5);
             }
             if (s.packTimer >= 1.55) {
@@ -4977,12 +5082,12 @@
               s.packTimer = 0;
             }
           } else if (s.packStep === "walk_bag_wp") {
-            if (moveToward(678, 684)) {
+            if (moveSalonToward(678, 684)) {
               s.packStep = "walk_bag";
               s.packTimer = 0;
             }
           } else if (s.packStep === "walk_bag") {
-            if (moveToward(946, 686)) {
+            if (moveSalonToward(912, 684)) {
               p.facingLeft = false;
               s.packStep = "close_bag";
               s.packTimer = 0;
@@ -5018,32 +5123,16 @@
         gameState.salon.pendingAction = null;
 
         if (act === "newspaper") {
+          const s = gameState.salon;
           p.facingLeft = false;
-          startGagSequence("salon_newspaper", [
-            {
-              duration: 1.9,
-              onEnter: () => {
-                spawnFloatingText("SZELEST...", 985, 495, "#cbd5e1", 24, 1.5);
-                say("Różowa Pantera", "Zobaczmy, co piszą... Pogoda? Nudna. Krzyżówka? Już rozwiązana...");
-              }
-            },
-            {
-              duration: 1.9,
-              onEnter: () => {
-                gameState.cameraShake = 6;
-                spawnSparks(985, 510, 18, "#fde047", 95);
-                spawnFloatingText("?!", p.x + 20, p.feetY - 255, "#fde047", 48, 1.6);
-                say("Różowa Pantera", "ZARAZ, ZARAZ! Co to za wielki nagłówek na trzeciej stronie?!");
-              }
-            },
-            {
-              duration: 0.4,
-              onEnter: () => {
-                gameState.salon.readNewspaper = true;
-                say("Różowa Pantera", "„SENSACJA NA SYBERII! Pod Jakuckiem spadł tajemniczy meteoryt!” — To robota dla mnie! Czas spakować ciepłe ubrania i zimową kurtkę do torby podróżnej!");
-              }
-            }
-          ]);
+          p.waypoints = [];
+          s.newsSeqActive = true;
+          s.newsStep = "pick_paper";
+          s.newsTimer = 0;
+          s.holdingNewspaper = false;
+          s.seatedProgress = 0;
+          s.surpriseLevel = 0;
+          updateGagBadgeUI();
         } else if (act === "bag" || act === "salon_clothes" || act === "salon_jacket") {
           p.facingLeft = false;
           if (!gameState.salon.readNewspaper) {
@@ -7249,7 +7338,7 @@
       const c = Math.min(col, sheet.cols - 1);
       const cell = sheet.cells[r][c];
       const srcImg = cell.canvas || sheet.image;
-      const baseScale = targetHeight / cell.sh;
+      const baseScale = targetHeight / (opts.refSh || cell.sh);
       const scaleX = baseScale * (opts.scaleX !== undefined ? opts.scaleX : (opts.scale !== undefined ? opts.scale : 1));
       const scaleY = baseScale * (opts.scaleY !== undefined ? opts.scaleY : (opts.scale !== undefined ? opts.scale : 1));
       const dw = cell.sw * scaleX;
@@ -9064,6 +9153,351 @@
       ctx.restore();
     }
 
+    function drawFoldedNewspaperProp(x, y, rot = -0.14, scale = 1.0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+
+      // Miękki cień pod złożoną gazetą
+      ctx.fillStyle = "rgba(28, 18, 10, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 28, 8, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Kartka złożonej gazety porannej (ciepły kremowy papier pasujący do lampy)
+      const pGrad = ctx.createLinearGradient(-26, -12, 26, 12);
+      pGrad.addColorStop(0, "#f5ecd8");
+      pGrad.addColorStop(1, "#ddd0b4");
+      ctx.fillStyle = pGrad;
+      ctx.strokeStyle = "#2b1d12";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-26, -6);
+      ctx.lineTo(22, -12);
+      ctx.lineTo(28, 6);
+      ctx.lineTo(-20, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Nagłówek i kolumny druku
+      ctx.fillStyle = "#33261b";
+      ctx.fillRect(-16, -6, 30, 3.2);
+      ctx.fillStyle = "#6b5b4b";
+      ctx.fillRect(-16, 0, 13, 2);
+      ctx.fillRect(-16, 4, 13, 2);
+      ctx.fillRect(1, 0, 14, 6);
+      ctx.restore();
+    }
+
+    function drawSalonTableNewspaper() {
+      if (gameState.salon.holdingNewspaper) return;
+      // Poranna gazeta leżąca na stoliku obok fotela (znika, gdy Pantera ją podnosi!)
+      drawFoldedNewspaperProp(986, 540, -0.16, 1.0);
+    }
+
+    function drawPantherSeatedReadingNewspaper(progress, t, surpriseLevel) {
+      // Płynna interpolacja siadania / wstawania na siedzisku zielonego fotela (bez lewitowania i bez wchodzenia w oparcie!)
+      const ease = progress * progress * (3 - 2 * progress);
+      const seatX = 824;
+      const seatY = 564 + (1 - ease) * 34; // płynne zejście w stronę podłogi podczas siadania/wstawania
+      const surp = Math.max(0, Math.min(1, surpriseLevel || 0));
+      const readScan = surp > 0.05 ? 0 : Math.sin(t * 2.2) * 4.5;
+      const paperSway = surp > 0.05 ? Math.sin(t * 14) * 0.025 * (1 - Math.min(1, gameState.salon.newsTimer * 0.6)) : Math.sin(t * 2.8) * 0.032;
+      const breatheY = Math.sin(t * 2.4) * 1.4 - surp * 9.5;
+
+      ctx.save();
+      ctx.translate(seatX, seatY);
+
+      const lineCol = "#331626";
+      const pinkMain = "#f48fb1";
+      const pinkShade = "#e86f99";
+      const pinkBelly = "#fce4ec";
+
+      // 1. Miękki cień Pantery na zielonym siedzisku i pod stopami na dywanie
+      ctx.fillStyle = "rgba(18, 28, 16, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(-2, 16, 36, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(-26, 98, 36, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Długi różowy ogon spływający swobodnie po lewej stronie siedziska
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 10.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-14, 10);
+      ctx.bezierCurveTo(-56, 20, -68, 58, -86, 66);
+      ctx.stroke();
+      ctx.strokeStyle = pinkMain;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(-14, 10);
+      ctx.bezierCurveTo(-56, 20, -68, 58, -86, 66);
+      ctx.stroke();
+
+      // 3. Uda i nogi ugięte naturalnie na siedzisku (stopy oparte przed fotelem nad dywanem!)
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      // Tylna noga (prawa)
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 15.5;
+      ctx.beginPath();
+      ctx.moveTo(4, 10);
+      ctx.quadraticCurveTo(-8, 28, -14, 52);
+      ctx.lineTo(-10, 88);
+      ctx.stroke();
+      ctx.strokeStyle = pinkShade;
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(4, 10);
+      ctx.quadraticCurveTo(-8, 28, -14, 52);
+      ctx.lineTo(-10, 88);
+      ctx.stroke();
+
+      // Przednia noga (lewa)
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(-10, 12);
+      ctx.quadraticCurveTo(-28, 26, -34, 50);
+      ctx.lineTo(-36, 90);
+      ctx.stroke();
+      ctx.strokeStyle = pinkMain;
+      ctx.lineWidth = 11.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, 12);
+      ctx.quadraticCurveTo(-28, 26, -34, 50);
+      ctx.lineTo(-36, 90);
+      ctx.stroke();
+
+      // Stopy Pantery spokojnie spoczywające przed fotelem
+      for (const [fx, fy] of [[-12, 92], [-42, 94]]) {
+        ctx.fillStyle = pinkMain;
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 17, 6.8, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 4. Smukły różowy tułów Pantery (bez ubrań!) z jasnym brzuszkiem
+      ctx.save();
+      ctx.translate(0, breatheY);
+      ctx.rotate(surp * 0.05 - 0.04);
+
+      ctx.fillStyle = pinkMain;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-16, 14);
+      ctx.bezierCurveTo(-22, -22, -16, -66, -6, -84);
+      ctx.quadraticCurveTo(6, -88, 16, -80);
+      ctx.bezierCurveTo(22, -48, 22, -12, 16, 14);
+      ctx.quadraticCurveTo(0, 22, -16, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Jasnoróżowy brzuszek
+      ctx.fillStyle = pinkBelly;
+      ctx.beginPath();
+      ctx.ellipse(-2, -32, 10.5, 34, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 5. Głowa Pantery z żywą mimiką (przesuwanie wzroku podczas czytania + kreskówkowe zdziwienie!)
+      ctx.save();
+      ctx.translate(-2 + readScan * 0.45, -100 - surp * 5);
+      ctx.rotate((readScan * 0.015) - surp * 0.08);
+
+      // Uszy (unoszą się przy zdziwieniu!)
+      const earLift = surp * 5.5;
+      for (const [ex, ey, er] of [[-16, -18 - earLift, -0.35], [14, -18 - earLift, 0.35]]) {
+        ctx.fillStyle = pinkMain;
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, 8.5, 10.5, er, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = pinkShade;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey + 1, 4.2, 5.5, er, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Kształt głowy i pyszczka
+      ctx.fillStyle = pinkMain;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 20, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pyszczek zwrócony lekko w lewo ku gazecie
+      ctx.fillStyle = pinkBelly;
+      ctx.beginPath();
+      ctx.ellipse(-10, 4, 13, 8.5, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Różowy trójkątny nosek
+      ctx.fillStyle = "#ec4899";
+      ctx.beginPath();
+      ctx.moveTo(-20, 0);
+      ctx.lineTo(-11, -3);
+      ctx.lineTo(-14, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Żółte oczy Pantery (przy czytaniu przymrużone i skanujące tekst; przy zdziwieniu szeroko otwarte!)
+      const eyeH = 6.2 + surp * 4.6;
+      const eyeW = 5.4 + surp * 2.0;
+      const pupilShiftX = surp > 0.1 ? -1.0 : (-1.6 + Math.sin(t * 2.2) * 2.2);
+      const pupilShiftY = surp > 0.1 ? 0.5 : 2.2;
+      for (const ex of [-9, 4]) {
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.ellipse(ex, -7, eyeW, eyeH, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Powieka tylko w trakcie spokojnego czytania (znika przy pełnym zdziwieniu!)
+        if (surp < 0.35) {
+          ctx.fillStyle = pinkShade;
+          ctx.beginPath();
+          ctx.ellipse(ex, -10.5, eyeW + 0.5, 3.6 * (1 - surp * 2.5), 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Źrenica
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(ex + pupilShiftX, -7 + pupilShiftY, surp > 0.2 ? 1.8 : 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Uniesione brwi
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ex - 5, -14 - surp * 7);
+        ctx.quadraticCurveTo(ex, -17 - surp * 10, ex + 5, -14 - surp * 7);
+        ctx.stroke();
+      }
+
+      // Otwarta z zaskoczenia buzia lub spokojny uśmiech
+      if (surp > 0.25) {
+        ctx.fillStyle = "#9f1239";
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(-11, 10, 4.2 * surp, 5.2 * surp, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Wąsiki Pantery
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-20, 4); ctx.lineTo(-31, 2);
+      ctx.moveTo(-19, 7); ctx.lineTo(-30, 8);
+      ctx.moveTo(-2, 5);  ctx.lineTo(10, 4);
+      ctx.restore();
+
+      // 6. Rozłożona oburącz poranna gazeta + łapy Pantery trzymające krawędzie
+      ctx.save();
+      ctx.translate(-26, -34 + surp * 10);
+      ctx.rotate(paperSway + surp * 0.14);
+
+      // Lewa i prawa strona rozłożonej gazety
+      ctx.fillStyle = "#f4ebd6";
+      ctx.strokeStyle = "#2b1d12";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-36, -24);
+      ctx.lineTo(-2, -19);
+      ctx.lineTo(-2, 26);
+      ctx.lineTo(-34, 21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#e8dcc2";
+      ctx.beginPath();
+      ctx.moveTo(-2, -19);
+      ctx.lineTo(32, -25);
+      ctx.lineTo(30, 20);
+      ctx.lineTo(-2, 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Nagłówek artykułu o meteorycie i ilustracja na tylnej/przedniej stronie
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-30, -17, 24, 4);
+      ctx.fillRect(3, -17, 23, 4);
+      ctx.fillStyle = "#b91c1c";
+      ctx.fillRect(-30, -10, 22, 3.2);
+      // Mini-ilustracja płonącego meteorytu na gazecie
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(4, -10, 20, 14);
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.arc(14, -3, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Wiersze tekstu
+      ctx.fillStyle = "#64748b";
+      for (let ly = -3; ly <= 14; ly += 5) {
+        ctx.fillRect(-30, ly, 23, 2);
+      }
+      for (let ly = 8; ly <= 14; ly += 5) {
+        ctx.fillRect(4, ly, 20, 2);
+      }
+
+      // Różowe dłonie Pantery obejmujące boki gazety
+      ctx.fillStyle = pinkMain;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(-34, 4, 6.5, 8.5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(30, 3, 6.5, 8.5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Ramiona łączące tułów z trzymaną gazetą
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = 11.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(10, -68);
+      ctx.quadraticCurveTo(22, -46, 4, -30 + surp * 10);
+      ctx.stroke();
+      ctx.strokeStyle = pinkMain;
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(10, -68);
+      ctx.quadraticCurveTo(22, -46, 4, -30 + surp * 10);
+      ctx.stroke();
+
+      ctx.restore(); // koniec tułowia
+      ctx.restore(); // koniec siedziska
+    }
+
     function renderSceneBackgroundAndProps() {
       const sc = gameState.scene;
       const t = gameState.time;
@@ -9082,11 +9516,12 @@
         ctx.fill();
         ctx.restore();
 
-        // Naturalne rzeczy do spakowania widoczne w pokoju przed włożeniem do torby
+        // Naturalne rzeczy do spakowania + poranna gazeta na stoliku
         drawSalonBenchClothes();
         drawSalonArmchairJacket();
+        drawSalonTableNewspaper();
 
-        if (!gameState.salon.readNewspaper) {
+        if (!gameState.salon.readNewspaper && !gameState.salon.holdingNewspaper) {
           ctx.save();
           const pAlpha = 0.25 + Math.sin(t * 4) * 0.12;
           ctx.strokeStyle = `rgba(253, 224, 71, ${pAlpha})`;
@@ -9095,7 +9530,7 @@
           ctx.arc(985, 535, 38, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
-        } else if (!gameState.salon.packedBag) {
+        } else if (!gameState.salon.packedBag && gameState.salon.readNewspaper) {
           ctx.save();
           const pAlpha = 0.28 + Math.sin(t * 4.5) * 0.14;
           ctx.strokeStyle = `rgba(244, 114, 182, ${pAlpha})`;
@@ -9445,21 +9880,9 @@
         }
         ctx.restore();
 
-        // Gospodyni Dworca (chars_dworzec, rząd 2): stoi spokojnie przy schodach wieży i wita podróżników z pociągu!
-        const bCare = getSpeakerTalkBounce("Gospodyni Dworca");
-        const idleCare = bCare
-          ? { col: (gameState.bajkal.caretakerPoseCol >= 0 ? gameState.bajkal.caretakerPoseCol : getTalkSpriteCol(t)), dx: 0, dy: 0, scaleX: 1 - bCare * 0.45, scaleY: 1 + bCare, lean: 0 }
-          : getNpcIdleTransform("caretaker");
-        const careCol = bCare
-          ? idleCare.col
-          : (gameState.bajkal.caretakerPoseCol >= 0 && gameState.speech.speaker === "Gospodyni Dworca" ? gameState.bajkal.caretakerPoseCol : idleCare.col);
-        drawGroundShadow(706, 616, 40, 0.30);
-        drawGroundedSpriteEx("chars_dworzec", careCol, 2, 706 + idleCare.dx, 616 + idleCare.dy, 190, {
-          flipX: (careCol <= 1),
-          scaleX: idleCare.scaleX,
-          scaleY: idleCare.scaleY,
-          lean: idleCare.lean
-        });
+        if (gameState.pantera.feetY >= 618) {
+          renderBajkalCaretaker();
+        }
 
         drawExitArrow(75, 372, "left", "3. Krater");
         drawExitArrow(WORLD_W - 75, 448, "right", "6. Bajkał");
@@ -9471,6 +9894,30 @@
           drawHotspotOutline(h.x, h.y, h.w, h.h, h.label);
         }
       }
+    }
+
+    function renderBajkalCaretaker() {
+      const t = gameState.time;
+      // Babcia / Gospodyni Dworca (chars_dworzec, rząd 2): naturalna, drobna sylwetka (154px, refSh=500),
+      // bez jakiegokolwiek przycinania i z punktem zaczepienia dokładnie przy samych stopach na peronie!
+      const bCare = getSpeakerTalkBounce("Gospodyni Dworca");
+      const idleCare = bCare
+        ? { col: (gameState.bajkal.caretakerPoseCol >= 0 ? gameState.bajkal.caretakerPoseCol : getTalkSpriteCol(t)), dx: 0, dy: 0, scaleX: 1 - bCare * 0.45, scaleY: 1 + bCare, lean: 0 }
+        : getNpcIdleTransform("caretaker");
+      const careCol = bCare
+        ? idleCare.col
+        : (gameState.bajkal.caretakerPoseCol >= 0 && gameState.speech.speaker === "Gospodyni Dworca" ? gameState.bajkal.caretakerPoseCol : idleCare.col);
+      const refSh = (ASSETS.chars_dworzec && ASSETS.chars_dworzec.cells && ASSETS.chars_dworzec.cells[2] && ASSETS.chars_dworzec.cells[2][0])
+        ? ASSETS.chars_dworzec.cells[2][0].sh
+        : 500;
+      drawGroundShadow(716, 618, 30, 0.30);
+      drawGroundedSpriteEx("chars_dworzec", careCol, 2, 716 + idleCare.dx, 618 + idleCare.dy, 154, {
+        refSh,
+        flipX: (careCol <= 1),
+        scaleX: idleCare.scaleX,
+        scaleY: idleCare.scaleY,
+        lean: idleCare.lean
+      });
     }
 
     function renderBrzegPropsLayer(layer, pantherFeetY) {
@@ -9563,6 +10010,18 @@
       const depthFactor = getDepthFactor(sc, p.feetY);
       const pantherHeight = 245 * depthFactor;
       const spriteKey = (sc === "salon" && ASSETS.pantera_dom) ? "pantera_dom" : "pantera";
+      const refSh = (ASSETS[spriteKey] && ASSETS[spriteKey].cells && ASSETS[spriteKey].cells[0] && ASSETS[spriteKey].cells[0][0])
+        ? ASSETS[spriteKey].cells[0][0].sh
+        : undefined;
+
+      // Pokój: Pantera siedząca na zielonym fotelu z rozłożoną poranną gazetą (czytanie + zdziwienie meteorytem!)
+      if (sc === "salon" && gameState.salon.newsSeqActive) {
+        const st = gameState.salon.newsStep;
+        if (st === "sit_down" || st === "reading" || st === "surprised" || st === "stand_up") {
+          drawPantherSeatedReadingNewspaper(gameState.salon.seatedProgress, gameState.time, gameState.salon.surpriseLevel);
+          return;
+        }
+      }
 
       // Animacja Fazy A: flegmatyczny skok i spiralne wpadnięcie do czarnej dziury
       if (bh.phase === "jump_in") {
@@ -9588,6 +10047,7 @@
         ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
         ctx.clip();
         drawGroundedSpriteEx(spriteKey, 0, 0, px, py, pantherHeight, {
+          refSh,
           flipX: p.facingLeft,
           rotation: rot,
           scaleX: scVal,
@@ -9624,6 +10084,7 @@
           ctx.clip();
         }
         drawGroundedSpriteEx(spriteKey, 0, 0, p.x, py, pantherHeight, {
+          refSh,
           flipX: p.facingLeft,
           rotation: rot,
           scaleX: scX,
@@ -9681,6 +10142,10 @@
 
       const isSalonWalking = (sc === "salon" && (
         gameState.salon.exitFadeActive ||
+        (gameState.salon.newsSeqActive && (
+          gameState.salon.newsStep === "walk_to_chair" ||
+          gameState.salon.newsStep === "walk_return_paper"
+        )) ||
         (gameState.salon.packSeqActive && (
           gameState.salon.packStep === "walk_bench_wp" ||
           gameState.salon.packStep === "walk_bench" ||
@@ -9737,11 +10202,19 @@
       const drawX = p.x + p.recoilX;
       drawGroundShadow(drawX, p.feetY, 48 * depthFactor, 0.34);
       drawGroundedSpriteEx(spriteKey, col, row, drawX, p.feetY + walkBobY, pantherHeight, {
+        refSh,
         flipX: p.facingLeft,
         lean: p.lean,
         scaleX,
         scaleY
       });
+
+      // Złożona gazeta trzymana w łapie podczas podejścia do fotela / powrotu do stolika
+      if (sc === "salon" && gameState.salon.holdingNewspaper && gameState.salon.newsSeqActive) {
+        const handX = drawX + (p.facingLeft ? -28 : 28) * depthFactor;
+        const handY = p.feetY + walkBobY - 122 * depthFactor;
+        drawFoldedNewspaperProp(handX, handY, p.facingLeft ? 0.32 : -0.32, 0.85 * depthFactor);
+      }
 
       // Zimowy czerwono-złoty szalik z animacji pociągu falujący delikatnie na bajkalskim wietrze (scena 'brzeg')
       if (sc === "brzeg") {
@@ -9962,7 +10435,7 @@
       } else if (who === "Syberyjski Husky") {
         bx = 602; by = 572; color = "#38bdf8";
       } else if (who === "Gospodyni Dworca") {
-        bx = 706; by = 418; color = "#38bdf8";
+        bx = 716; by = 454; color = "#38bdf8";
       } else if (who === "Badacz" || who === "Babcia") {
         bx = 945; by = 390; color = "#38bdf8";
       } else if (who === "Klaun") {
@@ -9971,6 +10444,11 @@
         color = "#ec4899";
       } else if (who === "Kot") {
         bx = 165; by = 560; color = "#f59e0b";
+      }
+
+      if (sc === "salon" && gameState.salon.newsSeqActive && gameState.salon.seatedProgress > 0.4 && (!who || who === "Różowa Pantera")) {
+        bx = 824;
+        by = 392;
       }
 
       if (sc === "krater" && gameState.krater.digStage === "clown_stuffing") {
@@ -12986,10 +13464,14 @@
       renderSceneBackgroundAndProps();
       drawGroundBlackHolePortal();
       renderPanther();
-      if (gameState.scene === "salon" && gameState.pantera.feetY < 654 && ASSETS.salon_armchair) {
+      if (gameState.scene === "salon" && !gameState.salon.newsSeqActive && gameState.pantera.feetY < 654 && ASSETS.salon_armchair) {
         // Z-sorting: gdy Pantera przechodzi za / obok zielonego fotela, fotel i kurtka na nim kryją ją naturalnie od przodu!
         ctx.drawImage(ASSETS.salon_armchair, 704, 331);
         drawSalonArmchairJacket();
+      }
+      if (gameState.scene === "bajkal" && gameState.pantera.feetY < 618) {
+        // Z-sorting na 5. Dworcu: gdy Pantera idzie głębiej za Babcią, Babcia rysuje się naturalnie na pierwszym planie!
+        renderBajkalCaretaker();
       }
       if (gameState.scene === "brzeg") {
         renderBrzegPropsLayer("front", gameState.pantera.feetY);
@@ -13132,12 +13614,12 @@
           return;
         }
         if ((!gameState.salon.packedClothes || !gameState.salon.packedHatScarf) && inBox(x, y, 585, 418, 138, 62)) {
-          setSalonWalkTarget(622, 550);
+          setSalonWalkTarget(580, 566);
           gameState.salon.pendingAction = "salon_clothes";
           return;
         }
         if (!gameState.salon.packedJacket && inBox(x, y, 694, 448, 96, 120)) {
-          setSalonWalkTarget(674, 646);
+          setSalonWalkTarget(660, 660);
           gameState.salon.pendingAction = "salon_jacket";
           return;
         }
@@ -13383,8 +13865,8 @@
           bk.pendingAction = "exit_brzeg";
           return;
         }
-        if (inBox(x, y, 648, 425, 118, 198)) {
-          p.targetX = 590; p.targetFeetY = 626;
+        if (inBox(x, y, 668, 460, 100, 162)) {
+          p.targetX = 594; p.targetFeetY = 628;
           bk.pendingAction = "npc_caretaker";
           return;
         }
