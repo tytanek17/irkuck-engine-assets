@@ -85,6 +85,20 @@
     .advance-hint {
       animation: pulseDot 1.2s infinite ease-in-out;
     }
+    /* Niezawodny fallback CSS (np. gdyby Tailwind CDN był zablokowany w podglądzie mobilnym) */
+    .hidden { display: none !important; }
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .aspect-video { aspect-ratio: 16 / 9; }
+    .overflow-hidden { overflow: hidden; }
+    .z-20 { z-index: 20; }
+    .z-25 { z-index: 25; }
+    .z-30 { z-index: 30; }
+    .z-35 { z-index: 35; }
+    .z-40 { z-index: 40; }
+    .z-45 { z-index: 45; }
+    .z-50 { z-index: 50; }
   </style>
   <!-- Wczesna Czarna Skrzynka: łapie błędy już na etapie ładowania skryptu -->
   <script>
@@ -390,7 +404,7 @@
     const CHAR_ANIM_SPEED = 0.4;
 
     function getAssetUrls(filename) {
-      const bust = "v=20261224c";
+      const bust = "v=20261224f";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -399,7 +413,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261224c";
+      const bust = "v=20261224f";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -410,10 +424,28 @@
     const ASSETS_CONFIG = {
       bg_salon:       { file: "1797838926802.jpg", isSprite: false, label: "Tło: Pokój Pantery" },
       salon_armchair: { file: "salon_armchair.png", isSprite: false, label: "Mebel: Zielony fotel (z-sort)" },
-      pantera_dom:    { file: "1797838901017.png", cols: 4, rows: 3, isSprite: true,  label: "Różowa Pantera (w domu, bez ubrań)" },
-      pantera:        { file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,  label: "Różowa Pantera (strój zimowy)" },
+      pantera_dom:    { file: "pantera_dom_clean.png", cols: 4, rows: 3, isSprite: true, rawGrid: true, label: "Różowa Pantera (w domu, bez ubrań)" },
+      pantera:        {
+        file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
+        fixedCells: [
+          [[0.06293, 0.0, 0.13498, 0.24479], [0.31727, 0.01736, 0.10156, 0.22801], [0.56163, 0.0, 0.09592, 0.24479], [0.80556, 0.00868, 0.12283, 0.23611]],
+          [[0.05295, 0.261, 0.11806, 0.2309], [0.30946, 0.26447, 0.10981, 0.22859], [0.55165, 0.26447, 0.12457, 0.22569], [0.80165, 0.25405, 0.19835, 0.23785]],
+          [[0.06076, 0.51273, 0.12587, 0.2309], [0.31076, 0.51215, 0.12196, 0.23206], [0.5599, 0.51273, 0.125, 0.23148], [0.81033, 0.511, 0.11892, 0.23264]],
+          [[0.04036, 0.78356, 0.15061, 0.21007], [0.28168, 0.8044, 0.16406, 0.1956], [0.53082, 0.78762, 0.17969, 0.20544], [0.8099, 0.76042, 0.15538, 0.23958]]
+        ],
+        label: "Różowa Pantera (strój zimowy)"
+      },
       bg_irkuck:      { file: "1797751076110.jpg", isSprite: false, label: "Tło: Irkuck" },
-      chars_dworzec:  { file: "1797751629762.png", cols: 4, rows: 3, isSprite: true,  label: "Postaci: Dworzec" },
+      chars_dworzec:  {
+        file: "1797751629762.png", cols: 4, rows: 3, isSprite: true,
+        fixedCells: [
+          [[0.06858, 0.03588, 0.10373, 0.28356], [0.31207, 0.03646, 0.14193, 0.28241], [0.57075, 0.03356, 0.09896, 0.2853], [0.8303, 0.03704, 0.10069, 0.28183]],
+          [[0.06424, 0.35127, 0.1224, 0.30671], [0.30382, 0.35069, 0.16536, 0.30787], [0.55946, 0.34549, 0.13151, 0.31308], [0.77865, 0.35127, 0.16884, 0.30787]],
+          [[0.06944, 0.6956, 0.11849, 0.2934], [0.30512, 0.69444, 0.15234, 0.29398], [0.53863, 0.70139, 0.15582, 0.28646], [0.79601, 0.69444, 0.17665, 0.30556]]
+        ],
+        label: "Postaci: Dworzec"
+      },
+      babcia_dworzec: { file: "babcia_dworzec.png", cols: 4, rows: 1, isSprite: true, rawGrid: true, label: "Babcia: Dworzec Bajkał" },
       bg_jakuck:      { file: "1797756113441.jpg", isSprite: false, label: "Tło: Jakuck" },
       chars_irkuck:   {
         file: "1797759073435.png", cols: 4, rows: 3, isSprite: true,
@@ -9898,8 +9930,8 @@
 
     function renderBajkalCaretaker() {
       const t = gameState.time;
-      // Babcia / Gospodyni Dworca (chars_dworzec, rząd 2): naturalna, drobna sylwetka (154px, refSh=500),
-      // bez jakiegokolwiek przycinania i z punktem zaczepienia dokładnie przy samych stopach na peronie!
+      // Babcia / Gospodyni Dworca: dedykowany lekki arkusz babcia_dworzec.png (1024x320, rawGrid),
+      // odporny na podpróbkowanie mobilne — zawsze cała sylwetka (154px) od chustki po buty!
       const bCare = getSpeakerTalkBounce("Gospodyni Dworca");
       const idleCare = bCare
         ? { col: (gameState.bajkal.caretakerPoseCol >= 0 ? gameState.bajkal.caretakerPoseCol : getTalkSpriteCol(t)), dx: 0, dy: 0, scaleX: 1 - bCare * 0.45, scaleY: 1 + bCare, lean: 0 }
@@ -9907,17 +9939,22 @@
       const careCol = bCare
         ? idleCare.col
         : (gameState.bajkal.caretakerPoseCol >= 0 && gameState.speech.speaker === "Gospodyni Dworca" ? gameState.bajkal.caretakerPoseCol : idleCare.col);
-      const refSh = (ASSETS.chars_dworzec && ASSETS.chars_dworzec.cells && ASSETS.chars_dworzec.cells[2] && ASSETS.chars_dworzec.cells[2][0])
-        ? ASSETS.chars_dworzec.cells[2][0].sh
-        : 500;
       drawGroundShadow(716, 618, 30, 0.30);
-      drawGroundedSpriteEx("chars_dworzec", careCol, 2, 716 + idleCare.dx, 618 + idleCare.dy, 154, {
-        refSh,
-        flipX: (careCol <= 1),
-        scaleX: idleCare.scaleX,
-        scaleY: idleCare.scaleY,
-        lean: idleCare.lean
-      });
+      if (ASSETS.babcia_dworzec) {
+        drawGroundedSpriteEx("babcia_dworzec", careCol, 0, 716 + idleCare.dx, 625 + idleCare.dy, 176, {
+          flipX: (careCol <= 1),
+          scaleX: idleCare.scaleX,
+          scaleY: idleCare.scaleY,
+          lean: idleCare.lean
+        });
+      } else {
+        drawGroundedSpriteEx("chars_dworzec", careCol, 2, 716 + idleCare.dx, 618 + idleCare.dy, 154, {
+          flipX: (careCol <= 1),
+          scaleX: idleCare.scaleX,
+          scaleY: idleCare.scaleY,
+          lean: idleCare.lean
+        });
+      }
     }
 
     function renderBrzegPropsLayer(layer, pantherFeetY) {
@@ -10008,9 +10045,11 @@
       }
 
       const depthFactor = getDepthFactor(sc, p.feetY);
-      const pantherHeight = 245 * depthFactor;
       const spriteKey = (sc === "salon" && ASSETS.pantera_dom) ? "pantera_dom" : "pantera";
-      const refSh = (ASSETS[spriteKey] && ASSETS[spriteKey].cells && ASSETS[spriteKey].cells[0] && ASSETS[spriteKey].cells[0][0])
+      const isDomClean = (spriteKey === "pantera_dom");
+      const pantherHeight = (isDomClean ? 278 : 245) * depthFactor;
+      const domFeetPadY = isDomClean ? (9 * depthFactor) : 0;
+      const refSh = (!isDomClean && ASSETS[spriteKey] && ASSETS[spriteKey].cells && ASSETS[spriteKey].cells[0] && ASSETS[spriteKey].cells[0][0])
         ? ASSETS[spriteKey].cells[0][0].sh
         : undefined;
 
@@ -10201,7 +10240,7 @@
 
       const drawX = p.x + p.recoilX;
       drawGroundShadow(drawX, p.feetY, 48 * depthFactor, 0.34);
-      drawGroundedSpriteEx(spriteKey, col, row, drawX, p.feetY + walkBobY, pantherHeight, {
+      drawGroundedSpriteEx(spriteKey, col, row, drawX, p.feetY + walkBobY + domFeetPadY, pantherHeight, {
         refSh,
         flipX: p.facingLeft,
         lean: p.lean,
