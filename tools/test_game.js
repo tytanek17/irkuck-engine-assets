@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const ROOT_DIR = process.cwd();
 const SCREENSHOTS_DIR = path.join(ROOT_DIR, "screenshots");
-const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "brzeg", "bajkal"];
+const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg"];
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -140,8 +140,8 @@ async function runTests() {
       return gameState.scene;
     });
     console.log(`  🏁 Scena docelowa po zakończeniu cutscenki: ${landedScene}`);
-    if (landedScene !== "brzeg") {
-      runtimeErrors.push(`Oczekiwano sceny 'brzeg' po zakończeniu cutscenki, otrzymano '${landedScene}'`);
+    if (landedScene !== "bajkal") {
+      runtimeErrors.push(`Oczekiwano sceny 'bajkal' (5. Dworzec z wieżą) po zakończeniu cutscenki, otrzymano '${landedScene}'`);
     }
 
     const devErrors = await page.evaluate(() => window.__DEV_BOX__?.errors || []);

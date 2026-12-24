@@ -189,8 +189,8 @@
         <button id="btn-jakuck" onclick="goToScene('jakuck')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">2. Jakuck</button>
         <button id="btn-krater" onclick="goToScene('krater')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">3. Krater</button>
         <button id="btn-osada"  onclick="goToScene('osada')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">4. Osada</button>
-        <button id="btn-brzeg"  onclick="goToScene('brzeg')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Brzeg</button>
-        <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">6. Wieża</button>
+        <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Dworzec</button>
+        <button id="btn-brzeg"  onclick="goToScene('brzeg')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">6. Bajkał</button>
         <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
         <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
       </div>
@@ -1457,27 +1457,27 @@
         body: "Pradawny kuzyn słonia z epoki lodowcowej, którego szczątki odnajduje się właśnie w syberyjskiej wiecznej zmarzlinie. Nasz przyjaciel przetrwał w zaspie i ma siłę stu traperów!"
       },
       {
-        id: "brzeg",
-        scene: "brzeg",
-        title: "🧊 Zimowy brzeg Bajkału",
-        body: "Krystalicznie przejrzysty, popękany lód Bajkału potrafi śpiewać i trzeszczeć pod stopami. Na zamarzniętej tafli miejscowi rybacy wykuwają przeręble, a nad brzegiem czuwa tajemnicza wieża na klifie."
-      },
-      {
         id: "bajkal",
         scene: "bajkal",
-        title: "🏰 Jezioro Bajkał i Kręcona Wieża",
-        body: "Najgłębsze jezioro świata (1642 m), zimą skute grubym, przejrzystym lodem z przeręblami do połowu omula. Nad jego brzegiem na skalistym klifie wznosi się tajemnicza, kręcona wieża z drewna i kamienia."
+        title: "🏰 Dworzec z Wieżą nad Bajkałem",
+        body: "Końcowy przystanek Ekspresu Transbajkalskiego tuż pod tajemniczą, kręconą wieżą z kamienia i drewna. Jej gospodyni chętnie częstuje podróżników gorącą herbatą i zna drogę w dół nad zamarznięty brzeg Bajkału."
+      },
+      {
+        id: "brzeg",
+        scene: "brzeg",
+        title: "🧊 Zimowy Brzeg Jeziora Bajkał",
+        body: "Najgłębsze jezioro świata (1642 m), zimą skute krystalicznym, śpiewającym lodem z przeręblami do połowu omula. Nad brzegiem wznosi się klif z tajemniczą wieżą, a na śniegu można odnaleźć cenne przedmioty i ukrytą wiadomość."
       }
     ];
 
     const SCENE_META = {
-      salon:  { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",          btnId: "btn-salon"  },
-      irkuck: { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                btnId: "btn-irkuck" },
-      jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                   btnId: "btn-jakuck" },
-      krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",           btnId: "btn-krater" },
-      osada:  { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem", btnId: "btn-osada"  },
-      brzeg:  { subtitle: "Akt IV — Zimowy brzeg jeziora Bajkał",              btnId: "btn-brzeg"  },
-      bajkal: { subtitle: "Akt V — Tajemnicza Wieża nad Zamarzniętym Bajkałem", btnId: "btn-bajkal" }
+      salon:  { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",             btnId: "btn-salon"  },
+      irkuck: { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                   btnId: "btn-irkuck" },
+      jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                      btnId: "btn-jakuck" },
+      krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",              btnId: "btn-krater" },
+      osada:  { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem",    btnId: "btn-osada"  },
+      bajkal: { subtitle: "Akt IV — Dworzec z Wieżą nad Zamarzniętym Bajkałem",   btnId: "btn-bajkal" },
+      brzeg:  { subtitle: "Akt V — Zimowy Brzeg Jeziora Bajkał",                  btnId: "btn-brzeg"  }
     };
 
     // =========================================================================
@@ -1557,7 +1557,8 @@
       npcIdle: {
         conductor:  createNpcIdleSlot("irkuck", 615, 608, 178, 7.2),
         local:      createNpcIdleSlot("irkuck", 785, 642, 134, 9.4),
-        guide:      createNpcIdleSlot("jakuck", 685, 625, 174, 7.6)
+        guide:      createNpcIdleSlot("jakuck", 685, 625, 174, 7.6),
+        caretaker:  createNpcIdleSlot("bajkal", 706, 616, 174, 8.2)
       },
 
       gag: {
@@ -1821,6 +1822,8 @@
 
       bajkal: {
         arrivedByTrain: false,
+        talkedToCaretaker: false,
+        caretakerPoseCol: -1,
         examinedDoor: false,
         examinedLake: false,
         pendingAction: null
@@ -2172,7 +2175,7 @@
       });
 
       const prevScene = gameState.scene;
-      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "brzeg", "bajkal"];
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg"];
       let sceneErrors = [];
       let hotspotCounts = [];
       for (const sc of scenes) {
@@ -2785,14 +2788,16 @@
         list.push({ id: "stolek",     x: 914, y: 508, w: 58,  h: 46,  label: "Drewniany stołek",         type: "look", look: "Niski drewniany stołek wędkarski przyprószony śniegiem." });
         list.push({ id: "plotek",     x: 118, y: 492, w: 304, h: 168, label: "Połamany płotek",          type: "look", look: "Stare, pochylone słupki dawnego płotka zasypane zaspą — zima nie miała dla nich litości." });
         list.push({ id: "trzciny",    x: 0,   y: 486, w: 120, h: 215, label: "Zimowe trzciny",           type: "look", look: "Zeszłoroczne, oszronione trzciny szeleszczą cicho na mroźnym wietrze znad jeziora." });
-        list.push({ id: "wieza_klif", x: 868, y: 52,  w: 105, h: 192, label: "Wieża na klifie",          type: "use",  look: "Tajemnicza kręcona wieża na prawym klifie! To właśnie o niej mówiła Babcia." });
-        list.push({ id: "exit_wieza", x: WORLD_W - 150, y: 382, w: 130, h: 135, label: "Idź ku Wieży (6. Wieża)", type: "exit", look: "Śnieżna ścieżka wzdłuż prawego brzegu prowadząca pod górę ku drzwiom Kręconej Wieży!" });
+        list.push({ id: "wieza_klif", x: 868, y: 52,  w: 105, h: 192, label: "Wieża na klifie",          type: "use",  look: "Tajemnicza kręcona wieża na prawym klifie — tam właśnie jest nasz Dworzec z wieżą!" });
+        list.push({ id: "exit_wieza", x: WORLD_W - 150, y: 382, w: 130, h: 135, label: "Wróć na 5. Dworzec", type: "exit", look: "Śnieżna ścieżka wzdłuż prawego brzegu prowadząca z powrotem pod górę na Dworzec z wieżą!" });
       } else if (sc === "bajkal") {
-        list.push({ id: "exit_left",      x: 20,  y: 315, w: 120, h: 135, label: "Wróć na 5. Brzeg", type: "exit", look: "Powrót ścieżką w dół na zimowy brzeg zamarzniętego Bajkału." });
-        list.push({ id: "train_signpost", x: 112, y: 300, w: 118, h: 270, label: "Przystanek nad Bajkałem", type: "use", look: "Stary drewniany drogowskaz przy torach — właśnie stąd przed chwilą wysiadłem z parowego ekspresu!" });
-        list.push({ id: "frozen_lake",    x: 420, y: 355, w: 320, h: 165, label: "Zamarznięty Bajkał i przerębel", type: "look", look: "Bezkresna lodowa tafla Bajkału z tajemniczą przeręblą w oddali — dokładnie tą, którą podziwiałem z okna pociągu!" });
-        list.push({ id: "tower_lantern",  x: 785, y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
-        list.push({ id: "tower_door",     x: 848, y: 308, w: 132, h: 192, label: "Drzwi Kręconej Wieży", type: "use", look: "Ciężkie dębowe drzwi z żelaznymi okuciami u stóp tajemniczej kręconej wieży nad Bajkałem." });
+        list.push({ id: "exit_left",      x: 20,           y: 315, w: 120, h: 135, label: "Wróć do 3. Krateru", type: "exit", look: "Powrót przez portal w stronę 3. Krateru." });
+        list.push({ id: "exit_brzeg",     x: WORLD_W - 150, y: 382, w: 130, h: 135, label: "Zejdź nad 6. Bajkał", type: "exit", look: "Śnieżna ścieżka schodząca prosto w dół nad zamarznięty brzeg jeziora Bajkał!" });
+        list.push({ id: "npc_caretaker",  x: 648,          y: 425, w: 118, h: 198, label: "Gospodyni Dworca", type: "talk", look: "Uśmiechnięta Gospodyni Dworca z gorącą herbatą w szklance — zna wszystkie sekrety Kręconej Wieży i zejście nad Bajkał!" });
+        list.push({ id: "train_signpost", x: 112,          y: 300, w: 118, h: 270, label: "Przystanek nad Bajkałem", type: "use", look: "Stary drewniany drogowskaz przy torach — właśnie tutaj wysiadłem z parowego ekspresu z Krateru!" });
+        list.push({ id: "frozen_lake",    x: 420,          y: 355, w: 225, h: 165, label: "Zamarznięty Bajkał w dole", type: "look", look: "W dole lśni zamarznięta tafla jeziora Bajkał! Ścieżką w prawo („6. Bajkał”) można zejść prosto na brzeg." });
+        list.push({ id: "tower_lantern",  x: 785,          y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
+        list.push({ id: "tower_door",     x: 848,          y: 308, w: 132, h: 192, label: "Drzwi Kręconej Wieży", type: "use", look: "Ciężkie dębowe drzwi z żelaznymi okuciami u stóp tajemniczej kręconej wieży na Dworcu." });
       }
       return list;
     }
@@ -2804,6 +2809,7 @@
       const s = (speaker || "").toLowerCase();
       if (s.includes("mamut")) return "🦣";
       if (s.includes("konduktor") || s.includes("zawiadowca")) return "🚂";
+      if (s.includes("gospodyni")) return "☕";
       if (s.includes("przewodnik")) return "🧭";
       if (s.includes("husky") || s.includes("pies")) return "🐺";
       if (s.includes("babci")) return "👵";
@@ -3457,14 +3463,15 @@
       if (gameState.pdaTab === "quests") {
         const tasks = [
           { done: gameState.salon.readNewspaper, text: "Przeczytaj poranną gazetę w Pokoju Pantery" },
-          { done: gameState.salon.packedBag,     text: "Spakuj zimowy ekwipunek (i kaczuszkę!) do torby" },
+          { done: gameState.salon.packedBag,     text: "Spakuj ciepłe ubrania i zimową kurtkę do torby" },
           { done: gameState.irkuck.hasTicket,    text: "Zdobądź podstemplowany bilet od Zawiadowcy w Irkucku" },
           { done: gameState.jakuck.hasCompass,   text: "Zdobądź zwariowany kompas od Przewodnika w Jakucku" },
           { done: gameState.osada.hasPickaxe,    text: "Zabierz solidny kilof z 4. Osady" },
           { done: gameState.osada.inPocket,      text: "Wyciągnij Mamuta z zaspy i schowaj go do kieszeni" },
           { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta i Klauna w 3. Kraterze!" },
           { done: gameState.krater.hasBabciaNail, text: "Porozmawiaj z Babcią i odbierz magiczny Paznokietek Babci" },
-          { done: !!gameState.visitedScenes.bajkal, text: gameState.krater.baikalRevealed ? "NOWY CEL: Udaj się pociągiem nad Bajkał i odszukaj tajemniczą wieżę." : "Odkryj wskazówkę prowadzącą do kolejnej zagadki" }
+          { done: !!gameState.bajkal.talkedToCaretaker, text: gameState.krater.baikalRevealed ? "Wysiądź z pociągu na 5. Dworcu z wieżą i porozmawiaj z Gospodynią" : "Odkryj wskazówkę prowadzącą do kolejnej zagadki" },
+          { done: !!gameState.visitedScenes.brzeg, text: "Zejdź z Dworca nad zamarznięty brzeg jeziora Bajkał (6. Bajkał)" }
         ];
         box.innerHTML = tasks.map(t => `
           <div class="flex items-center gap-2.5 bg-slate-900/80 border ${t.done ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-700 text-slate-200'} rounded-xl px-3 py-2">
@@ -4363,8 +4370,8 @@
     function finishBaikalTrainCutscene() {
       if (!gameState.baikalCutscene.active) return;
       stopBaikalTrainCutsceneImmediate();
-      gameState.brzeg.arrivedByTrain = true;
-      goToScene("brzeg", { fromBaikalTrain: true });
+      gameState.bajkal.arrivedByTrain = true;
+      goToScene("bajkal", { fromBaikalTrain: true });
     }
 
     function skipBaikalTrainCutscene() {
@@ -4656,15 +4663,15 @@
         closeBottleNoteModal();
         ensurePostKraterInventory();
 
-        if (opts && opts.fromBaikalTrain) {
-          // Płynny fade-in i prolog: Pantera wchodzi z lewego dolnego brzegu, drży z zimna, ogrzewa dłonie, patrzy na wieżę!
+        if (opts && (opts.fromDworzec || opts.fromBaikalTrain)) {
+          // Płynny fade-in i prolog po zejściu z Dworca z wieżą nad zamarznięty brzeg Bajkału!
           br.introStage = "fade_walk";
           br.introTimer = 0;
           br.fadeAlpha = 1.0;
           p.x = 128; p.feetY = 694;
           p.targetX = 368; p.targetFeetY = 684;
           p.facingLeft = false;
-          say("Różowa Pantera", "Brr, ale mróz... To musi być Bajkał! A tam wysoko stoi ta wieża. Rozejrzę się najpierw po brzegu — może znajdę coś przydatnego.");
+          say("Różowa Pantera", "Brr, ale mróz... Jesteśmy już nad samym zamarzniętym Bajkałem! A tam wysoko na klifie widać Dworzec z wieżą. Rozejrzę się po brzegu — może znajdę coś przydatnego.");
         } else {
           br.introStage = "done";
           br.introTimer = 0;
@@ -4672,20 +4679,24 @@
           p.x = 368; p.targetX = 368;
           p.feetY = 684; p.targetFeetY = 684;
           p.facingLeft = false;
-          say("Różowa Pantera", "Brr, ale mróz... To musi być Bajkał! A tam wysoko stoi ta wieża. Rozejrzę się najpierw po brzegu — może znajdę coś przydatnego.");
+          say("Różowa Pantera", "Brr, ale mróz... Jesteśmy już nad samym zamarzniętym Bajkałem! A tam wysoko na klifie widać Dworzec z wieżą. Rozejrzę się po brzegu — może znajdę coś przydatnego.");
         }
       } else if (sceneKey === "bajkal") {
         closeBottleNoteModal();
+        ensurePostKraterInventory();
         gameState.bajkal.pendingAction = null;
+        gameState.bajkal.caretakerPoseCol = -1;
         if (opts && opts.fromBaikalTrain) {
           p.x = 230; p.feetY = 628;
           p.targetX = 365; p.targetFeetY = 642;
           p.facingLeft = false;
           spawnSnowBurst(230, 628, 16, 0.5);
-          say("Różowa Pantera", "Uff! Wysiedliśmy prosto u stóp tajemniczej kręconej wieży nad zamarzniętym Bajkałem! Rozejrzyjmy się wokół i sprawdźmy te dębowe drzwi!");
+          say("Różowa Pantera", "Uff! Wysiedliśmy z pociągu prosto na Dworcu z wieżą! Spójrz, przy schodach czeka Gospodyni Dworca — porozmawiajmy z nią, zanim zejdziemy nad Jezioro Bajkał!");
         } else {
           p.x = 340; p.targetX = 340; p.feetY = 642; p.targetFeetY = 642; p.facingLeft = false;
-          say("Różowa Pantera", "Oto tajemnicza kręcona wieża nad zamarzniętym Bajkałem! Z klifu widać nawet tę przerębel na lodzie.");
+          say("Różowa Pantera", gameState.bajkal.talkedToCaretaker
+            ? "Oto Dworzec z kręconą wieżą! Ścieżką w prawo („6. Bajkał”) możemy zejść prosto nad zamarznięty brzeg jeziora Bajkał."
+            : "Oto Dworzec z tajemniczą kręconą wieżą! Porozmawiajmy z Gospodynią Dworca przy schodach — na pewno wskaże nam drogę nad Jezioro Bajkał.");
         }
       }
 
@@ -7126,7 +7137,7 @@
         }
       }
 
-      // SCENA 6: TAJEMNICZA WIEŻA NAD BAJKAŁEM
+      // SCENA 5: DWORZEC Z WIEŻĄ NAD BAJKAŁEM
       if (sc === "bajkal") {
         const bk = gameState.bajkal;
         if (!isLocked && dist <= 5 && bk.pendingAction) {
@@ -7134,25 +7145,57 @@
           bk.pendingAction = null;
 
           if (act === "exit_left") {
+            travelViaBlackHole("krater");
+            return;
+          } else if (act === "exit_brzeg") {
             travelViaBlackHole("brzeg");
             return;
+          } else if (act === "npc_caretaker") {
+            p.facingLeft = false;
+            bk.talkedToCaretaker = true;
+            bk.caretakerPoseCol = 2; // Podaje gorącą herbatę w szklance!
+            spawnSparks(702, 500, 12, "#fde047", 55);
+            say("Gospodyni Dworca", "Witaj na Dworcu pod Kręconą Wieżą, różowy podróżniku! Zmarzłeś w tym pociągu, prawda? Napij się gorącej herbaty — o co chcesz zapytać?", false, [
+              {
+                label: "🏰 Opowiedz mi o tej tajemniczej wieży!",
+                action: () => {
+                  bk.caretakerPoseCol = 1;
+                  say("Gospodyni Dworca", "Dębowe drzwi Kręconej Wieży są zamknięte na stary zamek! Stary mosiężny klucz, lampion i wskazówka zostały na dole — na zamarzniętym brzegu jeziora Bajkał.");
+                }
+              },
+              {
+                label: "🧊 Jak zejść nad zamarznięty brzeg Bajkału?",
+                action: () => {
+                  bk.caretakerPoseCol = 3;
+                  spawnSparks(WORLD_W - 75, 448, 16, "#38bdf8", 75);
+                  say("Gospodyni Dworca", "Spójrz w prawo na ścieżkę ze strzałką „6. Bajkał”! Prowadzi prosto na zimowy brzeg i zamarzniętą taflę przy stanowisku wędkarza. Uważaj na przerębel!");
+                }
+              },
+              {
+                label: "☕ Dziękuję za herbatę! Ruszam nad Jezioro Bajkał!",
+                action: () => {
+                  bk.caretakerPoseCol = 3;
+                  say("Gospodyni Dworca", "Powodzenia, dzielna Pantero! Jak zbierzesz klucz i przydatne rzeczy nad Bajkałem, zawsze możesz tu wrócić pod wieżę!");
+                }
+              }
+            ]);
           } else if (act === "train_signpost") {
             p.facingLeft = true;
-            say("Różowa Pantera", "Drewniany przystanek Ekspresu Transbajkalskiego! Tory znikają za zaśnieżoną kępą sosen — chcesz jeszcze raz podziwiać przejazd pociągiem nad Bajkałem?", false, [
+            say("Różowa Pantera", "Drewniany przystanek Ekspresu Transbajkalskiego! Właśnie tutaj wysiadłem z pociągu z 3. Krateru — chcesz powtórzyć przejazd pociągiem nad Bajkałem?", false, [
               {
                 label: "🚂 Tak! Powtórz cutscenkę podróży pociągiem",
                 action: () => startBaikalTrainCutscene({ fromScene: "bajkal" })
               },
               {
-                label: "🏰 Zostańmy jeszcze u stóp wieży",
-                action: () => say("Różowa Pantera", "Słusznie — najpierw odkryjmy tajemnicę tej kręconej wieży!")
+                label: "🏰 Zostańmy jeszcze na Dworcu z wieżą",
+                action: () => say("Różowa Pantera", "Słusznie — porozmawiajmy z Gospodynią albo zejdźmy w prawo nad Jezioro Bajkał!")
               }
             ]);
           } else if (act === "frozen_lake") {
             bk.examinedLake = true;
             p.facingLeft = false;
-            spawnSparks(648, 430, 12, "#bae6fd", 60);
-            say("Różowa Pantera", "Niesamowity widok! Zamarznięta tafla Bajkału lśni w słońcu, a tam w oddali widać tę samą przerębel do łowienia ryb, którą mijałem w pociągu!");
+            spawnSparks(548, 430, 12, "#bae6fd", 60);
+            say("Różowa Pantera", "W dole lśni zamarznięta tafla jeziora Bajkał! Kliknij strzałkę „6. Bajkał” po prawej, aby zejść prosto na brzeg.");
           } else if (act === "tower_lantern") {
             p.facingLeft = false;
             spawnSparks(812, 355, 10, "#fde047", 55);
@@ -7160,13 +7203,17 @@
           } else if (act === "tower_door") {
             bk.examinedDoor = true;
             p.facingLeft = false;
-            if (gameState.krater.hasMeteorite) {
-              spawnSparks(912, 405, 24, "#fde047", 110);
-              spawnFloatingText("PUK, PUK!! ✨", 912, 330, "#fde047", 30, 1.5);
-              say("Różowa Pantera", "Puk, puk! Kiedy tylko podchodzę z meteorytem w kieszeni, w kręconej wieży coś ciepło mruczy i drży — to początek kolejnego rozdziału ekspedycji!");
+            if (hasItem("klucz") && gameState.krater.hasMeteorite) {
+              spawnSparks(912, 405, 28, "#fde047", 120);
+              spawnFloatingText("KLIK! ZAMEK DRGNĄŁ! ✨", 912, 330, "#fde047", 28, 1.6);
+              say("Różowa Pantera", "Mam już mosiężny klucz znad Bajkału i meteoryt z Krateru! Zamek w dębowych drzwiach lekko drgnął — sekret Kręconej Wieży stoi przed nami otworem!");
+            } else if (gameState.krater.hasMeteorite) {
+              spawnSparks(912, 405, 18, "#fde047", 95);
+              spawnFloatingText("ZAMKNIĘTE!", 912, 330, "#fde047", 28, 1.4);
+              say("Różowa Pantera", "Puk, puk! Drzwi są zamknięte na stary zamek — zapytajmy Gospodynię Dworca albo zejdźmy nad 6. Bajkał poszukać mosiężnego klucza!");
             } else {
               spawnFloatingText("PUK, PUK!", 912, 330, "#bae6fd", 28, 1.3);
-              say("Różowa Pantera", "Solidne dębowe drzwi z żelaznymi okuciami! Przydałby się ten kosmiczny meteoryt z 3. Krateru — na pewno otworzy przed nami sekret tej wieży!");
+              say("Różowa Pantera", "Solidne dębowe drzwi z żelaznymi okuciami! Przyda się klucz znad jeziora Bajkał i meteoryt z 3. Krateru.");
             }
           }
         }
@@ -9358,7 +9405,7 @@
         // 4. Obiekty za Panterą (z-sorting względem gameState.pantera.feetY!)
         renderBrzegPropsLayer("behind", gameState.pantera.feetY);
 
-        drawExitArrow(WORLD_W - 75, 448, "right", "6. Wieża");
+        drawExitArrow(WORLD_W - 75, 448, "right", "5. Dworzec");
       } else if (sc === "bajkal") {
         drawCoverImage(ASSETS.bg_wieza_bajkal);
 
@@ -9398,7 +9445,24 @@
         }
         ctx.restore();
 
-        drawExitArrow(75, 372, "left", "5. Brzeg");
+        // Gospodyni Dworca (chars_dworzec, rząd 2): stoi spokojnie przy schodach wieży i wita podróżników z pociągu!
+        const bCare = getSpeakerTalkBounce("Gospodyni Dworca");
+        const idleCare = bCare
+          ? { col: (gameState.bajkal.caretakerPoseCol >= 0 ? gameState.bajkal.caretakerPoseCol : getTalkSpriteCol(t)), dx: 0, dy: 0, scaleX: 1 - bCare * 0.45, scaleY: 1 + bCare, lean: 0 }
+          : getNpcIdleTransform("caretaker");
+        const careCol = bCare
+          ? idleCare.col
+          : (gameState.bajkal.caretakerPoseCol >= 0 && gameState.speech.speaker === "Gospodyni Dworca" ? gameState.bajkal.caretakerPoseCol : idleCare.col);
+        drawGroundShadow(706, 616, 40, 0.30);
+        drawGroundedSpriteEx("chars_dworzec", careCol, 2, 706 + idleCare.dx, 616 + idleCare.dy, 190, {
+          flipX: (careCol <= 1),
+          scaleX: idleCare.scaleX,
+          scaleY: idleCare.scaleY,
+          lean: idleCare.lean
+        });
+
+        drawExitArrow(75, 372, "left", "3. Krater");
+        drawExitArrow(WORLD_W - 75, 448, "right", "6. Bajkał");
       }
 
       if (gameState.showHotspots) {
@@ -9897,6 +9961,8 @@
         bx = 685; by = 405; color = "#38bdf8";
       } else if (who === "Syberyjski Husky") {
         bx = 602; by = 572; color = "#38bdf8";
+      } else if (who === "Gospodyni Dworca") {
+        bx = 706; by = 418; color = "#38bdf8";
       } else if (who === "Badacz" || who === "Babcia") {
         bx = 945; by = 390; color = "#38bdf8";
       } else if (who === "Klaun") {
@@ -10818,8 +10884,8 @@
       { key: "jakuck", icon: "❄️", label: "2. Jakuck",     sub: "Rynek" },
       { key: "krater", icon: "☄️", label: "3. Krater",     sub: "Meteoryt" },
       { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" },
-      { key: "brzeg",  icon: "🧊", label: "5. Brzeg",      sub: "Bajkał" },
-      { key: "bajkal", icon: "🏰", label: "6. Wieża",      sub: "Klif" }
+      { key: "bajkal", icon: "🏰", label: "5. Dworzec",    sub: "Wieża" },
+      { key: "brzeg",  icon: "🧊", label: "6. Bajkał",     sub: "Brzeg" }
     ];
 
     function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
@@ -13312,13 +13378,23 @@
           bk.pendingAction = "exit_left";
           return;
         }
+        if (inBox(x, y, WORLD_W - 150, 382, 130, 135)) {
+          p.targetX = 1065; p.targetFeetY = 625;
+          bk.pendingAction = "exit_brzeg";
+          return;
+        }
+        if (inBox(x, y, 648, 425, 118, 198)) {
+          p.targetX = 590; p.targetFeetY = 626;
+          bk.pendingAction = "npc_caretaker";
+          return;
+        }
         if (inBox(x, y, 112, 300, 118, 270)) {
           p.targetX = 245; p.targetFeetY = 635;
           bk.pendingAction = "train_signpost";
           return;
         }
-        if (inBox(x, y, 420, 355, 320, 165)) {
-          p.targetX = 565; p.targetFeetY = 605;
+        if (inBox(x, y, 420, 355, 225, 165)) {
+          p.targetX = 525; p.targetFeetY = 605;
           bk.pendingAction = "frozen_lake";
           return;
         }
