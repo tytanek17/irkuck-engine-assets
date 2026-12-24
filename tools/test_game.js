@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const ROOT_DIR = process.cwd();
 const SCREENSHOTS_DIR = path.join(ROOT_DIR, "screenshots");
-const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal"];
+const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "brzeg", "bajkal"];
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -87,7 +87,7 @@ async function runTests() {
       }
     }
 
-    console.log("\n📸 Zapisuję zrzuty ekranu dla 6 scen:");
+    console.log("\n📸 Zapisuję zrzuty ekranu dla 7 scen:");
     for (const sc of SCENES) {
       await page.evaluate((k) => window.goToScene && window.goToScene(k), sc);
       await page.waitForTimeout(550);
@@ -95,7 +95,7 @@ async function runTests() {
       console.log(`  📷 screenshots/${sc}.png`);
     }
 
-    // Test cutscenki podróży pociągiem nad Bajkał (kilka kluczowych klatek + zakończenie w scenie bajkal)
+    // Test cutscenki podróży pociągiem nad Bajkał (kilka kluczowych klatek + zakończenie bezpośrednio w scenie brzeg)
     console.log("\n🚂 Testuję cutscenkę podróży pociągiem nad Bajkał:");
     await page.evaluate(() => {
       window.goToScene("krater");
@@ -140,8 +140,8 @@ async function runTests() {
       return gameState.scene;
     });
     console.log(`  🏁 Scena docelowa po zakończeniu cutscenki: ${landedScene}`);
-    if (landedScene !== "bajkal") {
-      runtimeErrors.push(`Oczekiwano sceny 'bajkal' po zakończeniu cutscenki, otrzymano '${landedScene}'`);
+    if (landedScene !== "brzeg") {
+      runtimeErrors.push(`Oczekiwano sceny 'brzeg' po zakończeniu cutscenki, otrzymano '${landedScene}'`);
     }
 
     const devErrors = await page.evaluate(() => window.__DEV_BOX__?.errors || []);

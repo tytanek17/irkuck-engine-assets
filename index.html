@@ -189,7 +189,8 @@
         <button id="btn-jakuck" onclick="goToScene('jakuck')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">2. Jakuck</button>
         <button id="btn-krater" onclick="goToScene('krater')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">3. Krater</button>
         <button id="btn-osada"  onclick="goToScene('osada')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">4. Osada</button>
-        <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Bajkał</button>
+        <button id="btn-brzeg"  onclick="goToScene('brzeg')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Brzeg</button>
+        <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">6. Wieża</button>
         <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
         <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
       </div>
@@ -272,6 +273,26 @@
         </div>
 
         <div id="pdaContent" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs sm:text-sm"></div>
+      </div>
+
+      <!-- Nakładka pergaminowego zwitka z Butelki z wiadomością -->
+      <div id="bottleNoteOverlay" onclick="if (event.target === this) closeBottleNoteModal()" class="hidden absolute inset-0 z-38 bg-slate-950/80 backdrop-blur-sm p-4 sm:p-6 flex items-center justify-center">
+        <div class="relative w-full max-w-lg rounded-2xl border-2 border-amber-700/80 bg-gradient-to-b from-amber-100 via-amber-50 to-amber-200 text-slate-900 shadow-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between border-b border-amber-700/30 pb-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">📜</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide uppercase text-amber-950">Wiadomość z bajkalskiej butelki</h3>
+            </div>
+            <button onclick="closeBottleNoteModal()" class="bg-amber-900/90 hover:bg-amber-800 text-amber-50 rounded-lg px-2.5 py-1 text-xs font-bold transition">Zamknij ✕</button>
+          </div>
+          <p id="bottleNoteOpenedBy" class="text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-2"></p>
+          <blockquote class="italic font-serif text-sm sm:text-base leading-relaxed text-amber-950 bg-amber-50/75 border border-amber-700/25 rounded-xl p-3.5 shadow-inner">
+            „Kto wspina się ku Kręconej Wieży nad Bajkałem, niech zabierze ze sobą ciepłe światło w mrok, solidną linę na strome zejście oraz stary mosiężny klucz. Pod lodem przerębli śpi echo dawnej drogi — a w samej wieży klucz i światło wskażą ukryty trop.”
+          </blockquote>
+          <p class="mt-3 text-xs text-amber-900/90 font-semibold">
+            🐾 Wskazówka zapisana w pamięci Pantery — sprawdź brzeg po prawej, żeby ruszyć w stronę Wieży na klifie!
+          </p>
+        </div>
       </div>
 
       <!-- Nakładka Czarnej Skrzynki (🛠️ Dev Panel) -->
@@ -364,7 +385,7 @@
     const CHAR_ANIM_SPEED = 0.4;
 
     function getAssetUrls(filename) {
-      const bust = "v=20261223b";
+      const bust = "v=20261224b";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -421,8 +442,76 @@
         label: "Mamut (12 klatek)"
       },
       bg_bajkal_travel: { file: "bg_bajkal_travel.jpg", isSprite: false, label: "Tło: Podróż nad Bajkał" },
+      bg_bajkal_brzeg:  { file: "bg_bajkal_brzeg.jpg",  isSprite: false, label: "Tło: Zimowy brzeg Bajkału" },
+      brzeg_props:      { file: "brzeg_props.png",      isSprite: false, label: "Przedmioty: Brzeg Bajkału" },
       bg_wieza_bajkal:  { file: "bg_wieza_bajkal.jpg",  isSprite: false, label: "Tło: Wieża nad Bajkałem" }
     };
+
+    // Atlas 11 laserowo wyciętych obiektów ze sceny „Zimowy brzeg jeziora Bajkał” (8 przedmiotów + skrzynka + stołek + wędka)
+    const BRZEG_ATLAS = {
+      lina:     { sx: 4,   sy: 4,  sw: 81, sh: 44, dx: 180,  dy: 666, zY: 698 },
+      lampion:  { sx: 91,  sy: 4,  sw: 40, sh: 68, dx: 252,  dy: 631, zY: 694 },
+      klucz:    { sx: 137, sy: 4,  sw: 57, sh: 38, dx: 458,  dy: 662, zY: 688 },
+      termos:   { sx: 200, sy: 4,  sw: 20, sh: 45, dx: 986,  dy: 431, zY: 515 },
+      kubek:    { sx: 226, sy: 4,  sw: 23, sh: 22, dx: 1005, dy: 457, zY: 515 },
+      wiadro:   { sx: 255, sy: 4,  sw: 47, sh: 52, dx: 975,  dy: 512, zY: 560 },
+      swider:   { sx: 308, sy: 4,  sw: 84, sh: 40, dx: 903,  dy: 548, zY: 578 },
+      butelka:  { sx: 398, sy: 4,  sw: 49, sh: 65, dx: 1045, dy: 615, zY: 676 },
+      skrzynka: { sx: 4,   sy: 78, sw: 75, sh: 56, dx: 969,  dy: 462, zY: 513 },
+      stolek:   { sx: 85,  sy: 78, sw: 52, sh: 41, dx: 917,  dy: 510, zY: 547 },
+      wedka:    { sx: 143, sy: 78, sw: 88, sh: 99, dx: 882,  dy: 407, zY: 504 }
+    };
+
+    const BRZEG_ITEMS_DEF = [
+      {
+        id: "lina", name: "Lina", icon: "🪢",
+        box: { x: 174, y: 660, w: 94, h: 56 }, walkX: 306, walkY: 690, faceLeft: true,
+        desc: "Solidna lina. Na pewno się przyda przy zejściu albo wspinaczce.",
+        look: "Porządny, gruby zwój liny przy połamanym płotku — utrzyma nawet Mamuta!"
+      },
+      {
+        id: "lampion", name: "Lampion", icon: "🏮",
+        box: { x: 248, y: 622, w: 50, h: 80 }, walkX: 332, walkY: 688, faceLeft: true,
+        desc: "Ciepły lampion. W ciemnej wieży będzie jak znalazł.",
+        look: "Mosiężny lampion oliwny z wciąż migoczącym ciepłym płomieniem!"
+      },
+      {
+        id: "klucz", name: "Klucz", icon: "🗝️",
+        box: { x: 452, y: 656, w: 70, h: 48 }, walkX: 486, walkY: 684, faceLeft: false,
+        desc: "Stary mosiężny klucz. Ciekawe, do czego pasuje?",
+        look: "Złocisty, lekko zaśniedziały klucz leżący tuż przy krawędzi śniegu i lodu."
+      },
+      {
+        id: "termos", name: "Termos", icon: "🫖",
+        box: { x: 978, y: 425, w: 32, h: 52 }, walkX: 960, walkY: 526, faceLeft: false,
+        desc: "Czerwony termos... jeszcze lekko ciepły!",
+        look: "Klasyczny czerwony termos wędkarza — nadal czuć od niego miłe ciepło!"
+      },
+      {
+        id: "kubek", name: "Kubek", icon: "☕",
+        box: { x: 1004, y: 451, w: 32, h: 32 }, walkX: 1044, walkY: 520, faceLeft: true,
+        desc: "Metalowy kubek wędkarza.",
+        look: "Niewielki stalowy kubek stojący obok termosu na drewnianej skrzynce."
+      },
+      {
+        id: "wiadro", name: "Wiadro", icon: "🪣",
+        box: { x: 970, y: 508, w: 58, h: 60 }, walkX: 950, walkY: 568, faceLeft: false,
+        desc: "Puste drewniane wiaderko.",
+        look: "Solidne drewniane wiaderko z metalową obręczą — w sam raz na ryby lub lód."
+      },
+      {
+        id: "swider", name: "Świder do lodu", icon: "🔩",
+        box: { x: 896, y: 544, w: 96, h: 48 }, walkX: 888, walkY: 586, faceLeft: false,
+        desc: "Ostry świder do wiercenia w lodzie.",
+        look: "Ręczny świder z drewnianą rączką — z takim narzędziem żadna pokrywa lodu nie straszna!"
+      },
+      {
+        id: "butelka", name: "Butelka z wiadomością", icon: "🍾",
+        box: { x: 1038, y: 610, w: 64, h: 76 }, walkX: 1002, walkY: 676, faceLeft: false,
+        desc: "Butelka z listem w środku! Otwórz ją w brzuchu Pantery (samodzielnie lub Paznokietkiem Babci).",
+        look: "Szklana zakorkowana butelka oparta o zaśnieżone skały — w środku widać zwinięty pergamin!"
+      }
+    ];
 
     const ASSETS = {};
 
@@ -619,6 +708,20 @@
           chordVol: 0.075,
           bassVol: 0.22
         },
+        brzeg: {
+          stepMs: 390,
+          bass:   [38, null, null, null, 45, null, null, null, 43, null, null, null, 41, null, 40, null],
+          chords: [
+            [50, 57, 62], null, null, null, [52, 57, 60], null, null, null,
+            [53, 57, 62], null, null, null, [50, 55, 60], null, null, null
+          ],
+          melody: [74, null, 76, 77, null, 74, null, 69, 72, null, 74, null, 70, null, 69, null],
+          leadInst: "celesta",
+          chordInst: "pad",
+          leadVol: 0.13,
+          chordVol: 0.065,
+          bassVol: 0.18
+        },
         bajkal: {
           stepMs: 360,
           bass:   [38, null, null, null, 41, null, null, null, 43, null, null, null, 45, null, 40, null],
@@ -678,6 +781,10 @@
 
       setScene(sceneKey) {
         const nextScene = this.TRACKS[sceneKey] ? sceneKey : "salon";
+        if (typeof BaikalShoreAudio !== "undefined") {
+          if (sceneKey === "brzeg") BaikalShoreAudio.startAmbient();
+          else BaikalShoreAudio.stopAmbient();
+        }
         if (this.currentScene === nextScene && this.timerId !== null) return;
         this.currentScene = nextScene;
         this.stepIndex = 0;
@@ -695,17 +802,24 @@
           this.ctx.resume().catch(() => {});
           if (this.timerId === null) this.startLoop();
         }
+        if (typeof gameState !== "undefined" && gameState.scene === "brzeg" && typeof BaikalShoreAudio !== "undefined") {
+          BaikalShoreAudio.startAmbient();
+        }
       },
 
       pauseForVideo() {
         this.pausedForVideo = true;
         this.stopLoop();
+        if (typeof BaikalShoreAudio !== "undefined") BaikalShoreAudio.stopAmbient();
       },
 
       resumeFromVideo() {
         this.pausedForVideo = false;
         if (this.enabled && this.started) {
           this.startLoop();
+        }
+        if (typeof gameState !== "undefined" && gameState.scene === "brzeg" && typeof BaikalShoreAudio !== "undefined") {
+          BaikalShoreAudio.startAmbient();
         }
       },
 
@@ -714,10 +828,233 @@
         if (this.enabled) {
           this.init();
           if (!this.pausedForVideo) this.startLoop();
+          if (typeof gameState !== "undefined" && gameState.scene === "brzeg" && typeof BaikalShoreAudio !== "undefined") {
+            BaikalShoreAudio.startAmbient();
+          }
         } else {
           this.stopLoop();
+          if (typeof BaikalShoreAudio !== "undefined") BaikalShoreAudio.stopAmbient();
         }
         updateMusicButtonUI();
+      }
+    };
+
+    // =========================================================================
+    // 2A. AMBIENT I FOLEY SCENY „ZIMOWY BRZEG JEZIORA BAJKAŁ” (WEB AUDIO)
+    //     Wiatr, odległe trzeszczenie lodu, 2 rodzaje kroków (śnieg vs lód),
+    //     plusk wody w przerębli, podniesienie przedmiotu i otwarcie butelki.
+    // =========================================================================
+    const BaikalShoreAudio = {
+      active: false,
+      windNode: null,
+      windGain: null,
+      windLfo: null,
+      noiseBuf: null,
+
+      getCtx() {
+        if (!MusicEngine.enabled || MusicEngine.pausedForVideo) return null;
+        if (!MusicEngine.ctx) MusicEngine.init();
+        if (!MusicEngine.ctx || MusicEngine.ctx.state === "suspended") {
+          try { MusicEngine.ctx && MusicEngine.ctx.resume().catch(() => {}); } catch (_) {}
+        }
+        return MusicEngine.ctx || null;
+      },
+
+      ensureNoiseBuf(ctx) {
+        if (this.noiseBuf) return this.noiseBuf;
+        const len = Math.floor(ctx.sampleRate * 2.0);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.04 * white) / 1.04;
+          data[i] = last * 3.0;
+        }
+        this.noiseBuf = buf;
+        return buf;
+      },
+
+      startAmbient() {
+        if (this.active) return;
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = this.ensureNoiseBuf(ctx);
+          src.loop = true;
+
+          const filt = ctx.createBiquadFilter();
+          filt.type = "bandpass";
+          filt.frequency.value = 420;
+          filt.Q.value = 1.6;
+
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 0.14;
+          lfoGain.gain.value = 180;
+          lfo.connect(lfoGain);
+          lfoGain.connect(filt.frequency);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.032, ctx.currentTime + 1.2);
+
+          src.connect(filt);
+          filt.connect(gain);
+          gain.connect(ctx.destination);
+          src.start();
+          lfo.start();
+
+          this.windNode = src;
+          this.windGain = gain;
+          this.windLfo = lfo;
+          this.active = true;
+        } catch (_) {}
+      },
+
+      stopAmbient() {
+        if (!this.active) return;
+        try {
+          if (this.windNode) this.windNode.stop();
+          if (this.windLfo) this.windLfo.stop();
+        } catch (_) {}
+        this.windNode = null;
+        this.windGain = null;
+        this.windLfo = null;
+        this.active = false;
+      },
+
+      playIceCreak() {
+        triggerSceneSfxHook("baikal_ice_creak", { scene: "brzeg" });
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(165 + Math.random() * 65, now);
+          osc.frequency.exponentialRampToValueAtTime(52 + Math.random() * 18, now + 0.85);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.035, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.92);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.95);
+        } catch (_) {}
+      },
+
+      playStepSnow() {
+        triggerSceneSfxHook("step_snow", { scene: "brzeg" });
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const src = ctx.createBufferSource();
+          src.buffer = this.ensureNoiseBuf(ctx);
+          const filt = ctx.createBiquadFilter();
+          filt.type = "bandpass";
+          filt.frequency.value = 1150 + Math.random() * 350;
+          filt.Q.value = 0.9;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.048, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+          src.connect(filt);
+          filt.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now, Math.random() * 1.4, 0.14);
+        } catch (_) {}
+      },
+
+      playStepIce() {
+        triggerSceneSfxHook("step_ice", { scene: "brzeg" });
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+          osc.frequency.exponentialRampToValueAtTime(210, now + 0.065);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.042, now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.085);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } catch (_) {}
+      },
+
+      playPickup() {
+        triggerSceneSfxHook("item_pickup", { scene: "brzeg" });
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          [587.33, 880.0].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + i * 0.07);
+            gain.gain.setValueAtTime(0.0001, now + i * 0.07);
+            gain.gain.linearRampToValueAtTime(0.065, now + i * 0.07 + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.07 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.07);
+            osc.stop(now + i * 0.07 + 0.24);
+          });
+        } catch (_) {}
+      },
+
+      playWaterSplash() {
+        triggerSceneSfxHook("water_splash", { scene: "brzeg" });
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          [260, 390, 520].forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            const t0 = now + idx * 0.055;
+            osc.frequency.setValueAtTime(f * 0.72, t0);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.45, t0 + 0.11);
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(0.045, t0 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.15);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.16);
+          });
+        } catch (_) {}
+      },
+
+      playCorkPop() {
+        triggerSceneSfxHook("bottle_cork_pop", { scene: "brzeg" });
+        const ctx = this.getCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.065);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.09, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.10);
+        } catch (_) {}
       }
     };
 
@@ -1105,6 +1442,12 @@
         body: "Pradawny kuzyn słonia z epoki lodowcowej, którego szczątki odnajduje się właśnie w syberyjskiej wiecznej zmarzlinie. Nasz przyjaciel przetrwał w zaspie i ma siłę stu traperów!"
       },
       {
+        id: "brzeg",
+        scene: "brzeg",
+        title: "🧊 Zimowy brzeg Bajkału",
+        body: "Krystalicznie przejrzysty, popękany lód Bajkału potrafi śpiewać i trzeszczeć pod stopami. Na zamarzniętej tafli miejscowi rybacy wykuwają przeręble, a nad brzegiem czuwa tajemnicza wieża na klifie."
+      },
+      {
         id: "bajkal",
         scene: "bajkal",
         title: "🏰 Jezioro Bajkał i Kręcona Wieża",
@@ -1118,7 +1461,8 @@
       jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                   btnId: "btn-jakuck" },
       krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",           btnId: "btn-krater" },
       osada:  { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem", btnId: "btn-osada"  },
-      bajkal: { subtitle: "Akt IV — Tajemnicza Wieża nad Zamarzniętym Bajkałem", btnId: "btn-bajkal" }
+      brzeg:  { subtitle: "Akt IV — Zimowy brzeg jeziora Bajkał",              btnId: "btn-brzeg"  },
+      bajkal: { subtitle: "Akt V — Tajemnicza Wieża nad Zamarzniętym Bajkałem", btnId: "btn-bajkal" }
     };
 
     // =========================================================================
@@ -1425,6 +1769,28 @@
         dialogIndex: 0,
         activeSpeaker: null,
         pendingAction: null
+      },
+
+      brzeg: {
+        arrivedByTrain: false,
+        introStage: "done", // "fade_walk" | "shiver_look" | "done"
+        introTimer: 0,
+        fadeAlpha: 0,
+        collected: {},      // { lina: true, lampion: true, ... }
+        bottleOpened: false,
+        bottleNoteOpen: false,
+        pendingAction: null,
+        pickupAnim: { active: false, itemId: null, timer: 0, picked: false },
+        pointTowerTimer: 0,
+        rodBendTimer: 0,
+        ripplePulse: 0,
+        lookHoleTimer: 0,
+        idleBreathTimer: 2.8,
+        iceCreakTimer: 5.5,
+        stepTimer: 0,
+        onIce: false,
+        iceSlipVx: 0,
+        iceSlipVy: 0
       },
 
       bajkal: {
@@ -1780,7 +2146,7 @@
       });
 
       const prevScene = gameState.scene;
-      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal"];
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "brzeg", "bajkal"];
       let sceneErrors = [];
       let hotspotCounts = [];
       for (const sc of scenes) {
@@ -1811,7 +2177,7 @@
 
       results.push({
         ok: sceneErrors.length === 0,
-        name: "Render 6 scen + Cutscenka + Hotspoty",
+        name: "Render 7 scen + Cutscenka + Hotspoty",
         detail: sceneErrors.length === 0 ? `OK (${hotspotCounts.join(", ")})` : sceneErrors.join(" | ")
       });
 
@@ -2067,6 +2433,7 @@
       if (gameState.gag.active) return true;
       if (typeof isBlackHoleTeleporting === "function" && isBlackHoleTeleporting()) return true;
       if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
+      if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || gameState.brzeg.bottleNoteOpen)) return true;
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
         if (st === "inspect_mound" || st === "video_pull" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
@@ -2078,7 +2445,7 @@
 
     function updateGagBadgeUI() {
       const badge = document.getElementById("gagActiveBadge");
-      if (isAnyCinematicPlaying() && !(gameState.baikalCutscene && gameState.baikalCutscene.active)) {
+      if (isAnyCinematicPlaying() && !(gameState.baikalCutscene && gameState.baikalCutscene.active) && !(gameState.brzeg && gameState.brzeg.bottleNoteOpen)) {
         badge.classList.remove("hidden");
       } else {
         badge.classList.add("hidden");
@@ -2094,8 +2461,113 @@
     }
 
     // =========================================================================
-    // 7. MAPOWANIE TŁA I WSPÓŁRZĘDNYCH HOTSPOTÓW
+    // 7. MAPOWANIE TŁA I WSPÓŁRZĘDNYCH HOTSPOTÓW + LOGIKA CHODZENIA NA BRZEGU
     // =========================================================================
+    function isPointOnBrzegIce(x, y) {
+      // Dolny zaśnieżony brzeg (y >= 624) i pas śniegu po prawej to śnieg; środkowa niebieska tafla to gładki lód!
+      if (y >= 624) return false;
+      if (x >= 948 && y >= 505) return false;
+      if (x <= 245 && y >= 520) return false;
+      return true;
+    }
+
+    function clampBrzegWalkPoint(rawX, rawY) {
+      // Zablokowany daleki horyzont, gęsty las i stromy klif
+      let y = Math.max(454, Math.min(700, rawY));
+      let minX = 195;
+      let maxX = 1110;
+      if (y > 555 && y < 672) {
+        // Omijanie połamanego płotka i skał po lewej oraz wysokich skał po prawej
+        minX = 335;
+        maxX = 1045;
+      } else if (y >= 672) {
+        minX = 295;
+        maxX = 1025;
+      } else if (y < 495) {
+        minX = 250;
+        maxX = 1065;
+      }
+      let x = Math.max(minX, Math.min(maxX, rawX));
+
+      // Zablokowana głęboka woda wewnątrz przerębli (elipsa 825, 498, rx=114, ry=44)
+      const hx = 825, hy = 498, rx = 114, ry = 44;
+      const dx = (x - hx) / rx;
+      const dy = (y - hy) / ry;
+      const d = Math.hypot(dx, dy);
+      if (d < 1.0) {
+        if (d < 0.001) {
+          x = hx - rx - 4;
+          y = hy + 18;
+        } else {
+          x = hx + (dx / d) * (rx + 4);
+          y = hy + (dy / d) * (ry + 4);
+        }
+      }
+      return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    function hasItem(id) {
+      return gameState.inventory.some(it => it.id === id);
+    }
+
+    function ensurePostKraterInventory() {
+      if (!hasItem("meteorite")) {
+        gameState.inventory.push({
+          id: "meteorite",
+          icon: "☄️",
+          name: "Odłamek meteorytu",
+          desc: "Oryginalny kosmiczny meteoryt z krateru — wyważony przez Mamuta i upchany do kieszeni przy pomocy Klauna!"
+        });
+      }
+      if (!hasItem("babcia_nail")) {
+        gameState.inventory.push({
+          id: "babcia_nail",
+          icon: "✨",
+          name: "Paznokietek Babci",
+          desc: "Lśniący, złocisto-magiczny paznokietek od Babci — przetnie absolutnie wszystko (nawet stary korek)!"
+        });
+      }
+      renderInventoryUI();
+    }
+
+    function openBottleMessage(usedBabciaNail = false) {
+      const br = gameState.brzeg;
+      if (!hasItem("butelka")) return;
+      if (typeof closeBellyInventory === "function") closeBellyInventory(true);
+      if (!br.bottleOpened) {
+        br.bottleOpened = true;
+        BaikalShoreAudio.playCorkPop();
+        const bItem = gameState.inventory.find(it => it.id === "butelka");
+        if (bItem) {
+          bItem.name = "List z butelki (otwarty)";
+          bItem.icon = "📜";
+          bItem.desc = "Otwarty zwitek z bajkalskiej butelki: wskazówka o świetle, linie i mosiężnym kluczu do Kręconej Wieży!";
+        }
+        renderInventoryUI();
+      }
+      br.bottleNoteOpen = true;
+      const noteBy = document.getElementById("bottleNoteOpenedBy");
+      if (noteBy) {
+        noteBy.textContent = usedBabciaNail
+          ? "✨ Korek przecięty jednym ruchem magicznego Paznokietka Babci!"
+          : "🍾 Korek wyskoczył z cichym „PYK!” — oto ukryta wskazówka:";
+      }
+      const ov = document.getElementById("bottleNoteOverlay");
+      if (ov) ov.classList.remove("hidden");
+      say("Różowa Pantera", usedBabciaNail
+        ? "Pyk! Paznokietek Babci przeciął korek jak masło! Zobaczmy tę tajemniczą wiadomość o Wieży nad Bajkałem!"
+        : "Pyk! Wyciągnąłem zwitek ze środka! Światło, lina, mosiężny klucz... To wskazówka prowadząca prosto do Wieży!");
+      updateGagBadgeUI();
+    }
+
+    function closeBottleNoteModal() {
+      gameState.brzeg.bottleNoteOpen = false;
+      const ov = document.getElementById("bottleNoteOverlay");
+      if (ov) ov.classList.add("hidden");
+      updateGagBadgeUI();
+    }
+    window.closeBottleNoteModal = closeBottleNoteModal;
+    window.openBottleMessage = openBottleMessage;
     function getBgCoverRect(img) {
       if (!img) return { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
       const iw = img.naturalWidth || img.width || WORLD_W;
@@ -2132,6 +2604,9 @@
       }
       if (scene === "osada") {
         return Math.max(0.82, Math.min(1.0, 0.82 + ((feetY - 505) / 140) * 0.18));
+      }
+      if (scene === "brzeg") {
+        return Math.max(0.52, Math.min(1.0, 0.54 + ((feetY - 455) / 240) * 0.44));
       }
       if (scene === "bajkal") {
         return Math.max(0.82, Math.min(1.04, 0.84 + ((feetY - 535) / 145) * 0.20));
@@ -2203,8 +2678,29 @@
         if (os.stage === "hidden") {
           list.push({ id: "mound", x: 910, y: 310, w: 250, h: 220, label: "Zaspa z zieloną trąbą", type: "use", look: "Chwileczkę... Ta zielona trąba wystająca ze śniegu właśnie chrapie!" });
         }
+      } else if (sc === "brzeg") {
+        const br = gameState.brzeg;
+        for (const it of BRZEG_ITEMS_DEF) {
+          if (!br.collected[it.id]) {
+            list.push({
+              id: `item_${it.id}`,
+              x: it.box.x, y: it.box.y, w: it.box.w, h: it.box.h,
+              label: it.name,
+              type: "take",
+              look: it.look
+            });
+          }
+        }
+        list.push({ id: "wedka",      x: 878, y: 405, w: 94,  h: 102, label: "Wędka",                    type: "use",  look: "Wędka wbita w lód tuż obok przerębli — żyłka drży lekko na bajkalskim wietrze." });
+        list.push({ id: "przerembla", x: 720, y: 462, w: 204, h: 74,  label: "Przerębla",                type: "use",  look: "Ciemna, wykuta w lodzie przerębla. Woda pod spodem wygląda na lodowatą i bezdennie głęboką." });
+        list.push({ id: "skrzynka",   x: 968, y: 462, w: 78,  h: 58,  label: "Drewniana skrzynka",       type: "look", look: "Skromne stanowisko wędkarza — solidna, zbita z desek skrzynka na sprzęt." });
+        list.push({ id: "stolek",     x: 914, y: 508, w: 58,  h: 46,  label: "Drewniany stołek",         type: "look", look: "Niski drewniany stołek wędkarski przyprószony śniegiem." });
+        list.push({ id: "plotek",     x: 118, y: 492, w: 304, h: 168, label: "Połamany płotek",          type: "look", look: "Stare, pochylone słupki dawnego płotka zasypane zaspą — zima nie miała dla nich litości." });
+        list.push({ id: "trzciny",    x: 0,   y: 486, w: 120, h: 215, label: "Zimowe trzciny",           type: "look", look: "Zeszłoroczne, oszronione trzciny szeleszczą cicho na mroźnym wietrze znad jeziora." });
+        list.push({ id: "wieza_klif", x: 868, y: 52,  w: 105, h: 192, label: "Wieża na klifie",          type: "use",  look: "Tajemnicza kręcona wieża na prawym klifie! To właśnie o niej mówiła Babcia." });
+        list.push({ id: "exit_wieza", x: WORLD_W - 150, y: 382, w: 130, h: 135, label: "Idź ku Wieży (6. Wieża)", type: "exit", look: "Śnieżna ścieżka wzdłuż prawego brzegu prowadząca pod górę ku drzwiom Kręconej Wieży!" });
       } else if (sc === "bajkal") {
-        list.push({ id: "exit_left",      x: 20,  y: 315, w: 120, h: 135, label: "Wróć do 3. Krateru", type: "exit", look: "Powrót przez portal do krateru, gdzie czekają Babcia, Klaun i Mamut." });
+        list.push({ id: "exit_left",      x: 20,  y: 315, w: 120, h: 135, label: "Wróć na 5. Brzeg", type: "exit", look: "Powrót ścieżką w dół na zimowy brzeg zamarzniętego Bajkału." });
         list.push({ id: "train_signpost", x: 112, y: 300, w: 118, h: 270, label: "Przystanek nad Bajkałem", type: "use", look: "Stary drewniany drogowskaz przy torach — właśnie stąd przed chwilą wysiadłem z parowego ekspresu!" });
         list.push({ id: "frozen_lake",    x: 420, y: 355, w: 320, h: 165, label: "Zamarznięty Bajkał i przerębel", type: "look", look: "Bezkresna lodowa tafla Bajkału z tajemniczą przeręblą w oddali — dokładnie tą, którą podziwiałem z okna pociągu!" });
         list.push({ id: "tower_lantern",  x: 785, y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
@@ -3735,8 +4231,8 @@
     function finishBaikalTrainCutscene() {
       if (!gameState.baikalCutscene.active) return;
       stopBaikalTrainCutsceneImmediate();
-      gameState.bajkal.arrivedByTrain = true;
-      goToScene("bajkal", { fromBaikalTrain: true });
+      gameState.brzeg.arrivedByTrain = true;
+      goToScene("brzeg", { fromBaikalTrain: true });
     }
 
     function skipBaikalTrainCutscene() {
@@ -4007,7 +4503,39 @@
             say("Różowa Pantera", "Kilof już mam! Zobacz tę zaspę po prawej — wystaje z niej zielona trąba! Kliknij w nią, żebym sprawdził, kto tam chrapie.");
           }
         }
+      } else if (sceneKey === "brzeg") {
+        const br = gameState.brzeg;
+        br.pendingAction = null;
+        br.pickupAnim.active = false;
+        br.pickupAnim.itemId = null;
+        br.pickupAnim.timer = 0;
+        br.pointTowerTimer = 0;
+        br.lookHoleTimer = 0;
+        br.iceSlipVx = 0;
+        br.iceSlipVy = 0;
+        closeBottleNoteModal();
+        ensurePostKraterInventory();
+
+        if (opts && opts.fromBaikalTrain) {
+          // Płynny fade-in i prolog: Pantera wchodzi z lewego dolnego brzegu, drży z zimna, ogrzewa dłonie, patrzy na wieżę!
+          br.introStage = "fade_walk";
+          br.introTimer = 0;
+          br.fadeAlpha = 1.0;
+          p.x = 128; p.feetY = 694;
+          p.targetX = 368; p.targetFeetY = 684;
+          p.facingLeft = false;
+          say("Różowa Pantera", "Brr, ale mróz... To musi być Bajkał! A tam wysoko stoi ta wieża. Rozejrzę się najpierw po brzegu — może znajdę coś przydatnego.");
+        } else {
+          br.introStage = "done";
+          br.introTimer = 0;
+          br.fadeAlpha = 0;
+          p.x = 368; p.targetX = 368;
+          p.feetY = 684; p.targetFeetY = 684;
+          p.facingLeft = false;
+          say("Różowa Pantera", "Brr, ale mróz... To musi być Bajkał! A tam wysoko stoi ta wieża. Rozejrzę się najpierw po brzegu — może znajdę coś przydatnego.");
+        }
       } else if (sceneKey === "bajkal") {
+        closeBottleNoteModal();
         gameState.bajkal.pendingAction = null;
         if (opts && opts.fromBaikalTrain) {
           p.x = 230; p.feetY = 628;
@@ -6118,7 +6646,221 @@
         }
       }
 
-      // SCENA 5: TAJEMNICZA WIEŻA NAD BAJKAŁEM
+      // SCENA 5: ZIMOWY BRZEG JEZIORA BAJKAŁ (PROLOG, 8 PRZEDMIOTÓW, ŚNIEG VS LÓD, HOTSPOTY)
+      if (sc === "brzeg") {
+        const br = gameState.brzeg;
+        const df = getDepthFactor("brzeg", p.feetY);
+
+        if (br.pointTowerTimer > 0) br.pointTowerTimer = Math.max(0, br.pointTowerTimer - dt);
+        if (br.rodBendTimer > 0) br.rodBendTimer = Math.max(0, br.rodBendTimer - dt);
+        if (br.ripplePulse > 0) br.ripplePulse = Math.max(0, br.ripplePulse - dt * 0.7);
+        if (br.lookHoleTimer > 0) br.lookHoleTimer = Math.max(0, br.lookHoleTimer - dt);
+
+        // Odległe, sporadyczne trzeszczenie bajkalskiego lodu w tle
+        br.iceCreakTimer -= dt;
+        if (br.iceCreakTimer <= 0) {
+          br.iceCreakTimer = 8.0 + Math.random() * 6.5;
+          BaikalShoreAudio.playIceCreak();
+        }
+
+        // 1. PROLOG WEJŚCIA PO CUTSCENCE Z POCIĄGIEM (BRAK NPC — TYLKO PANTERA)
+        if (br.introStage === "fade_walk") {
+          br.introTimer += dt;
+          br.fadeAlpha = Math.max(0, 1 - br.introTimer / 1.15);
+          const wu = Math.min(1, br.introTimer / 1.85);
+          const we = wu * wu * (3 - 2 * wu);
+          p.x = 128 + (368 - 128) * we;
+          p.feetY = 694 + (684 - 694) * we;
+          p.targetX = p.x;
+          p.targetFeetY = p.feetY;
+          p.facingLeft = false;
+          p.walkCycle += dt * 4.4;
+          br.stepTimer -= dt;
+          if (br.stepTimer <= 0 && wu < 0.96) {
+            br.stepTimer = 0.44;
+            BaikalShoreAudio.playStepSnow();
+            spawnFootSnowDust(p.x, p.feetY);
+          }
+          if (br.introTimer >= 1.95) {
+            br.introStage = "shiver_look";
+            br.introTimer = 0;
+            br.fadeAlpha = 0;
+            p.x = 368; p.feetY = 684;
+            p.targetX = 368; p.targetFeetY = 684;
+          }
+        } else if (br.introStage === "shiver_look") {
+          br.introTimer += dt;
+          p.x = 368; p.feetY = 684;
+          p.targetX = 368; p.targetFeetY = 684;
+          // Chwila 1 (0..1.35s): lekkie drżenie z zimna, ogrzewanie dłoni i chuchnięcie parą z ust
+          if (br.introTimer < 1.35) {
+            p.facingLeft = false;
+            p.lean = Math.sin(br.introTimer * 13) * 0.035;
+            if (br.introTimer >= 0.45 && br.introTimer < 0.55) {
+              spawnColdBreathPuff(p.x + 22 * df, p.feetY - 196 * df, 1);
+            }
+          } else {
+            // Chwila 2 (1.35..2.75s): rozgląda się po tafli i spogląda w górę na wieżę na prawym klifie
+            p.facingLeft = false;
+            p.lean = -0.04;
+            br.pointTowerTimer = 0.6;
+          }
+          if (br.introTimer >= 2.75) {
+            p.lean = 0;
+            br.introStage = "done";
+            br.introTimer = 0;
+            updateGagBadgeUI();
+          }
+        } else {
+          br.fadeAlpha = Math.max(0, br.fadeAlpha - dt * 2.0);
+        }
+
+        // 2. ANIMACJA SCHYLENIA I PODNOSZENIA PRZEDMIOTU
+        if (br.pickupAnim.active) {
+          br.pickupAnim.timer += dt;
+          const it = BRZEG_ITEMS_DEF.find(item => item.id === br.pickupAnim.itemId);
+          const u = Math.min(1, br.pickupAnim.timer / 0.68);
+          p.lean = (p.facingLeft ? -1 : 1) * Math.sin(u * Math.PI) * 0.19;
+
+          if (u >= 0.48 && !br.pickupAnim.picked && it) {
+            br.pickupAnim.picked = true;
+            br.collected[it.id] = true;
+            const spr = BRZEG_ATLAS[it.id];
+            const sx = spr ? (spr.dx + spr.sw / 2) : (it.box.x + it.box.w / 2);
+            const sy = spr ? (spr.dy + spr.sh / 2) : (it.box.y + it.box.h / 2);
+            addItem(it.id, it.icon, it.name, it.desc, sx, sy);
+            BaikalShoreAudio.playPickup();
+            spawnSparks(sx, sy, 16, it.id === "lampion" ? "#fde047" : "#38bdf8", 85);
+            showBannerToast(it.icon, "ZDOBYTO", it.name, "amber", 3.4);
+            say("Różowa Pantera", it.desc);
+          }
+          if (br.pickupAnim.timer >= 0.72) {
+            br.pickupAnim.active = false;
+            br.pickupAnim.itemId = null;
+            br.pickupAnim.timer = 0;
+            br.pickupAnim.picked = false;
+            p.lean = 0;
+            updateGagBadgeUI();
+          }
+        }
+
+        // 3. CHÓD PO ŚNIEGU VS OSTROŻNY ŚLIZG PO LODZIE + OBŁOCZKI PARY W IDLE
+        if (br.introStage === "done" && !br.pickupAnim.active) {
+          // Bezpieczne pilnowanie, żeby Pantera podczas ruchu nigdy nie weszła w środek przerębli
+          const clampedNow = clampBrzegWalkPoint(p.x, p.feetY);
+          if (Math.hypot(clampedNow.x - p.x, clampedNow.y - p.feetY) > 1.5) {
+            p.x = clampedNow.x;
+            p.feetY = clampedNow.y;
+          }
+          br.onIce = isPointOnBrzegIce(p.x, p.feetY);
+
+          if (!isLocked && dist > 5) {
+            br.stepTimer -= dt;
+            if (br.onIce) {
+              // Ostrożniejszy, lekko kołyszący się krok po gładkim lodzie
+              p.lean = Math.sin(p.walkCycle * 1.1) * 0.065;
+              const ddx = p.targetX - p.x;
+              const ddy = p.targetFeetY - p.feetY;
+              const dlen = Math.max(1, Math.hypot(ddx, ddy));
+              br.iceSlipVx = (ddx / dlen) * 34;
+              br.iceSlipVy = (ddy / dlen) * 18;
+              if (br.stepTimer <= 0) {
+                br.stepTimer = 0.48;
+                BaikalShoreAudio.playStepIce();
+                spawnSparks(p.x, p.feetY - 2, 3, "#e0f2fe", 28);
+              }
+            } else {
+              br.iceSlipVx *= 0.6;
+              br.iceSlipVy *= 0.6;
+              if (br.stepTimer <= 0) {
+                br.stepTimer = 0.42;
+                BaikalShoreAudio.playStepSnow();
+                spawnFootSnowDust(p.x, p.feetY);
+              }
+            }
+          } else {
+            // Delikatny poślizg wyhamowujący przy zatrzymaniu na tafli lodu
+            if (br.onIce && (Math.abs(br.iceSlipVx) > 2 || Math.abs(br.iceSlipVy) > 2)) {
+              const nextP = clampBrzegWalkPoint(p.x + br.iceSlipVx * dt, p.feetY + br.iceSlipVy * dt);
+              p.x = nextP.x; p.feetY = nextP.y;
+              p.targetX = p.x; p.targetFeetY = p.feetY;
+              br.iceSlipVx *= Math.pow(0.06, dt);
+              br.iceSlipVy *= Math.pow(0.06, dt);
+            } else {
+              br.iceSlipVx = 0;
+              br.iceSlipVy = 0;
+            }
+
+            // Obłoczki zimnej pary z ust co kilka sekund w bezruchu (idle)
+            br.idleBreathTimer -= dt;
+            if (br.idleBreathTimer <= 0) {
+              br.idleBreathTimer = 4.2 + Math.random() * 2.2;
+              const dir = p.facingLeft ? -1 : 1;
+              spawnColdBreathPuff(p.x + dir * 20 * df, p.feetY - 196 * df, dir);
+            }
+          }
+        }
+
+        // 4. AKCJE PO PODEJŚCIU DO WYBRANEGO PUNKTU / PRZEDMIOTU
+        if (br.introStage === "done" && !br.pickupAnim.active && !isLocked && dist <= 8 && br.pendingAction) {
+          const act = br.pendingAction;
+          br.pendingAction = null;
+
+          if (act.startsWith("item_")) {
+            const itemId = act.slice(5);
+            const it = BRZEG_ITEMS_DEF.find(x => x.id === itemId);
+            if (it && !br.collected[itemId]) {
+              p.facingLeft = !!it.faceLeft;
+              br.pickupAnim = { active: true, itemId, timer: 0, picked: false };
+              updateGagBadgeUI();
+            }
+          } else if (act === "przerembla") {
+            p.facingLeft = false;
+            br.lookHoleTimer = 2.0;
+            br.ripplePulse = 1.0;
+            BaikalShoreAudio.playWaterSplash();
+            spawnSparks(825, 498, 12, "#bae6fd", 55);
+            say("Różowa Pantera", "Brr, lodowata i strasznie głęboka... Coś tu przed chwilą drgnęło?");
+          } else if (act === "wedka") {
+            p.facingLeft = true;
+            br.rodBendTimer = 1.65;
+            br.ripplePulse = 1.25;
+            BaikalShoreAudio.playWaterSplash();
+            spawnSparks(878, 504, 14, "#e0f2fe", 65);
+            spawnFloatingText("PLUSK!", 878, 468, "#7dd3fc", 24, 1.1);
+            // Jawny hook zdarzenia pod przyszłą zagadkę wędkarską
+            window.__BAIKAL_FISHING_HOOK__ = {
+              lastCheckedAt: Date.now(),
+              selectedItem: gameState.selectedItem || null,
+              hasAuger: !!br.collected.swider,
+              hasBucket: !!br.collected.wiadro
+            };
+            try {
+              window.dispatchEvent(new CustomEvent("pinkpanther:fishing_interact", { detail: window.__BAIKAL_FISHING_HOOK__ }));
+            } catch (_) {}
+            say("Różowa Pantera", "Ktoś ją tu zostawił. Na razie nic nie bierze... ale żyłka wibruje bardzo ciekawie.");
+          } else if (act === "skrzynka" || act === "stolek") {
+            p.facingLeft = false;
+            say("Różowa Pantera", "Skromne stanowisko wędkarza — wysłużona drewniana skrzynka i niski stołek na mrozie.");
+          } else if (act === "plotek") {
+            p.facingLeft = true;
+            say("Różowa Pantera", "Połamany drewniany płotek zasypany śniegiem. Syberyjskie wichury potrafią tu nieźle dąć!");
+          } else if (act === "trzciny") {
+            p.facingLeft = true;
+            say("Różowa Pantera", "Oszronione trzciny szeleszczą cicho na wietrze znad zamarzniętego Bajkału.");
+          } else if (act === "wieza_klif") {
+            p.facingLeft = false;
+            br.pointTowerTimer = 2.6;
+            spawnSparks(915, 130, 18, "#fde047", 85);
+            say("Różowa Pantera", "Tam czeka odpowiedź, o której mówiła Babcia... Czas znaleźć drogę na górę!");
+          } else if (act === "exit_wieza") {
+            travelViaBlackHole("bajkal");
+            return;
+          }
+        }
+      }
+
+      // SCENA 6: TAJEMNICZA WIEŻA NAD BAJKAŁEM
       if (sc === "bajkal") {
         const bk = gameState.bajkal;
         if (!isLocked && dist <= 5 && bk.pendingAction) {
@@ -6126,7 +6868,7 @@
           bk.pendingAction = null;
 
           if (act === "exit_left") {
-            travelViaBlackHole("krater");
+            travelViaBlackHole("brzeg");
             return;
           } else if (act === "train_signpost") {
             p.facingLeft = true;
@@ -8115,6 +8857,56 @@
         }
 
         drawExitArrow(75, 372, "left", "3. Krater");
+      } else if (sc === "brzeg") {
+        const br = gameState.brzeg;
+        drawCoverImage(ASSETS.bg_bajkal_brzeg);
+
+        // 1. Łagodnie przesuwające się pasma mgły ponad dalekim lasem i górami Bajkału
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const mx = ((t * (8 + i * 3) + i * 340) % (WORLD_W + 320)) - 160;
+          const my = 258 + i * 24 + Math.sin(t * 0.45 + i * 1.7) * 9;
+          const mw = 175 + i * 32;
+          const mGrad = ctx.createRadialGradient(mx, my, 12, mx, my, mw);
+          mGrad.addColorStop(0, "rgba(241, 245, 249, 0.28)");
+          mGrad.addColorStop(0.6, "rgba(226, 232, 240, 0.12)");
+          mGrad.addColorStop(1, "rgba(226, 232, 240, 0)");
+          ctx.fillStyle = mGrad;
+          ctx.beginPath();
+          ctx.ellipse(mx, my, mw, 26 + i * 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. Delikatne, ciągłe falowanie i kręgi na ciemnej wodzie w przerębli (wzmacniane przy interakcji!)
+        const ripBoost = br.ripplePulse || 0;
+        for (let k = 0; k < 3; k++) {
+          const cyc = (t * (0.42 + ripBoost * 0.35) + k * 0.33) % 1;
+          const rx = 14 + cyc * (54 + ripBoost * 24);
+          const ry = 4.5 + cyc * (16 + ripBoost * 8);
+          const cxR = k === 0 ? 876 : 825;
+          const cyR = k === 0 ? 504 : 499;
+          ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - cyc) * (0.28 + ripBoost * 0.38)})`;
+          ctx.lineWidth = 1.6 + ripBoost * 1.1;
+          ctx.beginPath();
+          ctx.ellipse(cxR, cyR, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 3. Subtelna ciepła poświata z okien Wieży na prawym klifie
+        const twGlow = 0.16 + Math.sin(t * 2.8) * 0.04;
+        const twG = ctx.createRadialGradient(914, 134, 4, 914, 134, 42);
+        twG.addColorStop(0, `rgba(253, 224, 71, ${twGlow})`);
+        twG.addColorStop(1, "rgba(253, 224, 71, 0)");
+        ctx.fillStyle = twG;
+        ctx.beginPath();
+        ctx.arc(914, 134, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 4. Obiekty za Panterą (z-sorting względem gameState.pantera.feetY!)
+        renderBrzegPropsLayer("behind", gameState.pantera.feetY);
+
+        drawExitArrow(WORLD_W - 75, 448, "right", "6. Wieża");
       } else if (sc === "bajkal") {
         drawCoverImage(ASSETS.bg_wieza_bajkal);
 
@@ -8154,13 +8946,84 @@
         }
         ctx.restore();
 
-        drawExitArrow(75, 372, "left", "3. Krater");
+        drawExitArrow(75, 372, "left", "5. Brzeg");
       }
 
       if (gameState.showHotspots) {
         const hs = getSceneHotspots(sc);
         for (const h of hs) {
           drawHotspotOutline(h.x, h.y, h.w, h.h, h.label);
+        }
+      }
+    }
+
+    function renderBrzegPropsLayer(layer, pantherFeetY) {
+      if (gameState.scene !== "brzeg") return;
+      const atlasImg = ASSETS.brzeg_props;
+      if (!atlasImg) return;
+      const br = gameState.brzeg;
+      const t = gameState.time;
+
+      // Lista wszystkich obiektów warstwowych (stałe: wędka, skrzynka, stołek + niepodniesione przedmioty)
+      const list = [
+        { key: "wedka",    isStatic: true,  zY: BRZEG_ATLAS.wedka.zY },
+        { key: "skrzynka", isStatic: true,  zY: BRZEG_ATLAS.skrzynka.zY },
+        { key: "stolek",   isStatic: true,  zY: BRZEG_ATLAS.stolek.zY }
+      ];
+      for (const it of BRZEG_ITEMS_DEF) {
+        if (!br.collected[it.id] && BRZEG_ATLAS[it.id]) {
+          list.push({ key: it.id, isStatic: false, zY: BRZEG_ATLAS[it.id].zY });
+        }
+      }
+
+      const filtered = list.filter(obj => layer === "behind" ? (obj.zY <= pantherFeetY) : (obj.zY > pantherFeetY));
+      filtered.sort((a, b) => a.zY - b.zY);
+
+      for (const obj of filtered) {
+        const sp = BRZEG_ATLAS[obj.key];
+        if (!sp) continue;
+
+        if (obj.key === "wedka") {
+          // Delikatne falowanie żyłki na wietrze + wyraźne sprężyste ugięcie wędki po kliknięciu!
+          const bend = br.rodBendTimer > 0 ? Math.sin(br.rodBendTimer * 16) * (br.rodBendTimer / 1.65) * 0.085 : Math.sin(t * 1.4) * 0.008;
+          ctx.save();
+          ctx.translate(963, 502);
+          ctx.rotate(bend);
+          ctx.drawImage(atlasImg, sp.sx, sp.sy, sp.sw, sp.sh, sp.dx - 963, sp.dy - 502, sp.sw, sp.sh);
+          ctx.restore();
+
+          // Żyłka wędki lekko kołysząca się na wietrze do tafli wody przerębli
+          const tipX = 888 + Math.sin(bend) * 95;
+          const tipY = 412 + Math.abs(bend) * 42;
+          const sway = Math.sin(t * 2.2) * 3.5 + (br.rodBendTimer > 0 ? Math.sin(br.rodBendTimer * 18) * 6 : 0);
+          ctx.save();
+          ctx.strokeStyle = "rgba(226, 232, 240, 0.72)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.quadraticCurveTo((tipX + 878) * 0.5 + sway, 462, 878, 504);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
+
+        // Standardowy laserowo wycięty sprite obiektu / przedmiotu
+        ctx.drawImage(atlasImg, sp.sx, sp.sy, sp.sw, sp.sh, sp.dx, sp.dy, sp.sw, sp.sh);
+
+        // Subtelne migotanie ciepłego płomienia wewnątrz lampionu (dopóki stoi na śniegu!)
+        if (obj.key === "lampion") {
+          ctx.save();
+          const flick = 0.28 + Math.sin(t * 8.5) * 0.08 + Math.cos(t * 14.2) * 0.04;
+          const lx = 272, ly = 668;
+          const lGrad = ctx.createRadialGradient(lx, ly, 3, lx, ly, 46);
+          lGrad.addColorStop(0, `rgba(254, 240, 138, ${flick * 1.35})`);
+          lGrad.addColorStop(0.5, `rgba(251, 146, 60, ${flick * 0.52})`);
+          lGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
+          ctx.fillStyle = lGrad;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 46, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
     }
@@ -8261,6 +9124,31 @@
       if (sc === "krater" && kr.pantherPoseRow >= 0 && kr.pantherPoseCol >= 0) {
         row = kr.pantherPoseRow;
         col = kr.pantherPoseCol;
+      } else if (sc === "brzeg") {
+        const br = gameState.brzeg;
+        if (br.introStage === "fade_walk") {
+          row = 1;
+          col = Math.floor(p.walkCycle) % 4;
+        } else if (br.introStage === "shiver_look") {
+          if (br.introTimer < 1.35) {
+            row = 0;
+            col = Math.floor(br.introTimer * 4) % 2 === 0 ? 1 : 2; // Ogrzewanie dłoni i drżenie z zimna
+          } else {
+            row = 2; col = 1; // Spogląda i wskazuje w górę na wieżę na prawym klifie
+          }
+        } else if (br.pickupAnim.active) {
+          row = 2;
+          col = br.pickupAnim.timer < 0.45 ? 0 : 3; // Schylenie i sięgnięcie łapą po przedmiot
+        } else if (br.pointTowerTimer > 0) {
+          row = 2; col = 1; // Wskazywanie ręką na Wieżę na klifie
+        } else if (br.lookHoleTimer > 0) {
+          row = 0; col = 2; // Zaglądanie w ciemną przeręblę
+        } else if (isMoving) {
+          row = 1;
+          col = Math.floor(p.walkCycle * (br.onIce ? 0.78 : 1.0)) % 4;
+        } else {
+          row = 0; col = 0;
+        }
       } else if (isMoving) {
         row = 1;
         col = Math.floor(p.walkCycle) % 4;
@@ -8273,12 +9161,19 @@
         kr.digStage === "walk_to_babcia" ||
         (kr.digStage === "circle_gather" && kr.digTimer < 1.35)
       ));
-      let walkBobY = (isMoving || isKraterWalking)
-        ? -Math.abs(Math.sin(p.walkCycle * 1.15)) * 4.2 * depthFactor
+      const isBrzegWalking = (sc === "brzeg" && gameState.brzeg.introStage === "fade_walk");
+      const bobAmp = (sc === "brzeg" && gameState.brzeg.onIce) ? 2.4 : 4.2;
+      let walkBobY = (isMoving || isKraterWalking || isBrzegWalking)
+        ? -Math.abs(Math.sin(p.walkCycle * 1.15)) * bobAmp * depthFactor
         : 0;
       let scaleX = 1.0;
       let scaleY = 1.0;
 
+      if (sc === "brzeg" && gameState.brzeg.pickupAnim.active) {
+        const pu = Math.sin(Math.min(1, gameState.brzeg.pickupAnim.timer / 0.68) * Math.PI);
+        scaleX *= 1.0 + pu * 0.08;
+        scaleY *= 1.0 - pu * 0.14;
+      }
       if (sc === "krater" && kr.catchBounce > 0.01) {
         const b = Math.sin(kr.catchBounce * Math.PI * 2.0) * kr.catchBounce * 0.13;
         scaleX = 1.0 + b;
@@ -8315,6 +9210,56 @@
         scaleX,
         scaleY
       });
+
+      // Zimowy czerwono-złoty szalik z animacji pociągu falujący delikatnie na bajkalskim wietrze (scena 'brzeg')
+      if (sc === "brzeg") {
+        const t = gameState.time;
+        const neckX = drawX + (p.facingLeft ? 4 : -4) * depthFactor + p.lean * 28 * depthFactor;
+        const neckY = p.feetY + walkBobY - 166 * depthFactor * scaleY;
+        const windDir = -1; // Wiatr znad otwartego Bajkału lekko rozwiewa szalik w lewo
+        const w1 = Math.sin(t * 4.4) * 5.5 * depthFactor;
+        const w2 = Math.cos(t * 3.6 + 0.9) * 7.5 * depthFactor;
+        ctx.save();
+        ctx.translate(neckX, neckY);
+        // Rozwiana końcówka szalika
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 11.5 * depthFactor;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(windDir * 24 * depthFactor, 5 * depthFactor + w1, windDir * 48 * depthFactor, 2 * depthFactor + w2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 8.2 * depthFactor;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(windDir * 24 * depthFactor, 5 * depthFactor + w1, windDir * 48 * depthFactor, 2 * depthFactor + w2);
+        ctx.stroke();
+
+        // Złote paski na szaliku (spójne ze sceną z pociągu!)
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 7.8 * depthFactor;
+        ctx.setLineDash([5 * depthFactor, 8 * depthFactor]);
+        ctx.beginPath();
+        ctx.moveTo(windDir * 6 * depthFactor, 1 * depthFactor);
+        ctx.quadraticCurveTo(windDir * 24 * depthFactor, 5 * depthFactor + w1, windDir * 46 * depthFactor, 2 * depthFactor + w2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Owiniecie szalika wokół szyi
+        ctx.fillStyle = "#dc2626";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.0 * depthFactor;
+        ctx.beginPath();
+        ctx.roundRect(-16 * depthFactor, -6 * depthFactor, 32 * depthFactor, 12 * depthFactor, 6 * depthFactor);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-7 * depthFactor, -5 * depthFactor, 4.5 * depthFactor, 10 * depthFactor);
+        ctx.fillRect(3.5 * depthFactor, -5 * depthFactor, 4.5 * depthFactor, 10 * depthFactor);
+        ctx.restore();
+      }
 
       // Nakładki 2D dla ETAPU 2–5 w 3. Kraterze (dłoń Babci, magiczny Paznokietek, szok déjà vu, salut!)
       if (sc === "krater") {
@@ -8918,8 +9863,40 @@
           ctx.arc(Math.cos(a) * dr, Math.sin(a) * dr, 2.1, 0, Math.PI * 2);
           ctx.fill();
         }
+      } else if (BRZEG_ATLAS[item.id] && ASSETS.brzeg_props) {
+        // Prawdziwe wycięte sprite'y 8 przedmiotów ze sceny „Zimowy brzeg jeziora Bajkał”!
+        const sp = BRZEG_ATLAS[item.id];
+        const sway = Math.sin(t * 2.1 + sp.sx * 0.05) * 0.11;
+        ctx.rotate(sway);
+
+        // Ciepły złoty blask ikony lampionu (oraz otwartej butelki z wiadomością!)
+        if (item.id === "lampion") {
+          const glowA = 0.42 + Math.sin(t * 6.5) * 0.14;
+          const lg = ctx.createRadialGradient(0, 2, 4, 0, 2, 34);
+          lg.addColorStop(0, `rgba(254, 240, 138, ${glowA * 1.25})`);
+          lg.addColorStop(0.55, `rgba(251, 146, 60, ${glowA * 0.55})`);
+          lg.addColorStop(1, "rgba(251, 146, 60, 0)");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(0, 2, 34, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (item.id === "butelka" && gameState.brzeg.bottleOpened) {
+          const bg = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+          bg.addColorStop(0, "rgba(253, 224, 71, 0.45)");
+          bg.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(0, 0, 30, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const maxDim = 54;
+        const scItem = Math.min(maxDim / sp.sw, maxDim / sp.sh);
+        const dw = sp.sw * scItem;
+        const dh = sp.sh * scItem;
+        ctx.drawImage(ASSETS.brzeg_props, sp.sx, sp.sy, sp.sw, sp.sh, -dw / 2, -dh / 2, dw, dh);
       } else {
-        // Fallback dla ewentualnych innych przedmiotów (np. kaczuszka, termos)
+        // Fallback dla ewentualnych innych przedmiotów (np. kaczuszka)
         ctx.rotate(Math.sin(t * 2.2) * 0.1);
         ctx.font = "40px sans-serif";
         ctx.textAlign = "center";
@@ -9313,10 +10290,14 @@
 
       const focusedItem = gameState.inventory.find(it => it.id === bi.focusedId) || gameState.inventory[0];
 
-      // 4. Przycisk "Użyj" → dla Czarnej dziury od razu otwiera portal podróży, dla reszty aktywuje przedmiot
+      // 4. Przycisk "Użyj" → Czarna dziura otwiera portal, Butelka z wiadomością otwiera pergaminowy zwitek!
       if (focusedItem && inBox(x, y, layout.useBtn.x, layout.useBtn.y, layout.useBtn.w, layout.useBtn.h)) {
         if (focusedItem.id === "black_hole") {
           openBlackHoleMenu();
+          return;
+        }
+        if (focusedItem.id === "butelka") {
+          openBottleMessage(gameState.selectedItem === "babcia_nail");
           return;
         }
         if (gameState.selectedItem === focusedItem.id) {
@@ -9329,18 +10310,30 @@
         return;
       }
 
-      // 5. Przycisk "Obejrzyj" → komentarz Pantery w panelu dialogowym
+      // 5. Przycisk "Obejrzyj" → komentarz Pantery w panelu dialogowym (a dla otwartej butelki otwiera zwitek)
       if (focusedItem && inBox(x, y, layout.lookBtn.x, layout.lookBtn.y, layout.lookBtn.w, layout.lookBtn.h)) {
+        if (focusedItem.id === "butelka" && gameState.brzeg.bottleOpened) {
+          openBottleMessage(false);
+          return;
+        }
         say("Różowa Pantera", `${focusedItem.icon} ${focusedItem.name}: ${focusedItem.desc}`);
         return;
       }
 
-      // 6. Kliknięcie w przedmiot na pierścieniu → podświetlenie i wyświetlenie opisu
+      // 6. Kliknięcie w przedmiot na pierścieniu → podświetlenie (lub połączenie Paznokietka Babci z Butelką!)
       const t = gameState.time;
       for (const node of layout.itemNodes) {
         const ix = node.x + Math.sin(t * 1.15 + node.idx * 1.9) * 5;
         const iy = node.y + Math.cos(t * 1.45 + node.idx * 1.3) * 7;
         if (Math.hypot(x - ix, y - iy) <= node.orbR + 8) {
+          if (
+            (node.item.id === "butelka" && (gameState.selectedItem === "babcia_nail" || bi.focusedId === "babcia_nail")) ||
+            (node.item.id === "babcia_nail" && bi.focusedId === "butelka")
+          ) {
+            clearSelectedItem();
+            openBottleMessage(true);
+            return;
+          }
           bi.focusedId = node.item.id;
           return;
         }
@@ -9356,7 +10349,8 @@
       { key: "jakuck", icon: "❄️", label: "2. Jakuck",     sub: "Rynek" },
       { key: "krater", icon: "☄️", label: "3. Krater",     sub: "Meteoryt" },
       { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" },
-      { key: "bajkal", icon: "🏰", label: "5. Bajkał",     sub: "Wieża" }
+      { key: "brzeg",  icon: "🧊", label: "5. Brzeg",      sub: "Bajkał" },
+      { key: "bajkal", icon: "🏰", label: "6. Wieża",      sub: "Klif" }
     ];
 
     function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
@@ -9547,12 +10541,13 @@
       const closeBtn = { x: cx + 210, y: cy - 208, r: 23 };
       const closePill = { x: cx - 96, y: cy + 196, w: 192, h: 38 };
 
-      const btnW = 198;
-      const btnH = 54;
-      const gapX = 18;
-      const rowY1 = cy - 118;
-      const rowY2 = cy - 42;
-      const rowY3 = cy + 34;
+      const btnW = 194;
+      const btnH = 48;
+      const gapX = 16;
+      const rowY1 = cy - 134;
+      const rowY2 = cy - 76;
+      const rowY3 = cy - 18;
+      const rowY4 = cy + 40;
 
       const destButtons = [
         { ...BLACK_HOLE_DESTINATIONS[0], x: cx - btnW - gapX / 2, y: rowY1, w: btnW, h: btnH },
@@ -9560,7 +10555,8 @@
         { ...BLACK_HOLE_DESTINATIONS[2], x: cx - btnW - gapX / 2, y: rowY2, w: btnW, h: btnH },
         { ...BLACK_HOLE_DESTINATIONS[3], x: cx + gapX / 2,        y: rowY2, w: btnW, h: btnH },
         { ...BLACK_HOLE_DESTINATIONS[4], x: cx - btnW - gapX / 2, y: rowY3, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[5], x: cx + gapX / 2,        y: rowY3, w: btnW, h: btnH }
+        { ...BLACK_HOLE_DESTINATIONS[5], x: cx + gapX / 2,        y: rowY3, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[6], x: cx - btnW / 2,        y: rowY4, w: btnW, h: btnH }
       ];
 
       return { cx, cy, r, ease, closeBtn, closePill, destButtons };
@@ -11455,11 +12451,22 @@
       renderSceneBackgroundAndProps();
       drawGroundBlackHolePortal();
       renderPanther();
+      if (gameState.scene === "brzeg") {
+        renderBrzegPropsLayer("front", gameState.pantera.feetY);
+      }
       renderWorldEffects();
       ctx.restore();
 
       // Warstwa UI ekranu (dymki, banery celu, ekwipunek, celownik)
       renderOverlayEffects();
+
+      // Płynne rozjaśnienie (fade-in) przy wejściu na zimowy brzeg Bajkału po cutscence z pociągiem
+      if (gameState.scene === "brzeg" && gameState.brzeg.fadeAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(2, 6, 23, ${Math.min(1, gameState.brzeg.fadeAlpha)})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
 
       ctx.restore();
     }
@@ -11747,6 +12754,66 @@
           p.targetX = Math.max(150, Math.min(1120, x));
           p.targetFeetY = Math.max(545, Math.min(675, y));
         }
+      } else if (sc === "brzeg") {
+        const br = gameState.brzeg;
+        // 1. Sprawdź 8 przedmiotów do zebrania (pierwszeństwo przed skrzynką i tłem!)
+        for (const it of BRZEG_ITEMS_DEF) {
+          if (!br.collected[it.id] && inBox(x, y, it.box.x, it.box.y, it.box.w, it.box.h)) {
+            p.targetX = it.walkX;
+            p.targetFeetY = it.walkY;
+            br.pendingAction = `item_${it.id}`;
+            return;
+          }
+        }
+        // 2. Wyjście na prawym brzegu ku Wieży na klifie (6. Wieża)
+        if (inBox(x, y, WORLD_W - 150, 382, 130, 135)) {
+          p.targetX = 1042; p.targetFeetY = 535;
+          br.pendingAction = "exit_wieza";
+          return;
+        }
+        // 3. Strefy środowiskowe i główny cel (Wieża na klifie)
+        if (inBox(x, y, 878, 405, 94, 102)) {
+          p.targetX = 934; p.targetFeetY = 530;
+          br.pendingAction = "wedka";
+          return;
+        }
+        if (inBox(x, y, 720, 462, 204, 74)) {
+          p.targetX = 752; p.targetFeetY = 558;
+          br.pendingAction = "przerembla";
+          return;
+        }
+        if (inBox(x, y, 968, 462, 78, 58)) {
+          p.targetX = 954; p.targetFeetY = 534;
+          br.pendingAction = "skrzynka";
+          return;
+        }
+        if (inBox(x, y, 914, 508, 58, 46)) {
+          p.targetX = 900; p.targetFeetY = 562;
+          br.pendingAction = "stolek";
+          return;
+        }
+        if (inBox(x, y, 118, 492, 304, 168)) {
+          p.targetX = 342; p.targetFeetY = 678;
+          br.pendingAction = "plotek";
+          return;
+        }
+        if (inBox(x, y, 0, 486, 120, 215)) {
+          p.targetX = 304; p.targetFeetY = 688;
+          br.pendingAction = "trzciny";
+          return;
+        }
+        if (inBox(x, y, 868, 52, 105, 192)) {
+          // Pantera zatrzymuje się, patrzy w górę i wskazuje ręką na Wieżę na prawym klifie!
+          p.targetX = p.x;
+          p.targetFeetY = p.feetY;
+          br.pendingAction = "wieza_klif";
+          return;
+        }
+        // 4. Swobodne chodzenie po dostępnej siatce (dolny brzeg + tafla lodu z blokadą przerębli i skał)
+        br.pendingAction = null;
+        const safePt = clampBrzegWalkPoint(x, y);
+        p.targetX = safePt.x;
+        p.targetFeetY = safePt.y;
       } else if (sc === "bajkal") {
         const bk = gameState.bajkal;
         if (inBox(x, y, 20, 315, 120, 135)) {
@@ -11835,7 +12902,9 @@
 
     window.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
+        if (gameState.brzeg && gameState.brzeg.bottleNoteOpen) {
+          closeBottleNoteModal();
+        } else if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
           skipBaikalTrainCutscene();
         } else if (isBlackHoleMenuActive()) {
           closeBlackHoleMenu();
