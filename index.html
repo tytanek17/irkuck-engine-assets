@@ -404,7 +404,7 @@
     const CHAR_ANIM_SPEED = 0.4;
 
     function getAssetUrls(filename) {
-      const bust = "v=20261224f";
+      const bust = "v=20261225b";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -413,7 +413,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261224f";
+      const bust = "v=20261225b";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -425,6 +425,7 @@
       bg_salon:       { file: "1797838926802.jpg", isSprite: false, label: "Tło: Pokój Pantery" },
       salon_armchair: { file: "salon_armchair.png", isSprite: false, label: "Mebel: Zielony fotel (z-sort)" },
       pantera_dom:    { file: "pantera_dom_clean.png", cols: 4, rows: 3, isSprite: true, rawGrid: true, label: "Różowa Pantera (w domu, bez ubrań)" },
+      pantera_read:   { file: "pantera_read_clean.png", cols: 4, rows: 1, isSprite: true, rawGrid: true, label: "Różowa Pantera (czytanie gazety)" },
       pantera:        {
         file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
         fixedCells: [
@@ -7634,6 +7635,8 @@
       const dh = cell.sh * scaleY;
 
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.translate(x, y);
       if (opts.rotation) ctx.rotate(opts.rotation);
       if (opts.lean) ctx.transform(1, 0, opts.lean, 1, 0, 0);
@@ -9486,305 +9489,181 @@
       drawFoldedNewspaperProp(986, 540, -0.16, 1.0);
     }
 
-    function drawPantherSeatedReadingNewspaper(progress, t, surpriseLevel) {
-      // Płynna interpolacja siadania / wstawania na siedzisku zielonego fotela (bez lewitowania i bez wchodzenia w oparcie!)
-      const ease = progress * progress * (3 - 2 * progress);
-      const seatX = 824;
-      const seatY = 564 + (1 - ease) * 34; // płynne zejście w stronę podłogi podczas siadania/wstawania
-      const surp = Math.max(0, Math.min(1, surpriseLevel || 0));
-      const readScan = surp > 0.05 ? 0 : Math.sin(t * 2.2) * 4.5;
-      const paperSway = surp > 0.05 ? Math.sin(t * 14) * 0.025 * (1 - Math.min(1, gameState.salon.newsTimer * 0.6)) : Math.sin(t * 2.8) * 0.032;
-      const breatheY = Math.sin(t * 2.4) * 1.4 - surp * 9.5;
-
+    function drawOpenNewspaperProp(x, y, rot, scale, surp) {
       ctx.save();
-      ctx.translate(seatX, seatY);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
 
-      const lineCol = "#331626";
-      const pinkMain = "#f48fb1";
-      const pinkShade = "#e86f99";
-      const pinkBelly = "#fce4ec";
-
-      // 1. Miękki cień Pantery na zielonym siedzisku i pod stopami na dywanie
-      ctx.fillStyle = "rgba(18, 28, 16, 0.28)";
+      // Miękki cień pod rozłożoną gazetą
+      ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
       ctx.beginPath();
-      ctx.ellipse(-2, 16, 36, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(15, 23, 42, 0.26)";
-      ctx.beginPath();
-      ctx.ellipse(-26, 98, 36, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(2, 34, 34, 7, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Długi różowy ogon spływający swobodnie po lewej stronie siedziska
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 10.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-14, 10);
-      ctx.bezierCurveTo(-56, 20, -68, 58, -86, 66);
-      ctx.stroke();
-      ctx.strokeStyle = pinkMain;
-      ctx.lineWidth = 6.5;
-      ctx.beginPath();
-      ctx.moveTo(-14, 10);
-      ctx.bezierCurveTo(-56, 20, -68, 58, -86, 66);
-      ctx.stroke();
-
-      // 3. Uda i nogi ugięte naturalnie na siedzisku (stopy oparte przed fotelem nad dywanem!)
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      // Tylna noga (prawa)
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 15.5;
-      ctx.beginPath();
-      ctx.moveTo(4, 10);
-      ctx.quadraticCurveTo(-8, 28, -14, 52);
-      ctx.lineTo(-10, 88);
-      ctx.stroke();
-      ctx.strokeStyle = pinkShade;
-      ctx.lineWidth = 11;
-      ctx.beginPath();
-      ctx.moveTo(4, 10);
-      ctx.quadraticCurveTo(-8, 28, -14, 52);
-      ctx.lineTo(-10, 88);
-      ctx.stroke();
-
-      // Przednia noga (lewa)
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 16;
-      ctx.beginPath();
-      ctx.moveTo(-10, 12);
-      ctx.quadraticCurveTo(-28, 26, -34, 50);
-      ctx.lineTo(-36, 90);
-      ctx.stroke();
-      ctx.strokeStyle = pinkMain;
-      ctx.lineWidth = 11.5;
-      ctx.beginPath();
-      ctx.moveTo(-10, 12);
-      ctx.quadraticCurveTo(-28, 26, -34, 50);
-      ctx.lineTo(-36, 90);
-      ctx.stroke();
-
-      // Stopy Pantery spokojnie spoczywające przed fotelem
-      for (const [fx, fy] of [[-12, 92], [-42, 94]]) {
-        ctx.fillStyle = pinkMain;
-        ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.ellipse(fx, fy, 17, 6.8, -0.06, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // 4. Smukły różowy tułów Pantery (bez ubrań!) z jasnym brzuszkiem
-      ctx.save();
-      ctx.translate(0, breatheY);
-      ctx.rotate(surp * 0.05 - 0.04);
-
-      ctx.fillStyle = pinkMain;
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-16, 14);
-      ctx.bezierCurveTo(-22, -22, -16, -66, -6, -84);
-      ctx.quadraticCurveTo(6, -88, 16, -80);
-      ctx.bezierCurveTo(22, -48, 22, -12, 16, 14);
-      ctx.quadraticCurveTo(0, 22, -16, 14);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Jasnoróżowy brzuszek
-      ctx.fillStyle = pinkBelly;
-      ctx.beginPath();
-      ctx.ellipse(-2, -32, 10.5, 34, -0.05, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 5. Głowa Pantery z żywą mimiką (przesuwanie wzroku podczas czytania + kreskówkowe zdziwienie!)
-      ctx.save();
-      ctx.translate(-2 + readScan * 0.45, -100 - surp * 5);
-      ctx.rotate((readScan * 0.015) - surp * 0.08);
-
-      // Uszy (unoszą się przy zdziwieniu!)
-      const earLift = surp * 5.5;
-      for (const [ex, ey, er] of [[-16, -18 - earLift, -0.35], [14, -18 - earLift, 0.35]]) {
-        ctx.fillStyle = pinkMain;
-        ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.ellipse(ex, ey, 8.5, 10.5, er, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = pinkShade;
-        ctx.beginPath();
-        ctx.ellipse(ex, ey + 1, 4.2, 5.5, er, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Kształt głowy i pyszczka
-      ctx.fillStyle = pinkMain;
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(0, -4, 20, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Pyszczek zwrócony lekko w lewo ku gazecie
-      ctx.fillStyle = pinkBelly;
-      ctx.beginPath();
-      ctx.ellipse(-10, 4, 13, 8.5, -0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Różowy trójkątny nosek
-      ctx.fillStyle = "#ec4899";
-      ctx.beginPath();
-      ctx.moveTo(-20, 0);
-      ctx.lineTo(-11, -3);
-      ctx.lineTo(-14, 5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Żółte oczy Pantery (przy czytaniu przymrużone i skanujące tekst; przy zdziwieniu szeroko otwarte!)
-      const eyeH = 6.2 + surp * 4.6;
-      const eyeW = 5.4 + surp * 2.0;
-      const pupilShiftX = surp > 0.1 ? -1.0 : (-1.6 + Math.sin(t * 2.2) * 2.2);
-      const pupilShiftY = surp > 0.1 ? 0.5 : 2.2;
-      for (const ex of [-9, 4]) {
-        ctx.fillStyle = "#fde047";
-        ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        ctx.ellipse(ex, -7, eyeW, eyeH, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Powieka tylko w trakcie spokojnego czytania (znika przy pełnym zdziwieniu!)
-        if (surp < 0.35) {
-          ctx.fillStyle = pinkShade;
-          ctx.beginPath();
-          ctx.ellipse(ex, -10.5, eyeW + 0.5, 3.6 * (1 - surp * 2.5), 0, Math.PI, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-
-        // Źrenica
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.arc(ex + pupilShiftX, -7 + pupilShiftY, surp > 0.2 ? 1.8 : 2.2, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Uniesione brwi
-        ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(ex - 5, -14 - surp * 7);
-        ctx.quadraticCurveTo(ex, -17 - surp * 10, ex + 5, -14 - surp * 7);
-        ctx.stroke();
-      }
-
-      // Otwarta z zaskoczenia buzia lub spokojny uśmiech
-      if (surp > 0.25) {
-        ctx.fillStyle = "#9f1239";
-        ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(-11, 10, 4.2 * surp, 5.2 * surp, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Wąsiki Pantery
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-20, 4); ctx.lineTo(-31, 2);
-      ctx.moveTo(-19, 7); ctx.lineTo(-30, 8);
-      ctx.moveTo(-2, 5);  ctx.lineTo(10, 4);
-      ctx.restore();
-
-      // 6. Rozłożona oburącz poranna gazeta + łapy Pantery trzymające krawędzie
-      ctx.save();
-      ctx.translate(-26, -34 + surp * 10);
-      ctx.rotate(paperSway + surp * 0.14);
-
-      // Lewa i prawa strona rozłożonej gazety
-      ctx.fillStyle = "#f4ebd6";
-      ctx.strokeStyle = "#2b1d12";
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(-36, -24);
-      ctx.lineTo(-2, -19);
-      ctx.lineTo(-2, 26);
-      ctx.lineTo(-34, 21);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
+      // Prawa strona rozłożonej gazety (lekko zacieniona od wewnątrz zgięcia)
       ctx.fillStyle = "#e8dcc2";
+      ctx.strokeStyle = "#2b1d12";
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(-2, -19);
-      ctx.lineTo(32, -25);
-      ctx.lineTo(30, 20);
-      ctx.lineTo(-2, 26);
+      ctx.moveTo(-2, -23);
+      ctx.lineTo(35, -31);
+      ctx.lineTo(32, 22);
+      ctx.lineTo(-2, 28);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Nagłówek artykułu o meteorycie i ilustracja na tylnej/przedniej stronie
+      // Lewa strona rozłożonej gazety (jasny kremowy papier)
+      ctx.fillStyle = "#f6eedc";
+      ctx.beginPath();
+      ctx.moveTo(-38, -28);
+      ctx.lineTo(-2, -23);
+      ctx.lineTo(-2, 28);
+      ctx.lineTo(-35, 23);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Wyraźne zgięcie pośrodku gazety
+      ctx.strokeStyle = "rgba(43, 29, 18, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-2, -22);
+      ctx.lineTo(-2, 27);
+      ctx.stroke();
+
+      // Nagłówki i ilustracja sensacyjnego artykułu o meteorycie
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(-30, -17, 24, 4);
-      ctx.fillRect(3, -17, 23, 4);
+      ctx.fillRect(-32, -21, 25, 4.2);
+      ctx.fillRect(3, -21, 25, 4.2);
       ctx.fillStyle = "#b91c1c";
-      ctx.fillRect(-30, -10, 22, 3.2);
-      // Mini-ilustracja płonącego meteorytu na gazecie
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(4, -10, 20, 14);
+      ctx.fillRect(-32, -13, 23, 3.4);
+
+      // Mini-zdjęcie płonącego meteorytu na pierwszej stronie
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(4, -13, 23, 16);
       ctx.fillStyle = "#f97316";
       ctx.beginPath();
-      ctx.arc(14, -3, 4.5, 0, Math.PI * 2);
+      ctx.arc(15.5, -5, 5.2, 0, Math.PI * 2);
       ctx.fill();
-      // Wiersze tekstu
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(15.5, -5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wiersze druku gazetowego
       ctx.fillStyle = "#64748b";
-      for (let ly = -3; ly <= 14; ly += 5) {
-        ctx.fillRect(-30, ly, 23, 2);
+      for (let ly = -5; ly <= 16; ly += 5) {
+        ctx.fillRect(-32, ly, 24, 2.2);
       }
-      for (let ly = 8; ly <= 14; ly += 5) {
-        ctx.fillRect(4, ly, 20, 2);
+      for (let ly = 7; ly <= 16; ly += 5) {
+        ctx.fillRect(4, ly, 22, 2.2);
       }
 
-      // Różowe dłonie Pantery obejmujące boki gazety
-      ctx.fillStyle = pinkMain;
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.ellipse(-34, 4, 6.5, 8.5, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(30, 3, 6.5, 8.5, -0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      // Delikatne kreskówkowe drgnięcie papieru przy zdziwieniu
+      if (surp > 0.15) {
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-43, -22); ctx.lineTo(-49, -27);
+        ctx.moveTo(-44, -10); ctx.lineTo(-51, -11);
+        ctx.moveTo(40, -25);  ctx.lineTo(46, -30);
+        ctx.stroke();
+      }
       ctx.restore();
+    }
 
-      // Ramiona łączące tułów z trzymaną gazetą
-      ctx.strokeStyle = lineCol;
-      ctx.lineWidth = 11.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(10, -68);
-      ctx.quadraticCurveTo(22, -46, 4, -30 + surp * 10);
-      ctx.stroke();
-      ctx.strokeStyle = pinkMain;
-      ctx.lineWidth = 7.5;
-      ctx.beginPath();
-      ctx.moveTo(10, -68);
-      ctx.quadraticCurveTo(22, -46, 4, -30 + surp * 10);
-      ctx.stroke();
+    function drawPantherSeatedReadingNewspaper(progress, t, surpriseLevel) {
+      // Płynna interpolacja siadania / wstawania z UŻYCIEM DOKŁADNIE TEGO SAMEGO WIZERUNKU I SPRITE'A PANTERY (pantera_read / pantera_dom)!
+      const ease = progress * progress * (3 - 2 * progress);
+      const surp = Math.max(0, Math.min(1, surpriseLevel || 0));
 
-      ctx.restore(); // koniec tułowia
-      ctx.restore(); // koniec siedziska
+      // Płynne przejście od punktu stania przed fotelem (820, 678) do wygodnego siedzenia na siedzisku (814, 662)
+      const drawX = 820 + (814 - 820) * ease;
+      const drawFeetY = 678 + (662 - 678) * ease;
+      const depthFactor = getDepthFactor("salon", drawFeetY);
+      const pantherHeight = 278 * depthFactor;
+      const domFeetPadY = 9 * depthFactor;
+
+      // Wybór klatki z wysokiej jakości arkusza pantera_read (100% ten sam model, kolor i kontur co pantera_dom!)
+      // col 0: spokojne czytanie (góra strony), col 1: czytanie wzrokiem niżej, col 2: zdziwienie (szerokie oczy + otwarta buzia), col 3: trzymanie gazety przy siadaniu/wstawaniu
+      const hasReadSheet = !!(ASSETS.pantera_read && ASSETS.pantera_read.cells);
+      const spriteKey = hasReadSheet ? "pantera_read" : ((ASSETS.pantera_dom && ASSETS.pantera_dom.cells) ? "pantera_dom" : "pantera");
+      let col = 0;
+      let row = 0;
+      if (hasReadSheet) {
+        if (surp > 0.12) {
+          col = 2; // Prawdziwa zdziwiona mina (szeroko otwarte żółte oczy i zaskoczona buzia z oryginalnego sprite'a!)
+        } else if (progress < 0.72) {
+          col = 3; // Płynne siadanie / wstawanie z gazetą
+        } else {
+          col = Math.floor(t * 1.15) % 2; // Spokojne przesuwanie wzroku wzdłuż artykułu
+        }
+      } else {
+        row = 2;
+        col = surp > 0.12 ? 3 : 0;
+      }
+
+      // Naturalne, subtelne kołysanie oddechu i delikatne odchylenie w miękkie oparcie fotela (+0.11 rad)
+      // Przy zdziwieniu Pantera lekko prostuje się do przodu i unosi o parę pikseli!
+      const breatheY = Math.sin(t * 2.2) * 1.1 * ease - surp * 4.5 * depthFactor;
+      const reclineRot = (0.11 * ease) - (surp * 0.075);
+      const scX = 1.0 - surp * 0.015;
+      const scY = 1.0 + Math.sin(t * 2.2) * 0.006 * ease + surp * 0.024;
+
+      // 1. Miękki cień pod stopami na dywanie oraz pod biodrami na zielonym siedzisku
+      drawGroundShadow(drawX - 10 * ease, drawFeetY, 48 * depthFactor, 0.30);
+      if (ease > 0.1) {
+        ctx.save();
+        ctx.fillStyle = `rgba(18, 28, 16, ${(0.24 * ease).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(drawX + 16, drawFeetY - 94 * depthFactor, 32 * depthFactor, 9 * depthFactor, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. Prawdziwy, wysokiej jakości sprite Różowej Pantery (identyczna twarz, odcień różu, kontur i gładki anti-aliasing!)
+      drawGroundedSpriteEx(spriteKey, col, row, drawX, drawFeetY + domFeetPadY + breatheY, pantherHeight, {
+        flipX: true,
+        rotation: reclineRot,
+        scaleX: scX,
+        scaleY: scY
+      });
+
+      // 3. Z-sorting z przednim prawym podłokietnikiem zielonego fotela — ogon Pantery chowa się naturalnie za podłokietnikiem, a obie nogi pozostają w 100% widoczne!
+      if (ease > 0.08 && ASSETS.salon_armchair) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.globalAlpha = Math.min(1, ease * 1.35);
+        ctx.beginPath();
+        ctx.moveTo(874, 492);
+        ctx.lineTo(944, 466);
+        ctx.lineTo(962, 494);
+        ctx.lineTo(958, 628);
+        ctx.lineTo(892, 650);
+        ctx.lineTo(880, 620);
+        ctx.lineTo(874, 536);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(ASSETS.salon_armchair, 704, 331);
+        ctx.restore();
+      }
+
+      // 4. Rozłożona poranna gazeta trzymana w wyciągniętych dłoniach Pantery (płynnie otwiera się przy siadaniu!)
+      const paperSway = surp > 0.08
+        ? Math.sin(t * 12) * 0.022 * Math.max(0, 1 - gameState.salon.newsTimer * 0.55)
+        : Math.sin(t * 2.4) * 0.026;
+      const paperScale = (0.48 + 0.52 * ease) * depthFactor;
+      const paperX = drawX - (72 + 16 * ease) * depthFactor + surp * 6 * depthFactor;
+      const paperY = drawFeetY - (136 + 10 * ease) * depthFactor + breatheY + surp * 9 * depthFactor;
+      const paperRot = -0.14 + paperSway + surp * 0.14;
+      drawOpenNewspaperProp(paperX, paperY, paperRot, paperScale, surp);
     }
 
     function renderSceneBackgroundAndProps() {
@@ -11090,8 +10969,8 @@
       }
 
       if (sc === "salon" && gameState.salon.newsSeqActive && gameState.salon.seatedProgress > 0.4 && (!who || who === "Różowa Pantera")) {
-        bx = 824;
-        by = 392;
+        bx = 820;
+        by = 374;
       }
 
       if (sc === "krater" && gameState.krater.digStage === "clown_stuffing") {
