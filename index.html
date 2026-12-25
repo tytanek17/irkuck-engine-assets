@@ -99,6 +99,7 @@
     .z-40 { z-index: 40; }
     .z-45 { z-index: 45; }
     .z-50 { z-index: 50; }
+    .z-60 { z-index: 60; }
   </style>
   <!-- Wczesna Czarna Skrzynka: łapie błędy już na etapie ładowania skryptu -->
   <script>
@@ -340,7 +341,7 @@
       </div>
 
       <!-- Nakładka wideo — Cutscenka z podróży pociągiem -->
-      <div id="cutsceneOverlay" class="hidden absolute inset-0 z-40 bg-black flex flex-col items-center justify-center">
+      <div id="cutsceneOverlay" class="hidden absolute inset-0 z-50 bg-black flex flex-col items-center justify-center">
         <video id="trainVideo" class="w-full h-full object-contain bg-black" playsinline preload="auto"></video>
 
         <div id="videoLoadingMsg" class="hidden absolute inset-0 flex items-center justify-center bg-black/75 text-sky-300 text-sm font-semibold pointer-events-none">
@@ -348,12 +349,12 @@
         </div>
 
         <!-- Pasek postępu odtwarzania cutscenki -->
-        <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-900/80 z-50 pointer-events-none">
+        <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-900/80 z-60 pointer-events-none">
           <div id="cutsceneProgressBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-[width] duration-150"></div>
         </div>
 
         <!-- Przyciski sterowania filmikiem -->
-        <div class="absolute bottom-3 right-3 z-50 flex items-center gap-2">
+        <div class="absolute bottom-3 right-3 z-60 flex items-center gap-2">
           <button id="btnToggleMute" onclick="toggleVideoMute()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold shadow-lg">
             🔊 Dźwięk
           </button>
@@ -2762,9 +2763,15 @@
     function getSceneHotspots(sc) {
       const list = [];
       if (sc === "salon") {
-        if (gameState.salon.packedBag) {
-          list.push({ id: "exit_train", x: 20, y: 325, w: 130, h: 135, label: "Wyjdź na dworzec", type: "exit", look: "Drzwi wyjściowe! Pociąg na Syberię zaraz odjeżdża!" });
-        }
+        list.push({
+          id: "exit_train",
+          x: 20, y: 325, w: 130, h: 135,
+          label: gameState.salon.packedBag ? "Wyjdź na dworzec" : "Drzwi wyjściowe",
+          type: "exit",
+          look: gameState.salon.packedBag
+            ? "Drzwi wyjściowe! Pociąg na Syberię zaraz odjeżdża!"
+            : "Drzwi na dworzec! Najpierw muszę zerknąć do gazety i spakować torbę na wyprawę."
+        });
         if (!gameState.salon.packedClothes || !gameState.salon.packedHatScarf) {
           list.push({ id: "salon_clothes", x: 585, y: 418, w: 138, h: 62, label: "Ubrania podróżne", type: "take", look: "Poskładany ciepły sweter, spodnie, skarpety, szalik i zimowa uszanka — gotowe do spakowania do torby!" });
         }
@@ -4022,6 +4029,15 @@
 
     function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback }) {
       stopGagSequence();
+      clearDialogChoices();
+      if (gameState.speech) gameState.speech.bubbleTimer = 0;
+      if (gameState.pdaOpen) togglePdaModal();
+      if (typeof closeBottleNoteModal === "function") closeBottleNoteModal();
+      if (window.__DEV_BOX__ && window.__DEV_BOX__.panelOpen) toggleDevPanel();
+      if (gameState.salon) {
+        gameState.salon.exitFadeActive = false;
+        gameState.salon.exitFadeAlpha = 0;
+      }
       closeBellyInventory(true);
       closeBlackHoleImmediate();
       MusicEngine.pauseForVideo();
@@ -5255,11 +5271,17 @@
         } else if (act === "armchair") {
           say("Różowa Pantera", "Mój ulubiony zielony fotel. Obiecuję, że wrócę tu z kosmiczną pamiątką!");
         } else if (act === "exit_train") {
-          gameState.salon.exitFadeActive = true;
-          gameState.salon.exitFadeAlpha = 0;
           p.facingLeft = true;
-          say("Różowa Pantera", "Torba w garści — wychodzę z pokoju i ruszam prosto na pociąg na Syberię!");
+          if (!gameState.salon.packedBag) {
+            say("Różowa Pantera", !gameState.salon.readNewspaper
+              ? "Chwileczkę! Zanim wyjdę z domu, zerknę do porannej gazety na stoliku i spakuję torbę na wyprawę!"
+              : "Zanim wyjdę na pociąg, muszę jeszcze spakować ciepłe ubrania i zimową kurtkę do torby!");
+            return;
+          }
+          gameState.salon.exitFadeActive = false;
+          gameState.salon.exitFadeAlpha = 0;
           updateGagBadgeUI();
+          playTrainCutscene();
           return;
         }
       }
@@ -14139,7 +14161,7 @@
       clearDialogChoices();
 
       if (sc === "salon") {
-        if (gameState.salon.packedBag && inBox(x, y, 20, 325, 130, 135)) {
+        if (inBox(x, y, 20, 325, 130, 135)) {
           setSalonWalkTarget(286, 632);
           gameState.salon.pendingAction = "exit_train";
           return;
