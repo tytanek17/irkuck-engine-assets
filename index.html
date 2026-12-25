@@ -1855,7 +1855,25 @@
         stepTimer: 0,
         onIce: false,
         iceSlipVx: 0,
-        iceSlipVy: 0
+        iceSlipVy: 0,
+        goldenFishCaught: false,
+        fishing: {
+          active: false,
+          step: "idle", // "grab_rod" | "wait_bite" | "tug_fight" | "fish_leap" | "amaze_dialogue" | "stash_and_restore"
+          timer: 0,
+          burstMask: 0,
+          rodInHand: false,
+          rodTension: 0,
+          fishVisible: false,
+          fishHeld: false,
+          fishX: 845,
+          fishY: 500,
+          fishRot: 0,
+          fishScale: 1,
+          fishGlow: 0,
+          amazeLevel: 0,
+          waterDrops: []
+        }
       },
 
       bajkal: {
@@ -2501,7 +2519,7 @@
       if (typeof isBlackHoleTeleporting === "function" && isBlackHoleTeleporting()) return true;
       if (gameState.scene === "salon" && (gameState.salon.packSeqActive || gameState.salon.newsSeqActive || gameState.salon.exitFadeActive)) return true;
       if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
-      if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || gameState.brzeg.bottleNoteOpen)) return true;
+      if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || (gameState.brzeg.fishing && gameState.brzeg.fishing.active) || gameState.brzeg.bottleNoteOpen)) return true;
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
         if (st === "inspect_mound" || st === "video_pull" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
@@ -3509,7 +3527,8 @@
           { done: gameState.krater.hasMeteorite, text: "Rozbij meteoryt z pomocą Mamuta i Klauna w 3. Kraterze!" },
           { done: gameState.krater.hasBabciaNail, text: "Porozmawiaj z Babcią i odbierz magiczny Paznokietek Babci" },
           { done: !!gameState.bajkal.talkedToCaretaker, text: gameState.krater.baikalRevealed ? "Wysiądź z pociągu na 5. Dworcu z wieżą i porozmawiaj z Gospodynią" : "Odkryj wskazówkę prowadzącą do kolejnej zagadki" },
-          { done: !!gameState.visitedScenes.brzeg, text: "Zejdź z Dworca nad zamarznięty brzeg jeziora Bajkał (6. Bajkał)" }
+          { done: !!gameState.visitedScenes.brzeg, text: "Zejdź z Dworca nad zamarznięty brzeg jeziora Bajkał (6. Bajkał)" },
+          { done: !!gameState.brzeg.goldenFishCaught, text: "Użyj wędki przy przerębli na Bajkale i wyłów Złotą Rybkę" }
         ];
         box.innerHTML = tasks.map(t => `
           <div class="flex items-center gap-2.5 bg-slate-900/80 border ${t.done ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-700 text-slate-200'} rounded-xl px-3 py-2">
@@ -4704,6 +4723,18 @@
         br.lookHoleTimer = 0;
         br.iceSlipVx = 0;
         br.iceSlipVy = 0;
+        if (br.fishing) {
+          br.fishing.active = false;
+          br.fishing.step = "idle";
+          br.fishing.timer = 0;
+          br.fishing.burstMask = 0;
+          br.fishing.rodInHand = false;
+          br.fishing.rodTension = 0;
+          br.fishing.fishVisible = false;
+          br.fishing.fishHeld = false;
+          br.fishing.amazeLevel = 0;
+          br.fishing.waterDrops = [];
+        }
         closeBottleNoteModal();
         ensurePostKraterInventory();
 
@@ -7199,8 +7230,225 @@
           }
         }
 
+        // 3B. PEŁNA SEKWENCJA ŁOWIENIA ZŁOTEJ RYBKI PRZY PRZERĘBLI (KLATKA PO KLATCE 2D)
+        if (br.fishing && br.fishing.active) {
+          const f = br.fishing;
+          f.timer += dt;
+
+          // Fizyka kropel wody z przerębli
+          for (let i = f.waterDrops.length - 1; i >= 0; i--) {
+            const d = f.waterDrops[i];
+            d.life += dt;
+            if (d.life >= d.maxLife) {
+              f.waterDrops.splice(i, 1);
+              continue;
+            }
+            d.x += d.vx * dt;
+            d.y += d.vy * dt;
+            d.vy += 420 * dt;
+          }
+
+          const spawnSplashDrops = (cx, cy, count, goldMix = false) => {
+            for (let i = 0; i < count; i++) {
+              const ang = -Math.PI * (0.18 + Math.random() * 0.64);
+              const spd = 85 + Math.random() * 145;
+              f.waterDrops.push({
+                x: cx + (Math.random() - 0.5) * 28,
+                y: cy + (Math.random() - 0.5) * 10,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 30,
+                r: 2.2 + Math.random() * 2.6,
+                gold: goldMix && Math.random() < 0.48,
+                life: 0,
+                maxLife: 0.45 + Math.random() * 0.35
+              });
+            }
+          };
+
+          if (f.step === "grab_rod") {
+            p.facingLeft = true;
+            p.lean = -0.08 * Math.sin(Math.min(1, f.timer / 0.85) * Math.PI);
+            if (!f.rodInHand && f.timer >= 0.42) {
+              f.rodInHand = true;
+              br.ripplePulse = 0.7;
+              spawnSparks(888, 418, 6, "#e0f2fe", 45);
+            }
+            if (f.timer >= 0.85) {
+              f.step = "wait_bite";
+              f.timer = 0;
+              f.burstMask = 0;
+              p.lean = 0;
+            }
+          } else if (f.step === "wait_bite") {
+            p.facingLeft = true;
+            f.rodTension = 0.10 + Math.sin(f.timer * 7) * 0.04;
+            if (f.timer >= 0.72 && !(f.burstMask & 1)) {
+              f.burstMask |= 1;
+              br.ripplePulse = 1.65;
+              gameState.cameraShake = 4;
+              BaikalShoreAudio.playWaterSplash();
+              spawnSplashDrops(846, 498, 16, false);
+              spawnFloatingText("SZARP!!", 846, 456, "#38bdf8", 28, 1.1);
+            }
+            if (f.timer >= 1.05) {
+              f.step = "tug_fight";
+              f.timer = 0;
+              f.burstMask = 0;
+              say("Różowa Pantera", "Ojej!! Ale szarpnęło!! Zapieram się na lodzie... co tam siedzi na haczyku?!");
+            }
+          } else if (f.step === "tug_fight") {
+            p.facingLeft = true;
+            // Pantera zapiera się na śliskim lodzie i odchyla mocno do tyłu z komicznym wysiłkiem!
+            const tugWave = Math.sin(f.timer * 10.5);
+            f.rodTension = 0.84 + tugWave * 0.16;
+            p.lean = 0.21 + tugWave * 0.055;
+            p.recoilX = 6 + tugWave * 4.5;
+            br.ripplePulse = Math.max(br.ripplePulse, 1.35);
+
+            // Rytmiczne bryzgi wody i obłoczki pary z wysiłku
+            if (f.timer >= 0.55 && !(f.burstMask & 1)) {
+              f.burstMask |= 1;
+              BaikalShoreAudio.playWaterSplash();
+              spawnSplashDrops(846, 498, 14, false);
+              spawnColdBreathPuff(p.x - 16 * df, p.feetY - 190 * df, -1);
+              spawnFloatingText("CIĄGNĘ!!", p.x + 8, p.feetY - 196 * df, "#fde047", 24, 1.0);
+            }
+            if (f.timer >= 1.35 && !(f.burstMask & 2)) {
+              f.burstMask |= 2;
+              gameState.cameraShake = 4.5;
+              BaikalShoreAudio.playWaterSplash();
+              spawnSplashDrops(846, 498, 18, true);
+              spawnColdBreathPuff(p.x - 16 * df, p.feetY - 190 * df, -1);
+              spawnFloatingText("ALE SILNA!!", 856, 446, "#38bdf8", 25, 1.0);
+            }
+            if (f.timer >= 2.05 && !(f.burstMask & 4)) {
+              f.burstMask |= 4;
+              gameState.cameraShake = 5.5;
+              spawnSplashDrops(846, 498, 16, true);
+            }
+            if (f.timer >= 2.45) {
+              f.step = "fish_leap";
+              f.timer = 0;
+              f.burstMask = 0;
+              gameState.speech.bubbleTimer = 0;
+              f.fishVisible = true;
+              f.fishHeld = false;
+              f.fishX = 846;
+              f.fishY = 500;
+              f.fishGlow = 1.0;
+              br.ripplePulse = 2.0;
+              gameState.cameraShake = 7;
+              BaikalShoreAudio.playWaterSplash();
+              spawnSplashDrops(846, 498, 28, true);
+              spawnSparks(846, 492, 24, "#fde047", 125);
+              spawnFloatingText("PLUSK!! ✨", 852, 430, "#fde047", 30, 1.35);
+            }
+          } else if (f.step === "fish_leap") {
+            p.facingLeft = true;
+            const u = Math.max(0, Math.min(1, f.timer / 1.25));
+            const ease = u * (2 - u);
+            // Wędka sprężyście prostuje się po wyskoku rybki
+            f.rodTension = Math.max(0.05, 0.72 * (1 - u) * Math.cos(u * Math.PI * 2.5));
+            p.lean = 0.18 * (1 - ease);
+            p.recoilX = 5 * (1 - ease);
+
+            // Wysoki, czytelny łuk Złotej Rybki z przerębli (846, 500) prosto w łapy Pantery!
+            const startX = 846, startY = 500;
+            const endX = p.x - 30 * df;
+            const endY = p.feetY - 118 * df;
+            f.fishX = startX + (endX - startX) * ease;
+            f.fishY = startY + (endY - startY) * ease - Math.sin(u * Math.PI) * 145;
+            f.fishRot = -0.95 + u * 1.15;
+            f.fishScale = 0.85 + Math.sin(u * Math.PI) * 0.30;
+            f.fishGlow = 0.85 + Math.sin(f.timer * 12) * 0.15;
+
+            if (Math.random() < 0.45) {
+              spawnSparks(f.fishX, f.fishY, 2, "#fde047", 35);
+            }
+
+            if (f.timer >= 1.25) {
+              f.step = "amaze_dialogue";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.fishHeld = true;
+              f.fishX = p.x - 28 * df;
+              f.fishY = p.feetY - 118 * df;
+              f.fishRot = 0;
+              f.fishScale = 1.05;
+              f.rodTension = 0;
+              p.lean = 0;
+              p.recoilX = 0;
+              BaikalShoreAudio.playPickup();
+              spawnSparks(f.fishX, f.fishY, 22, "#fde047", 90);
+              spawnFloatingText("ZŁOTA RYBKA!! ✨", f.fishX - 10, f.fishY - 46, "#fde047", 28, 1.6);
+
+              // Hook fabularny dla ewentualnej przyszłej kwestii Złotej Rybki
+              window.__BAIKAL_GOLDEN_FISH_HOOK__ = {
+                caughtAt: Date.now(),
+                fishLine: null,
+                scene: "brzeg"
+              };
+              try {
+                window.dispatchEvent(new CustomEvent("pinkpanther:golden_fish_caught", { detail: window.__BAIKAL_GOLDEN_FISH_HOOK__ }));
+              } catch (_) {}
+
+              say("Różowa Pantera", "Niesamowite! Złota rybka… w środku zimy na Bajkale! Czuję, że to coś naprawdę ważnego. Lepiej jej nie wypuszczać — jeszcze się przyda!");
+            }
+          } else if (f.step === "amaze_dialogue") {
+            p.facingLeft = true;
+            f.amazeLevel = Math.min(1, f.timer / 0.35);
+            f.fishHeld = true;
+            f.fishX = p.x - 28 * df;
+            f.fishY = p.feetY - 118 * df + Math.sin(f.timer * 4.2) * 3.5;
+            f.fishRot = Math.sin(f.timer * 3.2) * 0.08;
+            f.fishGlow = 0.8 + Math.sin(f.timer * 7) * 0.2;
+            if (f.timer >= 3.85) {
+              f.step = "stash_and_restore";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.amazeLevel = 0;
+            }
+          } else if (f.step === "stash_and_restore") {
+            p.facingLeft = true;
+            if (!(f.burstMask & 1)) {
+              f.burstMask |= 1;
+              f.fishVisible = false;
+              f.fishHeld = false;
+              br.goldenFishCaught = true;
+              BaikalShoreAudio.playPickup();
+              addItem(
+                "golden_fish",
+                "🐠",
+                "Złota Rybka",
+                "Lśniąca, magiczna Złota Rybka wyłowiona z przerębli Bajkału! Kluczowy przedmiot fabularny — z pewnością okaże się bezcenna w dalszej części wyprawy.",
+                f.fishX,
+                f.fishY
+              );
+              spawnSparks(p.x - 10 * df, p.feetY - 102 * df, 26, "#fde047", 110);
+              showBannerToast("Zdobyto: Złota Rybka", "Kluczowy przedmiot fabularny schowany do brzucha Pantery!", "🐠", "gold", 4.6);
+            }
+            if (f.rodInHand && f.timer >= 0.65) {
+              f.rodInHand = false; // Wędka wraca estetycznie na swoje miejsce przy przerębli!
+              spawnSparks(888, 418, 8, "#bae6fd", 45);
+            }
+            if (f.timer >= 1.25) {
+              f.active = false;
+              f.step = "idle";
+              f.timer = 0;
+              f.rodInHand = false;
+              f.rodTension = 0;
+              f.fishVisible = false;
+              f.fishHeld = false;
+              f.amazeLevel = 0;
+              p.lean = 0;
+              p.recoilX = 0;
+              updateGagBadgeUI();
+            }
+          }
+        }
+
         // 4. AKCJE PO PODEJŚCIU DO WYBRANEGO PUNKTU / PRZEDMIOTU
-        if (br.introStage === "done" && !br.pickupAnim.active && !isLocked && dist <= 8 && br.pendingAction) {
+        if (br.introStage === "done" && !br.pickupAnim.active && !(br.fishing && br.fishing.active) && !isLocked && dist <= 8 && br.pendingAction) {
           const act = br.pendingAction;
           br.pendingAction = null;
 
@@ -7221,22 +7469,31 @@
             say("Różowa Pantera", "Brr, lodowata i strasznie głęboka... Coś tu przed chwilą drgnęło?");
           } else if (act === "wedka") {
             p.facingLeft = true;
-            br.rodBendTimer = 1.65;
-            br.ripplePulse = 1.25;
-            BaikalShoreAudio.playWaterSplash();
-            spawnSparks(878, 504, 14, "#e0f2fe", 65);
-            spawnFloatingText("PLUSK!", 878, 468, "#7dd3fc", 24, 1.1);
-            // Jawny hook zdarzenia pod przyszłą zagadkę wędkarską
-            window.__BAIKAL_FISHING_HOOK__ = {
-              lastCheckedAt: Date.now(),
-              selectedItem: gameState.selectedItem || null,
-              hasAuger: !!br.collected.swider,
-              hasBucket: !!br.collected.wiadro
-            };
-            try {
-              window.dispatchEvent(new CustomEvent("pinkpanther:fishing_interact", { detail: window.__BAIKAL_FISHING_HOOK__ }));
-            } catch (_) {}
-            say("Różowa Pantera", "Ktoś ją tu zostawił. Na razie nic nie bierze... ale żyłka wibruje bardzo ciekawie.");
+            if (br.goldenFishCaught) {
+              br.rodBendTimer = 0.85;
+              br.ripplePulse = 0.6;
+              say("Różowa Pantera", "Najważniejszy połów dnia już mam — nic więcej tu nie weźmie.");
+            } else {
+              // Pełna, 4-etapowa animacja łowienia zakończona wyciągnięciem Złotej Rybki!
+              const f = br.fishing;
+              f.active = true;
+              f.step = "grab_rod";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.rodInHand = false;
+              f.rodTension = 0;
+              f.fishVisible = false;
+              f.fishHeld = false;
+              f.amazeLevel = 0;
+              f.waterDrops = [];
+              p.x = 952; p.targetX = 952;
+              p.feetY = 552; p.targetFeetY = 552;
+              p.facingLeft = true;
+              br.iceSlipVx = 0;
+              br.iceSlipVy = 0;
+              say("Różowa Pantera", "Sprawdźmy tę wędkę... może w lodowatych głębinach Bajkału coś jednak pływa?");
+              updateGagBadgeUI();
+            }
           } else if (act === "skrzynka" || act === "stolek") {
             p.facingLeft = false;
             say("Różowa Pantera", "Skromne stanowisko wędkarza — wysłużona drewniana skrzynka i niski stołek na mrozie.");
@@ -9957,6 +10214,318 @@
       }
     }
 
+    function drawGoldenFish2D(x, y, scale, t, opts = {}) {
+      // Ręcznie rysowana Złota Rybka w stylu sceny Bajkał (ciemny kontur tuszem, ciepłe złoto-bursztynowe łuski, falujący ogon i płetwy!)
+      const rot = opts.rot || 0;
+      const glow = opts.glow !== undefined ? opts.glow : 0.85;
+      const wag = Math.sin(t * (opts.fastWag ? 16 : 6.8));
+      const finSway = Math.cos(t * (opts.fastWag ? 14 : 5.4));
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+
+      // 1. Ciepła, złota aura magiczna wokół rybki
+      if (glow > 0.05) {
+        const gR = 36 + Math.sin(t * 5.2) * 4;
+        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, gR);
+        aura.addColorStop(0, `rgba(254, 240, 138, ${0.65 * glow})`);
+        aura.addColorStop(0.55, `rgba(245, 158, 11, ${0.28 * glow})`);
+        aura.addColorStop(1, "rgba(245, 158, 11, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, gR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const ink = "#26150a";
+
+      // 2. Falujący, zwiewny weloniasty ogon dwupłatowy (po prawej stronie rybki patrzącej w lewo)
+      ctx.save();
+      ctx.translate(14, 0);
+      ctx.rotate(wag * 0.28);
+      const tailGrad = ctx.createLinearGradient(0, -14, 24, 14);
+      tailGrad.addColorStop(0, "#fbbf24");
+      tailGrad.addColorStop(0.6, "rgba(254, 240, 138, 0.92)");
+      tailGrad.addColorStop(1, "rgba(245, 158, 11, 0.78)");
+      ctx.fillStyle = tailGrad;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.quadraticCurveTo(13, -17 + wag * 3, 25, -13 + wag * 4);
+      ctx.quadraticCurveTo(17, -2, 12, 0);
+      ctx.quadraticCurveTo(18, 4, 24, 14 + wag * 4);
+      ctx.quadraticCurveTo(12, 17 + wag * 3, 0, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Delikatne promienie płetwy ogonowej
+      ctx.strokeStyle = "rgba(146, 64, 14, 0.55)";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(3, -1); ctx.lineTo(19, -9 + wag * 3);
+      ctx.moveTo(3, 1);  ctx.lineTo(19, 9 + wag * 3);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Płetwa grzbietowa i brzuszna (delikatnie falujące)
+      ctx.fillStyle = "rgba(253, 224, 71, 0.90)";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-6, -10);
+      ctx.quadraticCurveTo(2, -23 + finSway * 2.5, 12, -16 + finSway * 2);
+      ctx.quadraticCurveTo(9, -10, 8, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(2, 9);
+      ctx.quadraticCurveTo(8, 18 - finSway * 2, 14, 12 - finSway * 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. Korpus Złotej Rybki (ciepły złoto-bursztynowy gradient + ciemny kontur tuszem)
+      const bodyGrad = ctx.createLinearGradient(-18, -12, 14, 12);
+      bodyGrad.addColorStop(0.0, "#fef9c3");
+      bodyGrad.addColorStop(0.35, "#facc15");
+      bodyGrad.addColorStop(0.75, "#f59e0b");
+      bodyGrad.addColorStop(1.0, "#b45309");
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-20, 1);
+      ctx.bezierCurveTo(-18, -12, 4, -15, 16, 0);
+      ctx.bezierCurveTo(4, 14, -17, 13, -20, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 5. Ciepłe złoto-bursztynowe łuski na boku
+      ctx.strokeStyle = "rgba(146, 64, 14, 0.65)";
+      ctx.lineWidth = 1.15;
+      for (const [sx, sy] of [[-4, -4], [2, -4], [8, -2], [-1, 2], [5, 3]]) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.3, -Math.PI * 0.45, Math.PI * 0.45);
+        ctx.stroke();
+      }
+
+      // 6. Subtelna malutka złota korona (znak wyjątkowej magicznej rybki!)
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-13, -10);
+      ctx.lineTo(-14, -17);
+      ctx.lineTo(-10, -13.5);
+      ctx.lineTo(-7.5, -18.5);
+      ctx.lineTo(-5, -13.5);
+      ctx.lineTo(-1.5, -16.5);
+      ctx.lineTo(-3, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 7. Płetwa piersiowa i linia skrzeli
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(-8, 1, 6.2, -0.75, 0.9);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.moveTo(-5, 4);
+      ctx.quadraticCurveTo(0, 12 + finSway * 2, 5, 8 + finSway * 1.5);
+      ctx.quadraticCurveTo(1, 3, -5, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 8. Wyraziste, bystre oko z białym blikiem i delikatny uśmiech
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(-13, -2.5, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(-13.8, -2.5, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-14.5, -3.5, 0.85, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 9. Delikatne magiczne bąbelki i błyski wokół rybki
+      if (opts.bubbles) {
+        for (let i = 0; i < 3; i++) {
+          const cyc = (t * 0.75 + i * 0.34) % 1;
+          const bx = -22 - i * 4 + Math.sin(t * 3 + i) * 2.5;
+          const by = -4 - cyc * 24;
+          const br = (2.1 + (i % 2) * 1.1) * (1 - cyc * 0.3);
+          ctx.fillStyle = `rgba(224, 242, 254, ${(1 - cyc) * 0.75})`;
+          ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - cyc) * 0.85})`;
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Lśniący złoty błysk na grzbiecie
+      const spA = 0.45 + 0.55 * Math.sin(t * 6.5);
+      ctx.fillStyle = `rgba(255, 255, 255, ${spA})`;
+      ctx.beginPath();
+      ctx.arc(-3, -6, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function renderBrzegFishingEffects() {
+      if (gameState.scene !== "brzeg") return;
+      const br = gameState.brzeg;
+      if (!br.fishing || !br.fishing.active) return;
+      const f = br.fishing;
+      const p = gameState.pantera;
+      const t = gameState.time;
+      const df = getDepthFactor("brzeg", p.feetY);
+
+      // 1. Dynamicznie wyginająca się wędka w łapach Pantery + napięta wibrująca żyłka!
+      if (f.rodInHand) {
+        const handX = p.x + p.recoilX - 24 * df + p.lean * 22 * df;
+        const handY = p.feetY - 114 * df;
+        const tens = f.rodTension || 0;
+        const vib = (f.step === "tug_fight") ? Math.sin(t * 32) * 4.5 : Math.sin(t * 5) * 1.2;
+
+        // Szczytówka wędki ugina się sprężyście w stronę przerębli pod ciężarem Złotej Rybki!
+        const tipX = handX - 88 * df - tens * 18 * df + vib * 0.6;
+        const tipY = handY - 82 * df + tens * 56 * df + vib;
+        const ctrlX = handX - 58 * df + tens * 8 * df;
+        const ctrlY = handY - 76 * df - tens * 10 * df;
+
+        ctx.save();
+        // Kreskówkowy drewniany kij wędki (gruby ciemny kontur tuszem + ciepłe drewno)
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#26150a";
+        ctx.lineWidth = 6.2 * df;
+        ctx.beginPath();
+        ctx.moveTo(handX + 10 * df, handY + 8 * df);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#92572d";
+        ctx.lineWidth = 3.2 * df;
+        ctx.beginPath();
+        ctx.moveTo(handX + 10 * df, handY + 8 * df);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+        ctx.stroke();
+
+        // Mały kołowrotek przy rączce
+        ctx.fillStyle = "#cbd5e1";
+        ctx.strokeStyle = "#26150a";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(handX - 4 * df, handY + 2 * df, 4.5 * df, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Żyłka: napięta jak struna do przerębli albo połączona z wyskakującą Złotą Rybką!
+        if (f.step === "grab_rod" || f.step === "wait_bite" || f.step === "tug_fight") {
+          const waterX = 846 + (f.step === "tug_fight" ? Math.sin(t * 24) * 5 : 0);
+          const waterY = 500;
+          ctx.strokeStyle = f.step === "tug_fight" ? "rgba(255, 255, 255, 0.92)" : "rgba(226, 232, 240, 0.78)";
+          ctx.lineWidth = f.step === "tug_fight" ? 1.8 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          const midSway = f.step === "tug_fight" ? Math.sin(t * 36) * 2.5 : Math.sin(t * 3) * 4;
+          ctx.quadraticCurveTo((tipX + waterX) * 0.5 + midSway, (tipY + waterY) * 0.5 + (1 - tens) * 14, waterX, waterY);
+          ctx.stroke();
+        } else if (f.step === "fish_leap" && f.fishVisible) {
+          ctx.strokeStyle = "rgba(254, 240, 138, 0.88)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.quadraticCurveTo((tipX + f.fishX) * 0.5, (tipY + f.fishY) * 0.5 + 10, f.fishX - 10, f.fishY);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2. Kropelki i bryzgi wody + złote iskry z przerębli
+      if (f.waterDrops && f.waterDrops.length > 0) {
+        ctx.save();
+        for (const d of f.waterDrops) {
+          const alpha = Math.max(0, 1 - d.life / d.maxLife);
+          ctx.fillStyle = d.gold ? `rgba(253, 224, 71, ${alpha})` : `rgba(224, 242, 254, ${alpha * 0.9})`;
+          ctx.strokeStyle = d.gold ? `rgba(180, 83, 9, ${alpha * 0.7})` : `rgba(14, 116, 144, ${alpha * 0.6})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Kreskówkowe akcenty wysiłku (tug_fight) lub zachwytu (amaze_dialogue) przy głowie Pantery
+      if (f.step === "tug_fight") {
+        const hx = p.x + p.recoilX + 10 * df + p.lean * 42 * df;
+        const hy = p.feetY - 196 * df;
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 3; i++) {
+          const ang = -0.75 + i * 0.45;
+          const r1 = 16 * df, r2 = (25 + Math.sin(t * 20 + i) * 4) * df;
+          ctx.beginPath();
+          ctx.moveTo(hx + Math.cos(ang) * r1, hy + Math.sin(ang) * r1);
+          ctx.lineTo(hx + Math.cos(ang) * r2, hy + Math.sin(ang) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (f.step === "amaze_dialogue" && f.amazeLevel > 0.1) {
+        const hx = p.x - 16 * df;
+        const hy = p.feetY - 208 * df;
+        ctx.save();
+        ctx.globalAlpha = f.amazeLevel;
+        for (let i = 0; i < 3; i++) {
+          const sx = hx + (i - 1) * 26 * df;
+          const sy = hy - (i === 1 ? 14 : 4) * df + Math.sin(t * 5 + i * 2) * 3;
+          const sr = 6.5 * df;
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - sr); ctx.lineTo(sx + sr * 0.35, sy - sr * 0.35);
+          ctx.lineTo(sx + sr, sy); ctx.lineTo(sx + sr * 0.35, sy + sr * 0.35);
+          ctx.lineTo(sx, sy + sr); ctx.lineTo(sx - sr * 0.35, sy + sr * 0.35);
+          ctx.lineTo(sx - sr, sy); ctx.lineTo(sx - sr * 0.35, sy - sr * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 4. Lśniąca Złota Rybka — wyskakuje łukiem z przerębli lub faluje w łapach Pantery!
+      if (f.fishVisible) {
+        drawGoldenFish2D(f.fishX, f.fishY, f.fishScale * (0.95 + df * 0.25), t, {
+          rot: f.fishRot,
+          glow: f.fishGlow,
+          fastWag: (f.step === "fish_leap"),
+          bubbles: (f.step === "amaze_dialogue")
+        });
+      }
+    }
+
     function renderBrzegPropsLayer(layer, pantherFeetY) {
       if (gameState.scene !== "brzeg") return;
       const atlasImg = ASSETS.brzeg_props;
@@ -9966,10 +10535,13 @@
 
       // Lista wszystkich obiektów warstwowych (stałe: wędka, skrzynka, stołek + niepodniesione przedmioty)
       const list = [
-        { key: "wedka",    isStatic: true,  zY: BRZEG_ATLAS.wedka.zY },
         { key: "skrzynka", isStatic: true,  zY: BRZEG_ATLAS.skrzynka.zY },
         { key: "stolek",   isStatic: true,  zY: BRZEG_ATLAS.stolek.zY }
       ];
+      // Ukryj statyczną wędkę na czas trzymania jej w łapach Pantery podczas łowienia!
+      if (!(br.fishing && br.fishing.active && br.fishing.rodInHand)) {
+        list.push({ key: "wedka", isStatic: true, zY: BRZEG_ATLAS.wedka.zY });
+      }
       for (const it of BRZEG_ITEMS_DEF) {
         if (!br.collected[it.id] && BRZEG_ATLAS[it.id]) {
           list.push({ key: it.id, isStatic: false, zY: BRZEG_ATLAS[it.id].zY });
@@ -10158,6 +10730,20 @@
           } else {
             row = 2; col = 1; // Spogląda i wskazuje w górę na wieżę na prawym klifie
           }
+        } else if (br.fishing && br.fishing.active) {
+          const f = br.fishing;
+          if (f.step === "grab_rod") {
+            row = 2; col = f.timer < 0.42 ? 0 : 3;
+          } else if (f.step === "wait_bite") {
+            row = 2; col = 0;
+          } else if (f.step === "tug_fight") {
+            row = 2; col = Math.floor(f.timer * 4.5) % 2 === 0 ? 0 : 3;
+          } else if (f.step === "fish_leap" || f.step === "amaze_dialogue") {
+            row = 2; col = 3;
+          } else {
+            row = f.timer < 0.65 ? 2 : 0;
+            col = 0;
+          }
         } else if (br.pickupAnim.active) {
           row = 2;
           col = br.pickupAnim.timer < 0.45 ? 0 : 3; // Schylenie i sięgnięcie łapą po przedmiot
@@ -10204,6 +10790,24 @@
         : 0;
       let scaleX = 1.0;
       let scaleY = 1.0;
+
+      if (sc === "brzeg" && gameState.brzeg.fishing && gameState.brzeg.fishing.active) {
+        const f = gameState.brzeg.fishing;
+        if (f.step === "grab_rod") {
+          const gu = Math.sin(Math.min(1, f.timer / 0.85) * Math.PI);
+          scaleX *= 1.0 + gu * 0.06;
+          scaleY *= 1.0 - gu * 0.11;
+        } else if (f.step === "tug_fight") {
+          const tu = Math.sin(f.timer * 10.5);
+          scaleX *= 1.0 + Math.abs(tu) * 0.07;
+          scaleY *= 1.0 - Math.abs(tu) * 0.06;
+        } else if (f.step === "amaze_dialogue") {
+          const am = Math.sin(Math.min(1, f.timer / 0.45) * Math.PI);
+          scaleX *= 1.0 - am * 0.05;
+          scaleY *= 1.0 + am * 0.07;
+          walkBobY -= am * 8 * depthFactor;
+        }
+      }
 
       if (sc === "brzeg" && gameState.brzeg.pickupAnim.active) {
         const pu = Math.sin(Math.min(1, gameState.brzeg.pickupAnim.timer / 0.68) * Math.PI);
@@ -10915,6 +11519,14 @@
           ctx.arc(Math.cos(a) * dr, Math.sin(a) * dr, 2.1, 0, Math.PI * 2);
           ctx.fill();
         }
+      } else if (item.id === "golden_fish") {
+        // Złota Rybka — kluczowy przedmiot fabularny: żywe falowanie ogona, złota aura i magiczne bąbelki w brzuchu!
+        const swimY = Math.sin(t * 2.8) * 3.5;
+        drawGoldenFish2D(0, swimY, 1.05, t, {
+          rot: Math.sin(t * 2.0) * 0.09,
+          glow: 1.0,
+          bubbles: true
+        });
       } else if (BRZEG_ATLAS[item.id] && ASSETS.brzeg_props) {
         // Prawdziwe wycięte sprite'y 8 przedmiotów ze sceny „Zimowy brzeg jeziora Bajkał”!
         const sp = BRZEG_ATLAS[item.id];
@@ -13514,6 +14126,7 @@
       }
       if (gameState.scene === "brzeg") {
         renderBrzegPropsLayer("front", gameState.pantera.feetY);
+        renderBrzegFishingEffects();
       }
       renderWorldEffects();
       ctx.restore();
@@ -13851,7 +14464,7 @@
         }
         // 3. Strefy środowiskowe i główny cel (Wieża na klifie)
         if (inBox(x, y, 878, 405, 94, 102)) {
-          p.targetX = 934; p.targetFeetY = 530;
+          p.targetX = 952; p.targetFeetY = 552;
           br.pendingAction = "wedka";
           return;
         }
