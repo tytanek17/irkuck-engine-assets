@@ -348,6 +348,11 @@
           Buforowanie animacji pociągu...
         </div>
 
+        <!-- Awaryjny przycisk ręcznego uruchomienia, gdyby przeglądarka zablokowała autoplay -->
+        <button id="btnManualPlayVideo" onclick="manualPlayCutsceneVideo()" class="hidden absolute z-60 bg-pink-600 hover:bg-pink-500 text-white border-2 border-pink-300 rounded-2xl px-6 py-3.5 text-base sm:text-lg font-extrabold shadow-2xl flex items-center gap-2 transition active:scale-95">
+          <span>▶️</span><span>Odtwórz filmik</span>
+        </button>
+
         <!-- Pasek postępu odtwarzania cutscenki -->
         <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-900/80 z-60 pointer-events-none">
           <div id="cutsceneProgressBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-[width] duration-150"></div>
@@ -2765,12 +2770,10 @@
       if (sc === "salon") {
         list.push({
           id: "exit_train",
-          x: 20, y: 325, w: 130, h: 135,
-          label: gameState.salon.packedBag ? "Wyjdź na dworzec" : "Drzwi wyjściowe",
+          x: 0, y: 240, w: 162, h: 300,
+          label: "Wyjdź na dworzec (🚂 Pociąg)",
           type: "exit",
-          look: gameState.salon.packedBag
-            ? "Drzwi wyjściowe! Pociąg na Syberię zaraz odjeżdża!"
-            : "Drzwi na dworzec! Najpierw muszę zerknąć do gazety i spakować torbę na wyprawę."
+          look: "Drzwi wyjściowe na dworzec! Kliknij, żeby wsiąść do pociągu do Irkucka!"
         });
         if (!gameState.salon.packedClothes || !gameState.salon.packedHatScarf) {
           list.push({ id: "salon_clothes", x: 585, y: 418, w: 138, h: 62, label: "Ubrania podróżne", type: "take", look: "Poskładany ciepły sweter, spodnie, skarpety, szalik i zimowa uszanka — gotowe do spakowania do torby!" });
@@ -3992,9 +3995,11 @@
     const cutsceneOverlay = document.getElementById("cutsceneOverlay");
     const trainVideo = document.getElementById("trainVideo");
     const videoLoadingMsg = document.getElementById("videoLoadingMsg");
+    const btnManualPlayVideo = document.getElementById("btnManualPlayVideo");
     const cutsceneProgressBar = document.getElementById("cutsceneProgressBar");
     const btnToggleMute = document.getElementById("btnToggleMute");
     let videoUrlIdx = 0;
+    let cutsceneCurrentUrls = [];
     let cutsceneActive = false;
     let cutsceneOnFinish = null;
     let cutsceneOnFallback = null;
@@ -4009,12 +4014,38 @@
       updateMuteButtonUI();
     }
 
+    function showManualPlayButton(msg) {
+      if (!cutsceneActive) return;
+      if (msg && videoLoadingMsg) {
+        videoLoadingMsg.textContent = msg;
+        videoLoadingMsg.classList.remove("hidden");
+      } else if (videoLoadingMsg) {
+        videoLoadingMsg.classList.add("hidden");
+      }
+      if (btnManualPlayVideo) btnManualPlayVideo.classList.remove("hidden");
+    }
+
+    function manualPlayCutsceneVideo() {
+      if (!cutsceneActive) return;
+      if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
+      if (videoLoadingMsg) videoLoadingMsg.classList.add("hidden");
+      if (trainVideo.error && cutsceneCurrentUrls.length > 0) {
+        videoUrlIdx = 0;
+        trainVideo.src = cutsceneCurrentUrls[0];
+        trainVideo.load();
+      }
+      trainVideo.muted = false;
+      updateMuteButtonUI();
+      startVideoPlayback();
+    }
+
     function clearCutscenePlayer() {
       if (cutsceneLoadTimeout !== null) {
         clearTimeout(cutsceneLoadTimeout);
         cutsceneLoadTimeout = null;
       }
       cutsceneActive = false;
+      cutsceneCurrentUrls = [];
       trainVideo.pause();
       trainVideo.oncanplay = null;
       trainVideo.onplaying = null;
@@ -4024,10 +4055,11 @@
       if (cutsceneProgressBar) cutsceneProgressBar.style.width = "0%";
       cutsceneOverlay.classList.add("hidden");
       videoLoadingMsg.classList.add("hidden");
+      if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
       MusicEngine.resumeFromVideo();
     }
 
-    function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback }) {
+    function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback, keepOverlayOnFail = false }) {
       stopGagSequence();
       clearDialogChoices();
       if (gameState.speech) gameState.speech.bubbleTimer = 0;
@@ -4037,11 +4069,13 @@
       if (gameState.salon) {
         gameState.salon.exitFadeActive = false;
         gameState.salon.exitFadeAlpha = 0;
+        gameState.salon.pendingAction = null;
       }
       closeBellyInventory(true);
       closeBlackHoleImmediate();
       MusicEngine.pauseForVideo();
       const urls = getVideoUrls(filename);
+      cutsceneCurrentUrls = urls;
       videoUrlIdx = 0;
       cutsceneActive = true;
       cutsceneOnFinish = onFinish || null;
@@ -4052,6 +4086,7 @@
         : "w-full h-full object-contain bg-black";
       videoLoadingMsg.textContent = loadingText || "Buforowanie animacji...";
       if (cutsceneProgressBar) cutsceneProgressBar.style.width = "0%";
+      if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
       cutsceneOverlay.classList.remove("hidden");
       videoLoadingMsg.classList.remove("hidden");
 
@@ -4069,8 +4104,14 @@
         }
       };
 
-      const triggerFallback = () => {
+      const triggerFallback = (reason) => {
         if (!cutsceneActive) return;
+        console.warn("[VideoCutscene] Wszystkie źródła zawiodły:", reason || "brak szczegółów", urls);
+        if (keepOverlayOnFail) {
+          clearLoadGuard();
+          showManualPlayButton("Kliknij ▶️ Odtwórz filmik lub Pomiń ⏭️");
+          return;
+        }
         const fb = cutsceneOnFallback;
         cutsceneOnFinish = null;
         cutsceneOnFallback = null;
@@ -4082,6 +4123,8 @@
         clearLoadGuard();
         cutsceneLoadTimeout = setTimeout(() => {
           if (!playbackReady && cutsceneActive) {
+            const failedUrl = urls[videoUrlIdx] || trainVideo.currentSrc || trainVideo.src;
+            console.warn("[VideoCutscene] Timeout ładowania źródła:", failedUrl);
             videoUrlIdx++;
             if (videoUrlIdx < urls.length) {
               trainVideo.src = urls[videoUrlIdx];
@@ -4089,10 +4132,10 @@
               startVideoPlayback();
               scheduleLoadGuard();
             } else {
-              triggerFallback();
+              triggerFallback("timeout");
             }
           }
-        }, 25000);
+        }, 20000);
       };
 
       trainVideo.oncanplay = () => {
@@ -4110,6 +4153,7 @@
         playbackReady = true;
         clearLoadGuard();
         videoLoadingMsg.classList.add("hidden");
+        if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
       };
 
       trainVideo.ontimeupdate = () => {
@@ -4118,6 +4162,7 @@
           playbackReady = true;
           clearLoadGuard();
           videoLoadingMsg.classList.add("hidden");
+          if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
         }
         if (cutsceneProgressBar && trainVideo.duration && isFinite(trainVideo.duration)) {
           const pct = Math.max(0, Math.min(100, (trainVideo.currentTime / trainVideo.duration) * 100));
@@ -4127,6 +4172,9 @@
 
       trainVideo.onerror = () => {
         if (!cutsceneActive) return;
+        const failedUrl = urls[videoUrlIdx] || trainVideo.currentSrc || trainVideo.src;
+        const errCode = trainVideo.error ? trainVideo.error.code : "unknown";
+        console.warn(`[VideoCutscene] Błąd wideo (code=${errCode}) dla URL: ${failedUrl}`);
         videoUrlIdx++;
         if (videoUrlIdx < urls.length) {
           trainVideo.src = urls[videoUrlIdx];
@@ -4134,7 +4182,7 @@
           startVideoPlayback();
           scheduleLoadGuard();
         } else {
-          triggerFallback();
+          triggerFallback(`onerror code=${errCode}`);
         }
       };
 
@@ -4156,7 +4204,13 @@
           if (!cutsceneActive) return;
           trainVideo.muted = true;
           updateMuteButtonUI();
-          trainVideo.play().catch(() => {});
+          const mutedPromise = trainVideo.play();
+          if (mutedPromise !== undefined) {
+            mutedPromise.catch(() => {
+              if (!cutsceneActive) return;
+              showManualPlayButton("");
+            });
+          }
         });
       }
     }
@@ -4179,6 +4233,7 @@
         filename: VIDEO_FILENAME,
         loadingText: "Buforowanie animacji pociągu na Syberię...",
         fitMode: "contain",
+        keepOverlayOnFail: true,
         onFinish: () => goToScene("irkuck"),
         onFallback: () => goToScene("irkuck")
       });
@@ -5272,12 +5327,6 @@
           say("Różowa Pantera", "Mój ulubiony zielony fotel. Obiecuję, że wrócę tu z kosmiczną pamiątką!");
         } else if (act === "exit_train") {
           p.facingLeft = true;
-          if (!gameState.salon.packedBag) {
-            say("Różowa Pantera", !gameState.salon.readNewspaper
-              ? "Chwileczkę! Zanim wyjdę z domu, zerknę do porannej gazety na stoliku i spakuję torbę na wyprawę!"
-              : "Zanim wyjdę na pociąg, muszę jeszcze spakować ciepłe ubrania i zimową kurtkę do torby!");
-            return;
-          }
           gameState.salon.exitFadeActive = false;
           gameState.salon.exitFadeAlpha = 0;
           updateGagBadgeUI();
@@ -9731,9 +9780,7 @@
           ctx.restore();
         }
 
-        if (gameState.salon.packedBag) {
-          drawExitArrow(75, 385, "left", "Na dworzec!");
-        }
+        drawExitArrow(75, 385, "left", "Na dworzec!");
       } else if (sc === "irkuck") {
         drawCoverImage(ASSETS.bg_irkuck);
 
@@ -14161,9 +14208,11 @@
       clearDialogChoices();
 
       if (sc === "salon") {
-        if (inBox(x, y, 20, 325, 130, 135)) {
-          setSalonWalkTarget(286, 632);
-          gameState.salon.pendingAction = "exit_train";
+        if (inBox(x, y, 0, 240, 162, 300)) {
+          p.facingLeft = true;
+          p.waypoints = [];
+          gameState.salon.pendingAction = null;
+          playTrainCutscene();
           return;
         }
         if ((!gameState.salon.packedClothes || !gameState.salon.packedHatScarf) && inBox(x, y, 585, 418, 138, 62)) {
