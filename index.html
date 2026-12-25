@@ -417,7 +417,7 @@
     const CALLER_NAME = "Pan Włówka";
 
     function getAssetUrls(filename) {
-      const bust = "v=20261225f";
+      const bust = "v=20261225g";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -426,7 +426,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261225f";
+      const bust = "v=20261225g";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -1536,7 +1536,7 @@
         id: "samolot",
         scene: "samolot",
         title: "✈️ Podniebny Samolot Pana Włówki",
-        body: "Przytulny, klasyczny samolot pasażerski sunący wysoko ponad białymi chmurami. Pantera wskoczyła na pokład po ekspresowej drabinie linowej zrzuconej prosto nad zamarznięty Bajkał, by wyjaśnić tajemnicę z Panem Włówką."
+        body: "Kultowa kabina samolotu w barwach brytyjskiej flagi, z czerwonym dywanem, miękkimi kanapami, różowym spadochronem i żółtym telewizorem retro. Pantera wskoczyła na pokład po ekspresowej drabinie linowej zrzuconej prosto nad zamarznięty Bajkał, by wyjaśnić tajemnicę z Panem Włówką."
       }
     ];
 
@@ -1931,9 +1931,12 @@
       samolot: {
         arrivedByLadder: false,
         fadeInAlpha: 0,
+        tvOn: false,
         examinedWindow: false,
         examinedCockpit: false,
         examinedSeats: false,
+        examinedParachute: false,
+        examinedSpeaker: false,
         pendingAction: null
       },
 
@@ -2819,12 +2822,27 @@
         return Math.max(0.82, Math.min(1.04, 0.84 + ((feetY - 535) / 145) * 0.20));
       }
       if (scene === "samolot") {
-        return Math.max(0.86, Math.min(1.06, 0.88 + ((feetY - 548) / 145) * 0.18));
+        return Math.max(0.66, Math.min(1.06, 0.68 + ((feetY - 485) / 205) * 0.36));
       }
       if (scene === "salon") {
         return Math.max(0.93, Math.min(1.00, 0.93 + ((feetY - 550) / 145) * 0.07));
       }
       return Math.max(0.88, Math.min(1.02, 0.88 + ((feetY - 585) / 100) * 0.14));
+    }
+
+    function clampSamolotWalkPoint(x, y) {
+      const cy = Math.max(486, Math.min(692, y));
+      let minX, maxX;
+      if (cy <= 552) {
+        const t = (cy - 486) / (552 - 486);
+        minX = 415 - t * 50;
+        maxX = 820 + t * 45;
+      } else {
+        const t = (cy - 552) / (692 - 552);
+        minX = 365 + t * 45;
+        maxX = 865 - t * 80;
+      }
+      return { x: Math.max(minX, Math.min(maxX, x)), y: cy };
     }
 
     function getSceneHotspots(sc) {
@@ -2928,10 +2946,15 @@
         list.push({ id: "tower_lantern",  x: 785,          y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
         list.push({ id: "tower_door",     x: 848,          y: 308, w: 132, h: 192, label: "Drzwi Kręconej Wieży", type: "use", look: "Ciężkie dębowe drzwi z żelaznymi okuciami u stóp tajemniczej kręconej wieży na Dworcu." });
       } else if (sc === "samolot") {
-        list.push({ id: "samolot_exit",    x: 18,   y: 510, w: 128, h: 135, label: "Spadochron / Wróć nad Bajkał", type: "exit", look: "Lina i awaryjny spadochron — na wszelki wypadek można wrócić nad zamarznięty Bajkał!" });
-        list.push({ id: "samolot_window",  x: 24,   y: 210, w: 465, h: 175, label: "Okno z chmurami",              type: "look", look: "Błękitne niebo i puszyste chmury suną za owalnym oknem! Lecimy wysoko ponad Syberią." });
-        list.push({ id: "samolot_seats",   x: 290,  y: 325, w: 680, h: 215, label: "Fotele pasażerskie",           type: "use",  look: "Wygodne, klasyczne fotele w turkusowym kolorze — wygląda na to, że mamy cały pokład dla siebie!" });
-        list.push({ id: "samolot_cockpit", x: 1095, y: 165, w: 165, h: 350, label: "Drzwi kokpitu",                type: "use",  look: "Zamknięte drzwi do kokpitu z ciepłymi zielonymi lampkami. Może za nimi czeka sam Pan Włówka?" });
+        list.push({ id: "samolot_exit",      x: 230,  y: 215, w: 112, h: 225, label: "Drzwi wyjściowe / Wróć nad Bajkał", type: "exit", look: "Białe drzwi kabiny ze srebrną klamką — można tędy wrócić nad zamarznięty Bajkał!" });
+        list.push({ id: "samolot_parachute", x: 400,  y: 300, w: 108, h: 102, label: "Różowy spadochron",                  type: "use",  look: "Elegancki, idealnie dobrany kolorystycznie różowy spadochron przypięty do ściany z brytyjską flagą!" });
+        list.push({ id: "samolot_cockpit",   x: 558,  y: 174, w: 136, h: 288, label: "Przejście z napisem M-O-M",          type: "use",  look: "Ciemne przejście pośrodku kabiny z czerwonym napisem M-O-M u góry. Czyżby za nim czekał sam Pan Włówka?" });
+        list.push({ id: "samolot_tv",        x: 774,  y: 324, w: 130, h: 112, label: "Żółty telewizor retro",              type: "use",  look: "Klasyczny żółty telewizor pokładowy na drewnianym podłokietniku z czerwonym guzikiem!" });
+        list.push({ id: "samolot_speaker",   x: 94,   y: 32,  w: 112, h: 92,  label: "Głośnik pokładowy",                  type: "use",  look: "Wielki megafon pod sufitem kabiny — ciekawe, czy zaraz nada tajny komunikat?" });
+        list.push({ id: "samolot_window_l",  x: 64,   y: 236, w: 162, h: 90,  label: "Okna kabiny",                        type: "look", look: "Za fioletowymi ramkami okien suną jasne chmury — lecimy wysoko ponad Syberią!" });
+        list.push({ id: "samolot_window_r",  x: 1034, y: 266, w: 244, h: 100, label: "Okna kabiny",                        type: "look", look: "Za fioletowymi ramkami okien suną jasne chmury — lecimy wysoko ponad Syberią!" });
+        list.push({ id: "samolot_seats_l",   x: 0,    y: 344, w: 230, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
+        list.push({ id: "samolot_seats_r",   x: 840,  y: 374, w: 438, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
       }
       return list;
     }
@@ -5093,10 +5116,10 @@
         sm.pendingAction = null;
         sm.arrivedByLadder = !!(opts && opts.fromLadder);
         sm.fadeInAlpha = (opts && opts.fromLadder) ? 1.0 : 0;
-        p.x = 340; p.targetX = 340;
-        p.feetY = 646; p.targetFeetY = 646;
+        p.x = 610; p.targetX = 610;
+        p.feetY = 635; p.targetFeetY = 635;
         p.facingLeft = false;
-        say("Różowa Pantera", `Uff, zdążyłem złapać drabinę! Gdzie właściwie jest ${CALLER_NAME}...?`);
+        say("Różowa Pantera", `Uff, zdążyłem złapać drabinę! Ależ stylowa kabina z brytyjską flagą... Gdzie właściwie jest ${CALLER_NAME}?`);
       }
 
       updateNavButtons();
@@ -8211,21 +8234,39 @@
           if (act === "samolot_exit") {
             travelViaBlackHole("brzeg");
             return;
-          } else if (act === "samolot_window") {
-            sm.examinedWindow = true;
+          } else if (act === "samolot_parachute") {
+            sm.examinedParachute = true;
             p.facingLeft = true;
-            spawnSparks(195, 290, 10, "#e0f2fe", 50);
-            say("Różowa Pantera", "Błękitne niebo i puszyste chmury pod nami! Kto by pomyślał, że po drabinie z Bajkału trafię prosto na pokład samolotu.");
-          } else if (act === "samolot_seats") {
-            sm.examinedSeats = true;
+            spawnSparks(454, 352, 12, "#f472b6", 55);
+            say("Różowa Pantera", "Różowy spadochron! Ktoś tu naprawdę ma świetny gust — na wszelki wypadek zapamiętam, gdzie wisi.");
+          } else if (act === "samolot_tv") {
+            sm.tvOn = !sm.tvOn;
             p.facingLeft = false;
-            say("Różowa Pantera", "Wygodne, klasyczne turkusowe fotele! Cały pokład pusty — wygląda na to, że to prywatny lot od Pana Włówki.");
+            spawnFloatingText(sm.tvOn ? "KLIK!" : "PYK!", 838, 345, "#fde047", 26, 1.1);
+            spawnSparks(842, 378, 12, sm.tvOn ? "#38bdf8" : "#94a3b8", 55);
+            say("Różowa Pantera", sm.tvOn
+              ? `Oho, telewizor działa! Na ekranie miga sygnał pokładowy — ciekawe, czy ${CALLER_NAME} nada nam tędy kolejną wiadomość?`
+              : "Wyłączam ekranik — oszczędzajmy prąd, żeby samolot nie zgasł w połowie lotu!");
+          } else if (act === "samolot_speaker") {
+            sm.examinedSpeaker = true;
+            p.facingLeft = true;
+            spawnFloatingText("TRZASK...!", 175, 118, "#e2e8f0", 24, 1.2);
+            say("Różowa Pantera", "Głośnik pokładowy tylko cicho trzeszczy. Wygląda na to, że pilot zostawił kabinę na autopilocie!");
+          } else if (act === "samolot_window_l" || act === "samolot_window_r") {
+            sm.examinedWindow = true;
+            p.facingLeft = (act === "samolot_window_l");
+            spawnSparks(act === "samolot_window_l" ? 135 : 1148, 295, 10, "#e0f2fe", 50);
+            say("Różowa Pantera", "Za fioletowymi ramkami okien suną jasne chmury! Kto by pomyślał, że po drabinie z Bajkału trafię prosto na pokład samolotu.");
+          } else if (act === "samolot_seats_l" || act === "samolot_seats_r") {
+            sm.examinedSeats = true;
+            p.facingLeft = (act === "samolot_seats_l");
+            say("Różowa Pantera", "Miękkie, czerwone kanapy w królewskim stylu! Cały pokład pusty — to chyba prywatny lot od Pana Włówki.");
           } else if (act === "samolot_cockpit") {
             sm.examinedCockpit = true;
             p.facingLeft = false;
-            spawnFloatingText("PUK, PUK!", 1165, 290, "#fde047", 28, 1.3);
-            spawnSparks(1165, 340, 12, "#4ade80", 60);
-            say("Różowa Pantera", `Halo? ${CALLER_NAME}, jesteś tam w kokpicie? Zielone lampki się świecą — wygląda na to, że lada chwila porozmawiamy!`);
+            spawnFloatingText("PUK, PUK!", 626, 255, "#fde047", 28, 1.3);
+            spawnSparks(626, 210, 12, "#f87171", 60);
+            say("Różowa Pantera", `Halo? ${CALLER_NAME}, jesteś tam za przejściem „M-O-M”? Światełko nad drzwiami się pali — lada chwila poznamy całą prawdę!`);
           }
         }
       }
@@ -10730,37 +10771,72 @@
           ctx.restore();
         }
 
-        // Subtelny ruch chmur i ciepłych refleksów słońca za owalnymi oknami kabiny
+        // Subtelne efekty kabiny z brytyjską flagą: poświata napisu M-O-M, refleksy w oknach i ekranik telewizora retro
         ctx.save();
-        const winCenters = [[94, 304, 44, 62], [326, 308, 40, 58], [468, 314, 36, 52], [596, 318, 30, 46], [708, 322, 26, 40]];
+        // Delikatny blask nieba/chmur w bocznych okienkach kabiny
+        const winCenters = [
+          [99, 276, 22, 30],
+          [198, 296, 16, 24],
+          [1063, 330, 17, 23],
+          [1148, 322, 22, 29],
+          [1248, 312, 24, 34]
+        ];
         for (let i = 0; i < winCenters.length; i++) {
           const [wx, wy, rx, ry] = winCenters[i];
           ctx.save();
           ctx.beginPath();
           ctx.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
           ctx.clip();
-          const drift = ((t * 22 + i * 37) % (rx * 2.6)) - rx * 1.3;
-          ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+          const drift = ((t * 18 + i * 29) % (rx * 2.8)) - rx * 1.4;
+          ctx.fillStyle = "rgba(224, 242, 254, 0.32)";
           ctx.beginPath();
-          ctx.ellipse(wx - drift, wy + ry * 0.25, rx * 0.68, ry * 0.24, 0, 0, Math.PI * 2);
+          ctx.ellipse(wx - drift, wy + ry * 0.15, rx * 0.72, ry * 0.28, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
 
-        // Pulsowanie ciepłych zielonych lampek nad drzwiami kokpitu
-        const ledGlow = 0.36 + Math.sin(t * 2.6) * 0.14;
-        for (const [lx, ly] of [[1132, 166], [1206, 159]]) {
-          const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 18);
-          lg.addColorStop(0, `rgba(74, 222, 128, ${ledGlow})`);
-          lg.addColorStop(1, "rgba(74, 222, 128, 0)");
-          ctx.fillStyle = lg;
+        // Ciepłe czerwone pulsowanie neonowego napisu M-O-M nad środkowym przejściem
+        const signGlow = 0.24 + Math.sin(t * 2.4) * 0.10;
+        const sg = ctx.createRadialGradient(626, 191, 8, 626, 191, 66);
+        sg.addColorStop(0, `rgba(248, 113, 113, ${signGlow})`);
+        sg.addColorStop(1, "rgba(248, 113, 113, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(626, 191, 66, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Interaktywny ekran żółtego telewizora retro (po kliknięciu ożywa błękitnym sygnałem CRT)
+        if (gameState.samolot.tvOn) {
+          ctx.save();
           ctx.beginPath();
-          ctx.arc(lx, ly, 18, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.roundRect(806, 337, 83, 72, 14);
+          ctx.clip();
+          const tvGrad = ctx.createLinearGradient(806, 337, 889, 409);
+          tvGrad.addColorStop(0, "#0284c7");
+          tvGrad.addColorStop(0.5, "#38bdf8");
+          tvGrad.addColorStop(1, "#0369a1");
+          ctx.fillStyle = tvGrad;
+          ctx.fillRect(806, 337, 83, 72);
+          // Fala sygnału na ekranie CRT
+          ctx.strokeStyle = "rgba(254, 240, 138, 0.92)";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let sx = 808; sx <= 888; sx += 4) {
+            const sy = 373 + Math.sin((sx - 808) * 0.18 + t * 5.2) * 11;
+            if (sx === 808) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+          // Delikatne poziome linie skanowania CRT
+          ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+          for (let sy = 339; sy < 409; sy += 4) {
+            ctx.fillRect(806, sy, 83, 1.5);
+          }
+          ctx.restore();
         }
         ctx.restore();
 
-        drawExitArrow(75, 575, "left", "6. Bajkał");
+        drawExitArrow(286, 355, "left", "6. Bajkał");
       }
 
       if (gameState.showHotspots) {
@@ -15519,30 +15595,65 @@
         p.targetFeetY = Math.max(560, Math.min(678, y));
       } else if (sc === "samolot") {
         const sm = gameState.samolot;
-        if (inBox(x, y, 18, 510, 128, 135)) {
-          p.targetX = 165; p.targetFeetY = 642;
+        if (inBox(x, y, 230, 215, 112, 225)) {
+          const pt = clampSamolotWalkPoint(395, 520);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
           sm.pendingAction = "samolot_exit";
           return;
         }
-        if (inBox(x, y, 1095, 165, 165, 350)) {
-          p.targetX = 1045; p.targetFeetY = 582;
+        if (inBox(x, y, 400, 300, 108, 102)) {
+          const pt = clampSamolotWalkPoint(470, 508);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_parachute";
+          return;
+        }
+        if (inBox(x, y, 558, 174, 136, 288)) {
+          const pt = clampSamolotWalkPoint(626, 496);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
           sm.pendingAction = "samolot_cockpit";
           return;
         }
-        if (inBox(x, y, 24, 210, 465, 175)) {
-          p.targetX = Math.max(185, Math.min(460, x)); p.targetFeetY = 636;
-          sm.pendingAction = "samolot_window";
+        if (inBox(x, y, 774, 324, 130, 112)) {
+          const pt = clampSamolotWalkPoint(790, 514);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_tv";
           return;
         }
-        if (inBox(x, y, 290, 325, 680, 215)) {
-          p.targetX = Math.max(300, Math.min(960, x)); p.targetFeetY = 618;
-          sm.pendingAction = "samolot_seats";
+        if (inBox(x, y, 94, 32, 112, 92)) {
+          const pt = clampSamolotWalkPoint(420, 545);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_speaker";
           return;
         }
-        // Chodzenie wyłącznie po dywanowym przejściu w dolnej części kabiny samolotu
+        if (inBox(x, y, 64, 236, 162, 90)) {
+          const pt = clampSamolotWalkPoint(395, 545);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_window_l";
+          return;
+        }
+        if (inBox(x, y, 1034, 266, 244, 100)) {
+          const pt = clampSamolotWalkPoint(835, 548);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_window_r";
+          return;
+        }
+        if (inBox(x, y, 0, 344, 230, 155)) {
+          const pt = clampSamolotWalkPoint(390, 550);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_seats_l";
+          return;
+        }
+        if (inBox(x, y, 840, 374, 438, 155)) {
+          const pt = clampSamolotWalkPoint(835, 550);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          sm.pendingAction = "samolot_seats_r";
+          return;
+        }
+        // Chodzenie wyłącznie po czerwonym dywanie i centralnym przejściu kabiny (z ominięciem kanap i przednich foteli)
         sm.pendingAction = null;
-        p.targetX = Math.max(120, Math.min(1145, x));
-        p.targetFeetY = Math.max(554, Math.min(690, y));
+        const pt = clampSamolotWalkPoint(x, y);
+        p.targetX = pt.x;
+        p.targetFeetY = pt.y;
       }
     }
 
