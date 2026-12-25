@@ -340,30 +340,31 @@
         </div>
       </div>
 
-      <!-- Nakładka wideo — Cutscenka z podróży pociągiem -->
-      <div id="cutsceneOverlay" class="hidden absolute inset-0 z-50 bg-black flex flex-col items-center justify-center">
-        <video id="trainVideo" class="w-full h-full object-contain bg-black" playsinline preload="auto"></video>
+      <!-- Nakładka wideo — Cutscenka z podróży pociągiem (z automatycznym fallbackiem klatkowym 32 klatek z MP4!) -->
+      <div id="cutsceneOverlay" class="hidden absolute inset-0 z-50 bg-black flex flex-col items-center justify-center" style="position:absolute; top:0; right:0; bottom:0; left:0; z-index:50; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden;">
+        <video id="trainVideo" class="w-full h-full object-contain bg-black" style="width:100%; height:100%; object-fit:contain; background:#000;" playsinline webkit-playsinline preload="auto"></video>
+        <canvas id="trainFilmstripCanvas" width="1280" height="720" class="hidden" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; background:#000;"></canvas>
 
-        <div id="videoLoadingMsg" class="hidden absolute inset-0 flex items-center justify-center bg-black/75 text-sky-300 text-sm font-semibold pointer-events-none">
+        <div id="videoLoadingMsg" class="hidden absolute inset-0 flex items-center justify-center bg-black/75 text-sky-300 text-sm font-semibold pointer-events-none" style="position:absolute; top:0; right:0; bottom:0; left:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.72); color:#7dd3fc; font-weight:700; pointer-events:none; text-align:center; padding:12px;">
           Buforowanie animacji pociągu...
         </div>
 
-        <!-- Awaryjny przycisk ręcznego uruchomienia, gdyby przeglądarka zablokowała autoplay -->
-        <button id="btnManualPlayVideo" onclick="manualPlayCutsceneVideo()" class="hidden absolute z-60 bg-pink-600 hover:bg-pink-500 text-white border-2 border-pink-300 rounded-2xl px-6 py-3.5 text-base sm:text-lg font-extrabold shadow-2xl flex items-center gap-2 transition active:scale-95">
+        <!-- Awaryjny przycisk ręcznego uruchomienia (uruchamia MP4 lub od razu płynny film klatkowy!) -->
+        <button id="btnManualPlayVideo" onclick="manualPlayCutsceneVideo()" class="hidden absolute z-60 bg-pink-600 hover:bg-pink-500 text-white border-2 border-pink-300 rounded-2xl px-6 py-3.5 text-base sm:text-lg font-extrabold shadow-2xl flex items-center gap-2 transition active:scale-95" style="position:absolute; z-index:60; cursor:pointer; background:#db2777; color:#fff; border:2px solid #f9a8d4; border-radius:16px; padding:14px 24px; font-weight:800; display:flex; align-items:center; gap:8px;">
           <span>▶️</span><span>Odtwórz filmik</span>
         </button>
 
         <!-- Pasek postępu odtwarzania cutscenki -->
-        <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-900/80 z-60 pointer-events-none">
-          <div id="cutsceneProgressBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-[width] duration-150"></div>
+        <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-900/80 z-60 pointer-events-none" style="position:absolute; bottom:0; left:0; right:0; height:6px; background:rgba(15,23,42,0.85); z-index:60; pointer-events:none;">
+          <div id="cutsceneProgressBar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-sky-400 transition-[width] duration-150" style="height:100%; width:0%; background:linear-gradient(90deg,#ec4899,#38bdf8);"></div>
         </div>
 
         <!-- Przyciski sterowania filmikiem -->
-        <div class="absolute bottom-3 right-3 z-60 flex items-center gap-2">
-          <button id="btnToggleMute" onclick="toggleVideoMute()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold shadow-lg">
+        <div class="absolute bottom-3 right-3 z-60 flex items-center gap-2" style="position:absolute; bottom:12px; right:12px; z-index:60; display:flex; align-items:center; gap:8px;">
+          <button id="btnToggleMute" onclick="toggleVideoMute()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold shadow-lg" style="cursor:pointer; background:rgba(15,23,42,0.88); color:#fff; border:1px solid #475569; border-radius:12px; padding:6px 12px; font-weight:600;">
             🔊 Dźwięk
           </button>
-          <button onclick="finishTrainCutscene()" class="bg-pink-600/90 hover:bg-pink-500 text-white border border-pink-400/70 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-lg">
+          <button onclick="finishTrainCutscene()" class="bg-pink-600/90 hover:bg-pink-500 text-white border border-pink-400/70 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-lg" style="cursor:pointer; background:rgba(219,39,119,0.92); color:#fff; border:1px solid rgba(244,114,182,0.75); border-radius:12px; padding:6px 14px; font-weight:700;">
             Pomiń ⏭️
           </button>
         </div>
@@ -410,7 +411,7 @@
     const CHAR_ANIM_SPEED = 0.4;
 
     function getAssetUrls(filename) {
-      const bust = "v=20261225b";
+      const bust = "v=20261225e";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -419,7 +420,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261225b";
+      const bust = "v=20261225e";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -432,6 +433,8 @@
       salon_armchair: { file: "salon_armchair.png", isSprite: false, label: "Mebel: Zielony fotel (z-sort)" },
       pantera_dom:    { file: "pantera_dom_clean.png", cols: 4, rows: 3, isSprite: true, rawGrid: true, label: "Różowa Pantera (w domu, bez ubrań)" },
       pantera_read:   { file: "pantera_read_clean.png", cols: 4, rows: 1, isSprite: true, rawGrid: true, label: "Różowa Pantera (czytanie gazety)" },
+      train_film1:    { file: "train_filmstrip_1.jpg", isSprite: false, label: "Film pociągu: klatki 1-16" },
+      train_film2:    { file: "train_filmstrip_2.jpg", isSprite: false, label: "Film pociągu: klatki 17-32" },
       pantera:        {
         file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
         fixedCells: [
@@ -2770,7 +2773,7 @@
       if (sc === "salon") {
         list.push({
           id: "exit_train",
-          x: 0, y: 240, w: 162, h: 300,
+          x: 0, y: 180, w: 162, h: 375,
           label: "Wyjdź na dworzec (🚂 Pociąg)",
           type: "exit",
           look: "Drzwi wyjściowe na dworzec! Kliknij, żeby wsiąść do pociągu do Irkucka!"
@@ -3994,6 +3997,7 @@
     // =========================================================================
     const cutsceneOverlay = document.getElementById("cutsceneOverlay");
     const trainVideo = document.getElementById("trainVideo");
+    const trainFilmstripCanvas = document.getElementById("trainFilmstripCanvas");
     const videoLoadingMsg = document.getElementById("videoLoadingMsg");
     const btnManualPlayVideo = document.getElementById("btnManualPlayVideo");
     const cutsceneProgressBar = document.getElementById("cutsceneProgressBar");
@@ -4004,6 +4008,10 @@
     let cutsceneOnFinish = null;
     let cutsceneOnFallback = null;
     let cutsceneLoadTimeout = null;
+    let cutsceneFilmstripAllowed = false;
+    let cutsceneFilmstripActive = false;
+    let cutsceneFilmstripRaf = null;
+    let cutsceneWatchdogTimeout = null;
 
     function updateMuteButtonUI() {
       btnToggleMute.textContent = trainVideo.muted ? "🔇 Wyciszony" : "🔊 Dźwięk";
@@ -4014,8 +4022,97 @@
       updateMuteButtonUI();
     }
 
+    function stopTrainFilmstripPlayback() {
+      cutsceneFilmstripActive = false;
+      if (cutsceneFilmstripRaf !== null) {
+        cancelAnimationFrame(cutsceneFilmstripRaf);
+        cutsceneFilmstripRaf = null;
+      }
+      if (trainFilmstripCanvas) trainFilmstripCanvas.classList.add("hidden");
+      if (trainVideo) trainVideo.classList.remove("hidden");
+    }
+
+    function startTrainFilmstripPlayback() {
+      if (!cutsceneActive || cutsceneFilmstripActive) return false;
+      const img1 = ASSETS.train_film1;
+      const img2 = ASSETS.train_film2;
+      if (!trainFilmstripCanvas || !img1 || !img2) return false;
+
+      // Wyłącz wiszący element <video> i przejmij płynne odtwarzanie 32 prawdziwych klatek z MP4!
+      if (cutsceneLoadTimeout !== null) {
+        clearTimeout(cutsceneLoadTimeout);
+        cutsceneLoadTimeout = null;
+      }
+      if (cutsceneWatchdogTimeout !== null) {
+        clearTimeout(cutsceneWatchdogTimeout);
+        cutsceneWatchdogTimeout = null;
+      }
+      try { trainVideo.pause(); } catch (_) {}
+      trainVideo.oncanplay = null;
+      trainVideo.onplaying = null;
+      trainVideo.ontimeupdate = null;
+      trainVideo.onended = null;
+      trainVideo.onerror = null;
+
+      cutsceneFilmstripActive = true;
+      trainVideo.classList.add("hidden");
+      if (videoLoadingMsg) videoLoadingMsg.classList.add("hidden");
+      if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
+      trainFilmstripCanvas.classList.remove("hidden");
+
+      const fctx = trainFilmstripCanvas.getContext("2d");
+      const totalFrames = 32;
+      const durationSec = 10.0;
+      const startMs = performance.now();
+      const cellW = img1.width / 4;
+      const cellH = img1.height / 4;
+
+      const drawFrameIdx = (idx, alpha) => {
+        const clamped = Math.max(0, Math.min(totalFrames - 1, idx));
+        const src = clamped < 16 ? img1 : img2;
+        const localIdx = clamped % 16;
+        const row = Math.floor(localIdx / 4);
+        const col = localIdx % 4;
+        fctx.save();
+        fctx.globalAlpha = alpha;
+        fctx.imageSmoothingEnabled = true;
+        fctx.imageSmoothingQuality = "high";
+        fctx.drawImage(src, col * cellW, row * cellH, cellW, cellH, 0, 0, 1280, 720);
+        fctx.restore();
+      };
+
+      const step = (now) => {
+        if (!cutsceneActive || !cutsceneFilmstripActive) return;
+        const elapsed = (now - startMs) / 1000;
+        const progress = Math.max(0, Math.min(1, elapsed / durationSec));
+        const exactFrame = progress * (totalFrames - 1);
+        const fA = Math.floor(exactFrame);
+        const fB = Math.min(totalFrames - 1, fA + 1);
+        const blend = exactFrame - fA;
+
+        fctx.fillStyle = "#000";
+        fctx.fillRect(0, 0, 1280, 720);
+        drawFrameIdx(fA, 1.0);
+        if (blend > 0.02 && fB !== fA) {
+          drawFrameIdx(fB, blend);
+        }
+
+        if (cutsceneProgressBar) {
+          cutsceneProgressBar.style.width = (progress * 100).toFixed(1) + "%";
+        }
+        if (elapsed >= durationSec) {
+          finishActiveCutscene();
+          return;
+        }
+        cutsceneFilmstripRaf = requestAnimationFrame(step);
+      };
+
+      cutsceneFilmstripRaf = requestAnimationFrame(step);
+      return true;
+    }
+
     function showManualPlayButton(msg) {
-      if (!cutsceneActive) return;
+      if (!cutsceneActive || cutsceneFilmstripActive) return;
       if (msg && videoLoadingMsg) {
         videoLoadingMsg.textContent = msg;
         videoLoadingMsg.classList.remove("hidden");
@@ -4029,14 +4126,43 @@
       if (!cutsceneActive) return;
       if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
       if (videoLoadingMsg) videoLoadingMsg.classList.add("hidden");
-      if (trainVideo.error && cutsceneCurrentUrls.length > 0) {
-        videoUrlIdx = 0;
-        trainVideo.src = cutsceneCurrentUrls[0];
-        trainVideo.load();
+      if (trainVideo.error) {
+        if (cutsceneFilmstripAllowed && startTrainFilmstripPlayback()) return;
+        if (cutsceneCurrentUrls.length > 0) {
+          videoUrlIdx = 0;
+          trainVideo.src = cutsceneCurrentUrls[0];
+          trainVideo.load();
+        }
       }
       trainVideo.muted = false;
       updateMuteButtonUI();
-      startVideoPlayback();
+      const startTimeBefore = trainVideo.currentTime || 0;
+      const playPromise = trainVideo.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          if (!cutsceneActive || cutsceneFilmstripActive) return;
+          trainVideo.muted = true;
+          updateMuteButtonUI();
+          const p2 = trainVideo.play();
+          if (p2 !== undefined) {
+            p2.catch(() => {
+              if (!cutsceneActive || cutsceneFilmstripActive) return;
+              if (!(cutsceneFilmstripAllowed && startTrainFilmstripPlayback())) {
+                showManualPlayButton("Kliknij Pomiń ⏭️ aby przejść dalej");
+              }
+            });
+          }
+        });
+      }
+      // Jeśli po 900ms wideo nadal stoi w miejscu — natychmiast włącz 32-klatkowy odtwarzacz Canvas!
+      if (cutsceneFilmstripAllowed) {
+        if (cutsceneWatchdogTimeout !== null) clearTimeout(cutsceneWatchdogTimeout);
+        cutsceneWatchdogTimeout = setTimeout(() => {
+          if (cutsceneActive && !cutsceneFilmstripActive && (trainVideo.paused || (trainVideo.currentTime || 0) <= startTimeBefore + 0.02)) {
+            startTrainFilmstripPlayback();
+          }
+        }, 900);
+      }
     }
 
     function clearCutscenePlayer() {
@@ -4044,7 +4170,13 @@
         clearTimeout(cutsceneLoadTimeout);
         cutsceneLoadTimeout = null;
       }
+      if (cutsceneWatchdogTimeout !== null) {
+        clearTimeout(cutsceneWatchdogTimeout);
+        cutsceneWatchdogTimeout = null;
+      }
+      stopTrainFilmstripPlayback();
       cutsceneActive = false;
+      cutsceneFilmstripAllowed = false;
       cutsceneCurrentUrls = [];
       trainVideo.pause();
       trainVideo.oncanplay = null;
@@ -4059,7 +4191,7 @@
       MusicEngine.resumeFromVideo();
     }
 
-    function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback, keepOverlayOnFail = false }) {
+    function playVideoCutscene({ filename, loadingText, fitMode = "contain", onFinish, onFallback, allowFilmstripFallback = false }) {
       stopGagSequence();
       clearDialogChoices();
       if (gameState.speech) gameState.speech.bubbleTimer = 0;
@@ -4073,9 +4205,14 @@
       }
       closeBellyInventory(true);
       closeBlackHoleImmediate();
+      stopTrainFilmstripPlayback();
+      if (cutsceneLoadTimeout !== null) { clearTimeout(cutsceneLoadTimeout); cutsceneLoadTimeout = null; }
+      if (cutsceneWatchdogTimeout !== null) { clearTimeout(cutsceneWatchdogTimeout); cutsceneWatchdogTimeout = null; }
       MusicEngine.pauseForVideo();
+
       const urls = getVideoUrls(filename);
       cutsceneCurrentUrls = urls;
+      cutsceneFilmstripAllowed = !!allowFilmstripFallback;
       videoUrlIdx = 0;
       cutsceneActive = true;
       cutsceneOnFinish = onFinish || null;
@@ -4084,6 +4221,7 @@
       trainVideo.className = fitMode === "cover"
         ? "w-full h-full object-cover bg-black"
         : "w-full h-full object-contain bg-black";
+      trainVideo.style.objectFit = fitMode === "cover" ? "cover" : "contain";
       videoLoadingMsg.textContent = loadingText || "Buforowanie animacji...";
       if (cutsceneProgressBar) cutsceneProgressBar.style.width = "0%";
       if (btnManualPlayVideo) btnManualPlayVideo.classList.add("hidden");
@@ -4102,14 +4240,16 @@
           clearTimeout(cutsceneLoadTimeout);
           cutsceneLoadTimeout = null;
         }
+        if (cutsceneWatchdogTimeout !== null) {
+          clearTimeout(cutsceneWatchdogTimeout);
+          cutsceneWatchdogTimeout = null;
+        }
       };
 
       const triggerFallback = (reason) => {
-        if (!cutsceneActive) return;
-        console.warn("[VideoCutscene] Wszystkie źródła zawiodły:", reason || "brak szczegółów", urls);
-        if (keepOverlayOnFail) {
-          clearLoadGuard();
-          showManualPlayButton("Kliknij ▶️ Odtwórz filmik lub Pomiń ⏭️");
+        if (!cutsceneActive || cutsceneFilmstripActive) return;
+        console.warn("[VideoCutscene] Przełączanie fallback:", reason || "brak szczegółów", urls);
+        if (cutsceneFilmstripAllowed && startTrainFilmstripPlayback()) {
           return;
         }
         const fb = cutsceneOnFallback;
@@ -4120,11 +4260,11 @@
       };
 
       const scheduleLoadGuard = () => {
-        clearLoadGuard();
+        if (cutsceneLoadTimeout !== null) clearTimeout(cutsceneLoadTimeout);
         cutsceneLoadTimeout = setTimeout(() => {
-          if (!playbackReady && cutsceneActive) {
+          if (!playbackReady && cutsceneActive && !cutsceneFilmstripActive) {
             const failedUrl = urls[videoUrlIdx] || trainVideo.currentSrc || trainVideo.src;
-            console.warn("[VideoCutscene] Timeout ładowania źródła:", failedUrl);
+            console.warn("[VideoCutscene] Timeout źródła:", failedUrl);
             videoUrlIdx++;
             if (videoUrlIdx < urls.length) {
               trainVideo.src = urls[videoUrlIdx];
@@ -4135,13 +4275,24 @@
               triggerFallback("timeout");
             }
           }
-        }, 20000);
+        }, 4000);
       };
 
+      // Szybki strażnik anty-zawieszeniowy (2.5s): jeśli <video> jest blokowane w podglądzie/telefonie i nie rusza,
+      // automatycznie przełącz na płynny 32-klatkowy odtwarzacz tego samego filmu (ZERO zawieszenia gry!).
+      if (cutsceneFilmstripAllowed) {
+        cutsceneWatchdogTimeout = setTimeout(() => {
+          if (cutsceneActive && !cutsceneFilmstripActive && (!playbackReady || trainVideo.paused || (trainVideo.currentTime || 0) < 0.04)) {
+            console.warn("[VideoCutscene] Watchdog 2.5s: <video> nie ruszyło — uruchamiam płynny film klatkowy.");
+            startTrainFilmstripPlayback();
+          }
+        }, 2500);
+      }
+
       trainVideo.oncanplay = () => {
-        if (!cutsceneActive) return;
+        if (!cutsceneActive || cutsceneFilmstripActive) return;
         playbackReady = true;
-        clearLoadGuard();
+        if (cutsceneLoadTimeout !== null) { clearTimeout(cutsceneLoadTimeout); cutsceneLoadTimeout = null; }
         videoLoadingMsg.classList.add("hidden");
         if (trainVideo.paused) {
           startVideoPlayback();
@@ -4149,7 +4300,7 @@
       };
 
       trainVideo.onplaying = () => {
-        if (!cutsceneActive) return;
+        if (!cutsceneActive || cutsceneFilmstripActive) return;
         playbackReady = true;
         clearLoadGuard();
         videoLoadingMsg.classList.add("hidden");
@@ -4157,7 +4308,7 @@
       };
 
       trainVideo.ontimeupdate = () => {
-        if (!cutsceneActive) return;
+        if (!cutsceneActive || cutsceneFilmstripActive) return;
         if (trainVideo.currentTime > 0.05) {
           playbackReady = true;
           clearLoadGuard();
@@ -4171,7 +4322,7 @@
       };
 
       trainVideo.onerror = () => {
-        if (!cutsceneActive) return;
+        if (!cutsceneActive || cutsceneFilmstripActive) return;
         const failedUrl = urls[videoUrlIdx] || trainVideo.currentSrc || trainVideo.src;
         const errCode = trainVideo.error ? trainVideo.error.code : "unknown";
         console.warn(`[VideoCutscene] Błąd wideo (code=${errCode}) dla URL: ${failedUrl}`);
@@ -4187,6 +4338,7 @@
       };
 
       trainVideo.onended = () => {
+        if (cutsceneFilmstripActive) return;
         if (cutsceneProgressBar) cutsceneProgressBar.style.width = "100%";
         finishActiveCutscene();
       };
@@ -4198,17 +4350,20 @@
     }
 
     function startVideoPlayback() {
+      if (!cutsceneActive || cutsceneFilmstripActive) return;
       const playPromise = trainVideo.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
-          if (!cutsceneActive) return;
+          if (!cutsceneActive || cutsceneFilmstripActive) return;
           trainVideo.muted = true;
           updateMuteButtonUI();
           const mutedPromise = trainVideo.play();
           if (mutedPromise !== undefined) {
             mutedPromise.catch(() => {
-              if (!cutsceneActive) return;
-              showManualPlayButton("");
+              if (!cutsceneActive || cutsceneFilmstripActive) return;
+              if (!(cutsceneFilmstripAllowed && startTrainFilmstripPlayback())) {
+                showManualPlayButton("");
+              }
             });
           }
         });
@@ -4233,7 +4388,7 @@
         filename: VIDEO_FILENAME,
         loadingText: "Buforowanie animacji pociągu na Syberię...",
         fitMode: "contain",
-        keepOverlayOnFail: true,
+        allowFilmstripFallback: true,
         onFinish: () => goToScene("irkuck"),
         onFallback: () => goToScene("irkuck")
       });
@@ -14208,7 +14363,7 @@
       clearDialogChoices();
 
       if (sc === "salon") {
-        if (inBox(x, y, 0, 240, 162, 300)) {
+        if (inBox(x, y, 0, 180, 162, 375)) {
           p.facingLeft = true;
           p.waypoints = [];
           gameState.salon.pendingAction = null;
@@ -14553,7 +14708,9 @@
 
     window.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (gameState.brzeg && gameState.brzeg.bottleNoteOpen) {
+        if (cutsceneActive) {
+          finishTrainCutscene();
+        } else if (gameState.brzeg && gameState.brzeg.bottleNoteOpen) {
           closeBottleNoteModal();
         } else if (gameState.baikalCutscene && gameState.baikalCutscene.active) {
           skipBaikalTrainCutscene();
