@@ -206,6 +206,7 @@
         <button id="btn-osada"  onclick="goToScene('osada')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">4. Osada</button>
         <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Dworzec</button>
         <button id="btn-brzeg"  onclick="goToScene('brzeg')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">6. Bajkał</button>
+        <button id="btn-samolot" onclick="goToScene('samolot')" class="nav-btn nav-btn-idle border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">✈️ Samolot</button>
         <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
         <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
       </div>
@@ -259,6 +260,9 @@
       </button>
       <button id="replayBaikalTrainBtn" onclick="startBaikalTrainCutscene({ fromScene: gameState.scene })" class="hidden absolute top-2 right-2 z-20 bg-indigo-900/90 hover:bg-pink-600 text-white border border-indigo-400/70 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
         🚂 Powtórz podróż pociągiem
+      </button>
+      <button id="replayBrzegFishBtn" onclick="replayBaikalGoldfishSequence()" class="hidden absolute top-2 right-2 z-20 bg-amber-600/90 hover:bg-pink-600 text-white border border-amber-300/70 rounded-xl px-3 py-1.5 text-xs font-bold shadow-lg transition">
+        ↺ Powtórz scenkę (🐠 → ✈️)
       </button>
 
       <!-- Ekran ładowania zasobów z GitHuba -->
@@ -409,9 +413,11 @@
 
     // Globalny mnożnik tempa animacji i reakcji wszystkich postaci (1.0 = pierwotne tempo, 0.4 = spokojne slow motion ~2.5x wolniej)
     const CHAR_ANIM_SPEED = 0.4;
+    // Nazwa przyjaciela dzwoniącego do Pantery na Bajkale (łatwa edycja w jednym miejscu)
+    const CALLER_NAME = "Pan Włówka";
 
     function getAssetUrls(filename) {
-      const bust = "v=20261225e";
+      const bust = "v=20261225f";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -420,7 +426,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261225e";
+      const bust = "v=20261225f";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -435,6 +441,8 @@
       pantera_read:   { file: "pantera_read_clean.png", cols: 4, rows: 1, isSprite: true, rawGrid: true, label: "Różowa Pantera (czytanie gazety)" },
       train_film1:    { file: "train_filmstrip_1.jpg", isSprite: false, label: "Film pociągu: klatki 1-16" },
       train_film2:    { file: "train_filmstrip_2.jpg", isSprite: false, label: "Film pociągu: klatki 17-32" },
+      bg_samolot:     { file: "bg_samolot.jpg", isSprite: false, optional: true, label: "Tło: Wnętrze samolotu" },
+      pan_wlowka:     { file: "pan_wlowka.png", isSprite: false, optional: true, label: "Pan Włówka (rozmowa telefoniczna)" },
       pantera:        {
         file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
         fixedCells: [
@@ -792,6 +800,20 @@
           leadVol: 0.15,
           chordVol: 0.075,
           bassVol: 0.21
+        },
+        samolot: {
+          stepMs: 325,
+          bass:   [41, null, 45, null, 48, null, 47, null, 45, null, 43, null, 40, null, 43, null],
+          chords: [
+            [53, 57, 60, 64], null, null, null, [55, 59, 62, 65], null, null, null,
+            [52, 55, 60, 64], null, null, null, [50, 53, 57, 60], null, [55, 59, 62], null
+          ],
+          melody: [72, null, 74, 76, null, 72, null, 69, 71, null, 74, null, 72, null, 67, null],
+          leadInst: "celesta",
+          chordInst: "pad",
+          leadVol: 0.135,
+          chordVol: 0.068,
+          bassVol: 0.19
         }
       },
 
@@ -1509,17 +1531,24 @@
         scene: "brzeg",
         title: "🧊 Zimowy Brzeg Jeziora Bajkał",
         body: "Najgłębsze jezioro świata (1642 m), zimą skute krystalicznym, śpiewającym lodem z przeręblami do połowu omula. Nad brzegiem wznosi się klif z tajemniczą wieżą, a na śniegu można odnaleźć cenne przedmioty i ukrytą wiadomość."
+      },
+      {
+        id: "samolot",
+        scene: "samolot",
+        title: "✈️ Podniebny Samolot Pana Włówki",
+        body: "Przytulny, klasyczny samolot pasażerski sunący wysoko ponad białymi chmurami. Pantera wskoczyła na pokład po ekspresowej drabinie linowej zrzuconej prosto nad zamarznięty Bajkał, by wyjaśnić tajemnicę z Panem Włówką."
       }
     ];
 
     const SCENE_META = {
-      salon:  { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",             btnId: "btn-salon"  },
-      irkuck: { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                   btnId: "btn-irkuck" },
-      jakuck: { subtitle: "Akt II — Mroźny Rynek w Jakucku",                      btnId: "btn-jakuck" },
-      krater: { subtitle: "Akt III — Krater Tajemniczego Meteorytu",              btnId: "btn-krater" },
-      osada:  { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem",    btnId: "btn-osada"  },
-      bajkal: { subtitle: "Akt IV — Dworzec z Wieżą nad Zamarzniętym Bajkałem",   btnId: "btn-bajkal" },
-      brzeg:  { subtitle: "Akt V — Zimowy Brzeg Jeziora Bajkał",                  btnId: "btn-brzeg"  }
+      salon:   { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",             btnId: "btn-salon"   },
+      irkuck:  { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                   btnId: "btn-irkuck"  },
+      jakuck:  { subtitle: "Akt II — Mroźny Rynek w Jakucku",                      btnId: "btn-jakuck"  },
+      krater:  { subtitle: "Akt III — Krater Tajemniczego Meteorytu",              btnId: "btn-krater"  },
+      osada:   { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem",    btnId: "btn-osada"   },
+      bajkal:  { subtitle: "Akt IV — Dworzec z Wieżą nad Zamarzniętym Bajkałem",   btnId: "btn-bajkal"  },
+      brzeg:   { subtitle: "Akt V — Zimowy Brzeg Jeziora Bajkał",                  btnId: "btn-brzeg"   },
+      samolot: { subtitle: "Akt VI — Wnętrze Samolotu (Lot do Pana Włówki)",       btnId: "btn-samolot" }
     };
 
     // =========================================================================
@@ -1869,7 +1898,7 @@
         goldenFishCaught: false,
         fishing: {
           active: false,
-          step: "idle", // "grab_rod" | "wait_bite" | "tug_fight" | "fish_leap" | "amaze_dialogue" | "stash_and_restore"
+          step: "idle", // "grab_rod" | "wait_bite" | "tug_fight" | "fish_leap" | "fish_dialog_1" | "fish_dialog_2" | "fish_dialog_3" | "panther_ponder" | "stash_fish" | "phone_pause" | "phone_ring" | "phone_answer" | "phone_call_wlowka" | "phone_call_panther" | "phone_hangup" | "post_call_wait" | "ladder_drop" | "ladder_climb" | "fade_to_samolot"
           timer: 0,
           burstMask: 0,
           rodInHand: false,
@@ -1882,8 +1911,30 @@
           fishScale: 1,
           fishGlow: 0,
           amazeLevel: 0,
+          ponderProgress: 0,
+          phoneRinging: false,
+          phoneInHand: false,
+          callOverlayAlpha: 0,
+          activeCaller: null, // "wlowka" | "pantera" | null
+          ladderVisible: false,
+          ladderDropProgress: 0,
+          ladderX: 930,
+          ladderBottomY: 546,
+          ladderSwayTime: 0,
+          climbProgress: 0,
+          climbStartY: 552,
+          fadeOutAlpha: 0,
           waterDrops: []
         }
+      },
+
+      samolot: {
+        arrivedByLadder: false,
+        fadeInAlpha: 0,
+        examinedWindow: false,
+        examinedCockpit: false,
+        examinedSeats: false,
+        pendingAction: null
       },
 
       bajkal: {
@@ -2211,16 +2262,21 @@
       const keys = Object.keys(ASSETS_CONFIG);
       let loadedOk = 0;
       const missingAssets = [];
+      let requiredTotal = 0;
+      let requiredLoaded = 0;
       for (const k of keys) {
+        const cfg = ASSETS_CONFIG[k];
         const st = box.assetStatus[k];
+        if (!cfg.optional) requiredTotal++;
         if (st && st.ok && ASSETS[k]) {
           loadedOk++;
-        } else {
-          missingAssets.push(k + (ASSETS_CONFIG[k].file ? (" (" + ASSETS_CONFIG[k].file + ")") : " (brak nazwy)"));
+          if (!cfg.optional) requiredLoaded++;
+        } else if (!cfg.optional) {
+          missingAssets.push(k + (cfg.file ? (" (" + cfg.file + ")") : " (brak nazwy)"));
         }
       }
       results.push({
-        ok: loadedOk === keys.length,
+        ok: requiredLoaded === requiredTotal,
         name: "Zasoby GitHub",
         detail: `${loadedOk}/${keys.length} załadowanych` + (missingAssets.length ? ` | Braki: ${missingAssets.join(", ")}` : "")
       });
@@ -2241,7 +2297,7 @@
       });
 
       const prevScene = gameState.scene;
-      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg"];
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot"];
       let sceneErrors = [];
       let hotspotCounts = [];
       for (const sc of scenes) {
@@ -2762,6 +2818,9 @@
       if (scene === "bajkal") {
         return Math.max(0.82, Math.min(1.04, 0.84 + ((feetY - 535) / 145) * 0.20));
       }
+      if (scene === "samolot") {
+        return Math.max(0.86, Math.min(1.06, 0.88 + ((feetY - 548) / 145) * 0.18));
+      }
       if (scene === "salon") {
         return Math.max(0.93, Math.min(1.00, 0.93 + ((feetY - 550) / 145) * 0.07));
       }
@@ -2868,6 +2927,11 @@
         list.push({ id: "frozen_lake",    x: 420,          y: 355, w: 225, h: 165, label: "Zamarznięty Bajkał w dole", type: "look", look: "W dole lśni zamarznięta tafla jeziora Bajkał! Ścieżką w prawo („6. Bajkał”) można zejść prosto na brzeg." });
         list.push({ id: "tower_lantern",  x: 785,          y: 312, w: 62,  h: 82,  label: "Świecąca latarnia", type: "look", look: "Ciepły płomień latarni kołysze się na mroźnym wietrze. Wygląda na to, że ktoś w wieży jest w domu!" });
         list.push({ id: "tower_door",     x: 848,          y: 308, w: 132, h: 192, label: "Drzwi Kręconej Wieży", type: "use", look: "Ciężkie dębowe drzwi z żelaznymi okuciami u stóp tajemniczej kręconej wieży na Dworcu." });
+      } else if (sc === "samolot") {
+        list.push({ id: "samolot_exit",    x: 18,   y: 510, w: 128, h: 135, label: "Spadochron / Wróć nad Bajkał", type: "exit", look: "Lina i awaryjny spadochron — na wszelki wypadek można wrócić nad zamarznięty Bajkał!" });
+        list.push({ id: "samolot_window",  x: 24,   y: 210, w: 465, h: 175, label: "Okno z chmurami",              type: "look", look: "Błękitne niebo i puszyste chmury suną za owalnym oknem! Lecimy wysoko ponad Syberią." });
+        list.push({ id: "samolot_seats",   x: 290,  y: 325, w: 680, h: 215, label: "Fotele pasażerskie",           type: "use",  look: "Wygodne, klasyczne fotele w turkusowym kolorze — wygląda na to, że mamy cały pokład dla siebie!" });
+        list.push({ id: "samolot_cockpit", x: 1095, y: 165, w: 165, h: 350, label: "Drzwi kokpitu",                type: "use",  look: "Zamknięte drzwi do kokpitu z ciepłymi zielonymi lampkami. Może za nimi czeka sam Pan Włówka?" });
       }
       return list;
     }
@@ -2884,6 +2948,8 @@
       if (s.includes("husky") || s.includes("pies")) return "🐺";
       if (s.includes("babci")) return "👵";
       if (s.includes("klaun")) return "🤡";
+      if (s.includes("rybk")) return "🐠";
+      if (s.includes("włówk")) return "📞";
       if (s.includes("badacz") || s.includes("naukowiec")) return "🔬";
       if (s.includes("podróżnicz")) return "👧";
       if (s.includes("podróżnik")) return "🧳";
@@ -3604,6 +3670,16 @@
           btnBaikal.classList.remove("hidden");
         } else {
           btnBaikal.classList.add("hidden");
+        }
+      }
+
+      const btnBrzegFish = document.getElementById("replayBrzegFishBtn");
+      if (btnBrzegFish) {
+        const fishRunning = !!(gameState.brzeg && gameState.brzeg.fishing && gameState.brzeg.fishing.active);
+        if (!inBaikalCut && gameState.scene === "brzeg" && !fishRunning && !window.__DEV_BOX__.pickerActive) {
+          btnBrzegFish.classList.remove("hidden");
+        } else {
+          btnBrzegFish.classList.add("hidden");
         }
       }
     }
@@ -4960,6 +5036,16 @@
           br.fishing.fishVisible = false;
           br.fishing.fishHeld = false;
           br.fishing.amazeLevel = 0;
+          br.fishing.ponderProgress = 0;
+          br.fishing.phoneRinging = false;
+          br.fishing.phoneInHand = false;
+          br.fishing.callOverlayAlpha = 0;
+          br.fishing.activeCaller = null;
+          br.fishing.ladderVisible = false;
+          br.fishing.ladderDropProgress = 0;
+          br.fishing.ladderSwayTime = 0;
+          br.fishing.climbProgress = 0;
+          br.fishing.fadeOutAlpha = 0;
           br.fishing.waterDrops = [];
         }
         closeBottleNoteModal();
@@ -5000,11 +5086,134 @@
             ? "Oto Dworzec z kręconą wieżą! Ścieżką w prawo („6. Bajkał”) możemy zejść prosto nad zamarznięty brzeg jeziora Bajkał."
             : "Oto Dworzec z tajemniczą kręconą wieżą! Porozmawiajmy z Gospodynią Dworca przy schodach — na pewno wskaże nam drogę nad Jezioro Bajkał.");
         }
+      } else if (sceneKey === "samolot") {
+        closeBottleNoteModal();
+        ensurePostKraterInventory();
+        const sm = gameState.samolot;
+        sm.pendingAction = null;
+        sm.arrivedByLadder = !!(opts && opts.fromLadder);
+        sm.fadeInAlpha = (opts && opts.fromLadder) ? 1.0 : 0;
+        p.x = 340; p.targetX = 340;
+        p.feetY = 646; p.targetFeetY = 646;
+        p.facingLeft = false;
+        say("Różowa Pantera", `Uff, zdążyłem złapać drabinę! Gdzie właściwie jest ${CALLER_NAME}...?`);
       }
 
       updateNavButtons();
       updateReplayButtonUI();
       updateGagBadgeUI();
+    }
+
+    function startBaikalGoldfishSequence() {
+      const br = gameState.brzeg;
+      const p = gameState.pantera;
+      const f = br.fishing;
+      br.introStage = "done";
+      br.fadeAlpha = 0;
+      br.pendingAction = null;
+      p.x = 952; p.targetX = 952;
+      p.feetY = 552; p.targetFeetY = 552;
+      p.facingLeft = true;
+      p.lean = 0;
+      p.recoilX = 0;
+      f.active = true;
+      f.step = "grab_rod";
+      f.timer = 0;
+      f.burstMask = 0;
+      f.rodInHand = false;
+      f.rodTension = 0;
+      f.fishVisible = false;
+      f.fishHeld = false;
+      f.fishX = 846;
+      f.fishY = 500;
+      f.fishRot = 0;
+      f.fishScale = 1;
+      f.fishGlow = 0;
+      f.amazeLevel = 0;
+      f.ponderProgress = 0;
+      f.phoneRinging = false;
+      f.phoneInHand = false;
+      f.callOverlayAlpha = 0;
+      f.activeCaller = null;
+      f.ladderVisible = false;
+      f.ladderDropProgress = 0;
+      f.ladderX = 924;
+      f.ladderBottomY = p.feetY - 4;
+      f.ladderSwayTime = 0;
+      f.climbProgress = 0;
+      f.climbStartY = p.feetY;
+      f.fadeOutAlpha = 0;
+      f.waterDrops = [];
+      say("Różowa Pantera", "Sprawdźmy tę wędkę przy przerębli... Ciekawe, czy coś dzisiaj bierze pod lodem!");
+      updateReplayButtonUI();
+      updateGagBadgeUI();
+    }
+
+    function replayBaikalGoldfishSequence() {
+      if (gameState.scene !== "brzeg") {
+        goToScene("brzeg");
+      }
+      gameState.brzeg.goldenFishCaught = false;
+      startBaikalGoldfishSequence();
+    }
+
+    function advanceBaikalGoldfishDialogStep() {
+      const br = gameState.brzeg;
+      if (gameState.scene !== "brzeg" || !br.fishing || !br.fishing.active) return false;
+      const f = br.fishing;
+      // Pozwól graczowi kliknąć, by przyspieszyć pisanie lub przejść do kolejnej kwestii dialogu rybki / telefonu
+      if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+        gameState.speech.shownChars = gameState.speech.fullText.length;
+        document.getElementById("dialogText").textContent = gameState.speech.fullText;
+        return true;
+      }
+      if (f.step === "fish_dialog_1") {
+        f.step = "fish_dialog_2";
+        f.timer = 0;
+        f.burstMask = 0;
+        say("Różowa Pantera", "O co w tym wszystkim chodzi?");
+        return true;
+      }
+      if (f.step === "fish_dialog_2") {
+        f.step = "fish_dialog_3";
+        f.timer = 0;
+        f.burstMask = 0;
+        say("Złota Rybka", "To powrót do Twoich poprzednich zagadek.");
+        return true;
+      }
+      if (f.step === "fish_dialog_3") {
+        f.step = "panther_ponder";
+        f.timer = 0;
+        f.burstMask = 0;
+        f.ponderProgress = 0;
+        gameState.speech.bubbleTimer = 0;
+        return true;
+      }
+      if (f.step === "phone_ring") {
+        f.step = "phone_answer";
+        f.timer = 0;
+        f.burstMask = 0;
+        f.phoneRinging = false;
+        f.phoneInHand = true;
+        return true;
+      }
+      if (f.step === "phone_call_wlowka") {
+        f.step = "phone_call_panther";
+        f.timer = 0;
+        f.burstMask = 0;
+        f.activeCaller = "pantera";
+        say("Różowa Pantera", `${CALLER_NAME}?! No dobrze, już lecę... tylko jak?`);
+        return true;
+      }
+      if (f.step === "phone_call_panther") {
+        f.step = "phone_hangup";
+        f.timer = 0;
+        f.burstMask = 0;
+        f.activeCaller = null;
+        gameState.speech.bubbleTimer = 0;
+        return true;
+      }
+      return false;
     }
 
     // =========================================================================
@@ -5102,7 +5311,7 @@
         }
       }
 
-      if (gameState.scene !== "salon") {
+      if (gameState.scene !== "salon" && gameState.scene !== "samolot") {
         const windMult = gameState.scene === "jakuck" ? 1.8 : 1.0;
         for (const f of gameState.snowflakes) {
           f.y += f.vy * dt;
@@ -7594,82 +7803,264 @@
             }
 
             if (f.timer >= 1.25) {
-              f.step = "amaze_dialogue";
+              // ETAP 1: Złota Rybka unosi się przed Panterą na wysokości rozmowy i wypowiada pierwszą kwestię!
+              f.step = "fish_dialog_1";
               f.timer = 0;
               f.burstMask = 0;
               f.fishHeld = true;
-              f.fishX = p.x - 28 * df;
-              f.fishY = p.feetY - 118 * df;
+              f.fishX = p.x - 48 * df;
+              f.fishY = p.feetY - 134 * df;
               f.fishRot = 0;
-              f.fishScale = 1.05;
+              f.fishScale = 1.08;
               f.rodTension = 0;
               p.lean = 0;
               p.recoilX = 0;
-              BaikalShoreAudio.playPickup();
               spawnSparks(f.fishX, f.fishY, 22, "#fde047", 90);
               spawnFloatingText("ZŁOTA RYBKA!! ✨", f.fishX - 10, f.fishY - 46, "#fde047", 28, 1.6);
 
-              // Hook fabularny dla ewentualnej przyszłej kwestii Złotej Rybki
               window.__BAIKAL_GOLDEN_FISH_HOOK__ = {
                 caughtAt: Date.now(),
-                fishLine: null,
+                fishLine: "Możesz otrzymać ode mnie trzy życzenia... ale na razie spełnię Twoje pierwsze.",
                 scene: "brzeg"
               };
               try {
                 window.dispatchEvent(new CustomEvent("pinkpanther:golden_fish_caught", { detail: window.__BAIKAL_GOLDEN_FISH_HOOK__ }));
               } catch (_) {}
 
-              say("Różowa Pantera", "Niesamowite! Złota rybka… w środku zimy na Bajkale! Czuję, że to coś naprawdę ważnego. Lepiej jej nie wypuszczać — jeszcze się przyda!");
+              say("Złota Rybka", "Możesz otrzymać ode mnie trzy życzenia... ale na razie spełnię Twoje pierwsze.");
             }
-          } else if (f.step === "amaze_dialogue") {
+          } else if (f.step === "fish_dialog_1") {
             p.facingLeft = true;
             f.amazeLevel = Math.min(1, f.timer / 0.35);
             f.fishHeld = true;
-            f.fishX = p.x - 28 * df;
-            f.fishY = p.feetY - 118 * df + Math.sin(f.timer * 4.2) * 3.5;
-            f.fishRot = Math.sin(f.timer * 3.2) * 0.08;
-            f.fishGlow = 0.8 + Math.sin(f.timer * 7) * 0.2;
-            if (f.timer >= 3.85) {
-              f.step = "stash_and_restore";
+            f.fishX = p.x - 48 * df;
+            f.fishY = p.feetY - 134 * df + Math.sin(f.timer * (4.0 * CHAR_ANIM_SPEED + 1.8)) * 4.0;
+            f.fishRot = Math.sin(f.timer * 2.6) * 0.08;
+            f.fishGlow = 0.85 + Math.sin(f.timer * 6) * 0.15;
+            if (f.timer >= 4.2) {
+              f.step = "fish_dialog_2";
               f.timer = 0;
               f.burstMask = 0;
-              f.amazeLevel = 0;
+              say("Różowa Pantera", "O co w tym wszystkim chodzi?");
             }
-          } else if (f.step === "stash_and_restore") {
+          } else if (f.step === "fish_dialog_2") {
+            p.facingLeft = true;
+            f.fishHeld = true;
+            f.fishX = p.x - 48 * df;
+            f.fishY = p.feetY - 134 * df + Math.sin(f.timer * 3.0) * 3.5;
+            f.fishRot = Math.sin(f.timer * 2.2) * 0.06;
+            f.fishGlow = 0.78 + Math.sin(f.timer * 5) * 0.15;
+            if (f.timer >= 3.0) {
+              f.step = "fish_dialog_3";
+              f.timer = 0;
+              f.burstMask = 0;
+              say("Złota Rybka", "To powrót do Twoich poprzednich zagadek.");
+            }
+          } else if (f.step === "fish_dialog_3") {
+            p.facingLeft = true;
+            f.fishHeld = true;
+            f.fishX = p.x - 48 * df;
+            f.fishY = p.feetY - 134 * df + Math.sin(f.timer * 3.4) * 4.0;
+            f.fishRot = Math.sin(f.timer * 2.8) * 0.08;
+            f.fishGlow = 0.88 + Math.sin(f.timer * 6.5) * 0.12;
+            if (f.timer >= 3.8) {
+              f.step = "panther_ponder";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.ponderProgress = 0;
+              f.amazeLevel = 0;
+              gameState.speech.bubbleTimer = 0;
+            }
+          } else if (f.step === "panther_ponder") {
+            // Faza spokojnego zamyślenia Pantery (~2.3 s): lekkie pochylenie, chmurka myśli 🤔 ...hmm?
+            p.facingLeft = true;
+            f.ponderProgress = Math.min(1, f.timer / 2.3);
+            p.lean = -0.045 * Math.sin(Math.min(1, f.timer / 2.3) * Math.PI);
+            f.fishHeld = true;
+            f.fishX = p.x - 46 * df;
+            f.fishY = p.feetY - 128 * df + Math.sin(f.timer * 2.4) * 3.0;
+            f.fishRot = Math.sin(f.timer * 2.0) * 0.05;
+            f.fishGlow = 0.72 + Math.sin(f.timer * 4.5) * 0.12;
+            if (f.timer >= 1.25 && !(f.burstMask & 2)) {
+              f.burstMask |= 2;
+              spawnFloatingText("?", p.x + 28, p.feetY - 246 * df, "#bae6fd", 30, 1.2);
+            }
+            if (f.timer >= 2.3) {
+              f.step = "stash_fish";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.ponderProgress = 0;
+              p.lean = 0;
+            }
+          } else if (f.step === "stash_fish") {
+            // Schowanie Złotej Rybki do kieszeni / brzucha Pantery (drawPantherOpenBelly + pływanie w kółko w okrągłym brzuchu!)
             p.facingLeft = true;
             if (!(f.burstMask & 1)) {
               f.burstMask |= 1;
               f.fishVisible = false;
               f.fishHeld = false;
               br.goldenFishCaught = true;
-              BaikalShoreAudio.playPickup();
               addItem(
                 "golden_fish",
                 "🐠",
                 "Złota Rybka",
-                "Lśniąca, magiczna Złota Rybka wyłowiona z przerębli Bajkału! Kluczowy przedmiot fabularny — z pewnością okaże się bezcenna w dalszej części wyprawy.",
+                "Lśniąca, magiczna Złota Rybka wyłowiona z przerębli Bajkału! Obiecała trzy życzenia — pierwsze właśnie zaczyna się spełniać.",
                 f.fishX,
                 f.fishY
               );
               spawnSparks(p.x - 10 * df, p.feetY - 102 * df, 26, "#fde047", 110);
-              showBannerToast("Zdobyto: Złota Rybka", "Kluczowy przedmiot fabularny schowany do brzucha Pantery!", "🐠", "gold", 4.6);
+              showBannerToast("Zdobyto: Złota Rybka", "Schowana w brzuchu Pantery — pierwsze życzenie już działa!", "🐠", "gold", 3.6);
             }
-            if (f.rodInHand && f.timer >= 0.65) {
-              f.rodInHand = false; // Wędka wraca estetycznie na swoje miejsce przy przerębli!
+            if (f.rodInHand && f.timer >= 0.55) {
+              f.rodInHand = false; // Wędka wraca na swoje miejsce przy przerębli
               spawnSparks(888, 418, 8, "#bae6fd", 45);
             }
             if (f.timer >= 1.25) {
+              f.step = "phone_pause";
+              f.timer = 0;
+              f.burstMask = 0;
+            }
+          } else if (f.step === "phone_pause") {
+            // Krótka spokojna pauza (~0.8 s) tuż po schowaniu rybki
+            p.facingLeft = true;
+            if (f.timer >= 0.8) {
+              f.step = "phone_ring";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.phoneRinging = true;
+              f.phoneInHand = false;
+              // Wyłącznie wizualne dzwonienie — ZERO SFX!
+              spawnFloatingText("DRRRYŃ! DRRRYŃ!", p.x - 24, p.feetY - 196 * df, "#fde047", 28, 1.5);
+            }
+          } else if (f.step === "phone_ring") {
+            p.facingLeft = true;
+            f.phoneRinging = true;
+            if (f.timer >= 1.1 && !(f.burstMask & 1)) {
+              f.burstMask |= 1;
+              spawnFloatingText("DRRRYŃ!", p.x + 12, p.feetY - 210 * df, "#38bdf8", 27, 1.2);
+            }
+            if (f.timer >= 2.15) {
+              f.step = "phone_answer";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.phoneRinging = false;
+              f.phoneInHand = true;
+            }
+          } else if (f.step === "phone_answer") {
+            p.facingLeft = true;
+            f.phoneInHand = true;
+            f.callOverlayAlpha = Math.min(1, f.timer / 0.45);
+            if (f.timer >= 0.50) {
+              f.callOverlayAlpha = 1;
+              f.step = "phone_call_wlowka";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.activeCaller = "wlowka";
+              say(CALLER_NAME, "Różowy, musisz się ze mną koniecznie spotkać, ponieważ mamy coś do wyjaśnienia.");
+            }
+          } else if (f.step === "phone_call_wlowka") {
+            p.facingLeft = true;
+            f.phoneInHand = true;
+            f.callOverlayAlpha = 1;
+            f.activeCaller = "wlowka";
+            if (f.timer >= 4.6) {
+              f.step = "phone_call_panther";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.activeCaller = "pantera";
+              say("Różowa Pantera", `${CALLER_NAME}?! No dobrze, już lecę... tylko jak?`);
+            }
+          } else if (f.step === "phone_call_panther") {
+            p.facingLeft = true;
+            f.phoneInHand = true;
+            f.callOverlayAlpha = 1;
+            f.activeCaller = "pantera";
+            if (f.timer >= 3.2) {
+              f.step = "phone_hangup";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.activeCaller = null;
+              gameState.speech.bubbleTimer = 0;
+            }
+          } else if (f.step === "phone_hangup") {
+            p.facingLeft = true;
+            f.callOverlayAlpha = Math.max(0, 1 - f.timer / 0.42);
+            if (f.timer >= 0.45) {
+              f.callOverlayAlpha = 0;
+              f.phoneInHand = false;
+              f.step = "post_call_wait";
+              f.timer = 0;
+              f.burstMask = 0;
+            }
+          } else if (f.step === "post_call_wait") {
+            // ETAP 3.1: Spokojna pauza dokładnie 3.5 s (w przedziale 3–4 s) — Pantera rozgląda się w ciszy
+            p.facingLeft = f.timer < 1.3 || f.timer > 2.4;
+            if (f.timer >= 2.55 && !(f.burstMask & 1)) {
+              f.burstMask |= 1;
+              spawnFloatingText("?", p.x + 6, p.feetY - 212 * df, "#fde047", 34, 1.1);
+            }
+            if (f.timer >= 3.5) {
+              f.step = "ladder_drop";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.ladderVisible = true;
+              f.ladderDropProgress = 0;
+              f.ladderX = Math.round(p.x - 18);
+              f.ladderBottomY = Math.round(p.feetY - 6);
+              f.ladderSwayTime = 0;
+              p.facingLeft = true;
+            }
+          } else if (f.step === "ladder_drop") {
+            // ETAP 3.2: Z góry ekranu spada WYŁĄCZNIE sama drabina linowa (ZERO samolotu, śmigła ani podwozia!)
+            p.facingLeft = true;
+            f.ladderVisible = true;
+            f.ladderDropProgress = Math.min(1, f.timer / 0.68);
+            f.ladderSwayTime += dt;
+            if (f.timer >= 0.68 && !(f.burstMask & 1)) {
+              f.burstMask |= 1;
+              spawnSnowBurst(f.ladderX, f.ladderBottomY + 6, 10, 0.35);
+            }
+            if (f.timer >= 1.15) {
+              f.step = "ladder_climb";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.climbProgress = 0;
+              f.climbStartY = p.feetY;
+              p.x = f.ladderX;
+              p.targetX = f.ladderX;
+              p.facingLeft = true;
+            }
+          } else if (f.step === "ladder_climb") {
+            // ETAP 3.3: Ekspresowa wspinaczka w górę i całkowite zniknięcie za górną krawędzią w DOKŁADNIE 1.0 s!
+            f.ladderVisible = true;
+            f.ladderDropProgress = 1;
+            f.ladderSwayTime += dt;
+            const u = Math.max(0, Math.min(1, f.timer / 1.0));
+            f.climbProgress = u;
+            // Płynne przyspieszenie w górę (quadratic ease-in + linear): przy u = 1.0 Pantera jest całkowicie nad y = 0!
+            const easeUp = u * (0.42 + 0.58 * u);
+            const climbTargetY = -30; // feetY = -30 -> cała sylwetka ponad górną krawędzią ekranu (y = 0)
+            p.x = f.ladderX + Math.sin(u * Math.PI * 6) * 2.5;
+            p.feetY = f.climbStartY + (climbTargetY - f.climbStartY) * easeUp;
+            if (f.timer >= 1.0) {
+              f.step = "fade_to_samolot";
+              f.timer = 0;
+              f.burstMask = 0;
+              f.fadeOutAlpha = 0;
+            }
+          } else if (f.step === "fade_to_samolot") {
+            // ETAP 3.4: Krótki, miękki fade (~0.32 s) i wejście bezpośrednio do nowej sceny 'samolot' (bez czarnej dziury!)
+            f.ladderVisible = true;
+            f.ladderSwayTime += dt;
+            f.fadeOutAlpha = Math.min(1, f.timer / 0.32);
+            if (f.timer >= 0.34) {
               f.active = false;
               f.step = "idle";
               f.timer = 0;
-              f.rodInHand = false;
-              f.rodTension = 0;
-              f.fishVisible = false;
-              f.fishHeld = false;
-              f.amazeLevel = 0;
-              p.lean = 0;
-              p.recoilX = 0;
-              updateGagBadgeUI();
+              f.fadeOutAlpha = 0;
+              f.ladderVisible = false;
+              goToScene("samolot", { fromLadder: true });
+              return;
             }
           }
         }
@@ -7691,7 +8082,6 @@
             p.facingLeft = false;
             br.lookHoleTimer = 2.0;
             br.ripplePulse = 1.0;
-            BaikalShoreAudio.playWaterSplash();
             spawnSparks(825, 498, 12, "#bae6fd", 55);
             say("Różowa Pantera", "Brr, lodowata i strasznie głęboka... Coś tu przed chwilą drgnęło?");
           } else if (act === "wedka") {
@@ -7699,27 +8089,11 @@
             if (br.goldenFishCaught) {
               br.rodBendTimer = 0.85;
               br.ripplePulse = 0.6;
-              say("Różowa Pantera", "Najważniejszy połów dnia już mam — nic więcej tu nie weźmie.");
+              say("Różowa Pantera", "Najważniejszy połów dnia już mam! (Kliknij „↺ Powtórz scenkę” w prawym górnym rogu, żeby jeszcze raz rozegrać scenkę ze Złotą Rybką i samolotem.)");
             } else {
-              // Pełna, 4-etapowa animacja łowienia zakończona wyciągnięciem Złotej Rybki!
-              const f = br.fishing;
-              f.active = true;
-              f.step = "grab_rod";
-              f.timer = 0;
-              f.burstMask = 0;
-              f.rodInHand = false;
-              f.rodTension = 0;
-              f.fishVisible = false;
-              f.fishHeld = false;
-              f.amazeLevel = 0;
-              f.waterDrops = [];
-              p.x = 952; p.targetX = 952;
-              p.feetY = 552; p.targetFeetY = 552;
-              p.facingLeft = true;
               br.iceSlipVx = 0;
               br.iceSlipVy = 0;
-              say("Różowa Pantera", "Sprawdźmy tę wędkę... może w lodowatych głębinach Bajkału coś jednak pływa?");
-              updateGagBadgeUI();
+              startBaikalGoldfishSequence();
             }
           } else if (act === "skrzynka" || act === "stolek") {
             p.facingLeft = false;
@@ -7820,6 +8194,38 @@
               spawnFloatingText("PUK, PUK!", 912, 330, "#bae6fd", 28, 1.3);
               say("Różowa Pantera", "Solidne dębowe drzwi z żelaznymi okuciami! Przyda się klucz znad jeziora Bajkał i meteoryt z 3. Krateru.");
             }
+          }
+        }
+      }
+
+      // SCENA 7: WNĘTRZE SAMOLOTU (LOT DO PANA WŁÓWKI)
+      if (sc === "samolot") {
+        const sm = gameState.samolot;
+        if (sm.fadeInAlpha > 0) {
+          sm.fadeInAlpha = Math.max(0, sm.fadeInAlpha - dt * 2.4);
+        }
+        if (!isLocked && dist <= 6 && sm.pendingAction) {
+          const act = sm.pendingAction;
+          sm.pendingAction = null;
+
+          if (act === "samolot_exit") {
+            travelViaBlackHole("brzeg");
+            return;
+          } else if (act === "samolot_window") {
+            sm.examinedWindow = true;
+            p.facingLeft = true;
+            spawnSparks(195, 290, 10, "#e0f2fe", 50);
+            say("Różowa Pantera", "Błękitne niebo i puszyste chmury pod nami! Kto by pomyślał, że po drabinie z Bajkału trafię prosto na pokład samolotu.");
+          } else if (act === "samolot_seats") {
+            sm.examinedSeats = true;
+            p.facingLeft = false;
+            say("Różowa Pantera", "Wygodne, klasyczne turkusowe fotele! Cały pokład pusty — wygląda na to, że to prywatny lot od Pana Włówki.");
+          } else if (act === "samolot_cockpit") {
+            sm.examinedCockpit = true;
+            p.facingLeft = false;
+            spawnFloatingText("PUK, PUK!", 1165, 290, "#fde047", 28, 1.3);
+            spawnSparks(1165, 340, 12, "#4ade80", 60);
+            say("Różowa Pantera", `Halo? ${CALLER_NAME}, jesteś tam w kokpicie? Zielone lampki się świecą — wygląda na to, że lada chwila porozmawiamy!`);
           }
         }
       }
@@ -10278,6 +10684,83 @@
 
         drawExitArrow(75, 372, "left", "3. Krater");
         drawExitArrow(WORLD_W - 75, 448, "right", "6. Bajkał");
+      } else if (sc === "samolot") {
+        if (ASSETS.bg_samolot) {
+          drawCoverImage(ASSETS.bg_samolot);
+        } else {
+          // Zapasowe rysunkowe wnętrze samolotu na Canvas 2D (na wypadek braku pliku bg_samolot.jpg)
+          ctx.save();
+          const wallGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+          wallGrad.addColorStop(0, "#f5e6c8");
+          wallGrad.addColorStop(0.65, "#e6d2ae");
+          wallGrad.addColorStop(1, "#6b2838");
+          ctx.fillStyle = wallGrad;
+          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+          // Korytarz z dywanem
+          ctx.fillStyle = "#7c2d3f";
+          ctx.fillRect(0, 515, WORLD_W, 205);
+          ctx.strokeStyle = "#3f1320";
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(0, 515); ctx.lineTo(WORLD_W, 515); ctx.stroke();
+          // Owalne okna z niebem i chmurami
+          for (let i = 0; i < 6; i++) {
+            const wx = 115 + i * 162;
+            const wy = 290;
+            ctx.fillStyle = "#7dd3fc";
+            ctx.strokeStyle = "#1e293b";
+            ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.ellipse(wx, wy, 48, 66, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            const cxOff = ((t * 28 + i * 40) % 70) - 35;
+            ctx.beginPath(); ctx.ellipse(wx + cxOff, wy + 18, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          // Rzędy turkusowych foteli
+          for (let i = 0; i < 5; i++) {
+            const sx = 120 + i * 188;
+            ctx.fillStyle = i % 2 === 0 ? "#2d7d7d" : "#3a6b8c";
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.roundRect(sx, 330, 118, 175, 16); ctx.fill(); ctx.stroke();
+          }
+          // Drzwi kokpitu po prawej
+          ctx.fillStyle = "#f4e7ce";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.roundRect(1110, 175, 132, 335, [22, 22, 0, 0]); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Subtelny ruch chmur i ciepłych refleksów słońca za owalnymi oknami kabiny
+        ctx.save();
+        const winCenters = [[94, 304, 44, 62], [326, 308, 40, 58], [468, 314, 36, 52], [596, 318, 30, 46], [708, 322, 26, 40]];
+        for (let i = 0; i < winCenters.length; i++) {
+          const [wx, wy, rx, ry] = winCenters[i];
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.clip();
+          const drift = ((t * 22 + i * 37) % (rx * 2.6)) - rx * 1.3;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+          ctx.beginPath();
+          ctx.ellipse(wx - drift, wy + ry * 0.25, rx * 0.68, ry * 0.24, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Pulsowanie ciepłych zielonych lampek nad drzwiami kokpitu
+        const ledGlow = 0.36 + Math.sin(t * 2.6) * 0.14;
+        for (const [lx, ly] of [[1132, 166], [1206, 159]]) {
+          const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 18);
+          lg.addColorStop(0, `rgba(74, 222, 128, ${ledGlow})`);
+          lg.addColorStop(1, "rgba(74, 222, 128, 0)");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        drawExitArrow(75, 575, "left", "6. Bajkał");
       }
 
       if (gameState.showHotspots) {
@@ -10580,7 +11063,7 @@
         ctx.restore();
       }
 
-      // 3. Kreskówkowe akcenty wysiłku (tug_fight) lub zachwytu (amaze_dialogue) przy głowie Pantery
+      // 3. Kreskówkowe akcenty wysiłku (tug_fight), zachwytu (fish_dialog) lub zamyślenia (panther_ponder)
       if (f.step === "tug_fight") {
         const hx = p.x + p.recoilX + 10 * df + p.lean * 42 * df;
         const hy = p.feetY - 196 * df;
@@ -10597,15 +11080,15 @@
           ctx.stroke();
         }
         ctx.restore();
-      } else if (f.step === "amaze_dialogue" && f.amazeLevel > 0.1) {
+      } else if ((f.step === "fish_dialog_1" || f.step === "fish_dialog_2" || f.step === "fish_dialog_3") && f.amazeLevel > 0.1) {
         const hx = p.x - 16 * df;
         const hy = p.feetY - 208 * df;
         ctx.save();
         ctx.globalAlpha = f.amazeLevel;
         for (let i = 0; i < 3; i++) {
           const sx = hx + (i - 1) * 26 * df;
-          const sy = hy - (i === 1 ? 14 : 4) * df + Math.sin(t * 5 + i * 2) * 3;
-          const sr = 6.5 * df;
+          const sy = hy - (i === 1 ? 14 : 4) * df + Math.sin(t * 4 + i * 2) * 3;
+          const sr = 6.0 * df;
           ctx.fillStyle = "#fde047";
           ctx.beginPath();
           ctx.moveTo(sx, sy - sr); ctx.lineTo(sx + sr * 0.35, sy - sr * 0.35);
@@ -10616,17 +11099,348 @@
           ctx.fill();
         }
         ctx.restore();
+      } else if (f.step === "panther_ponder") {
+        // Kreskówkowa chmurka zamyślenia unosząca się powoli nad głową Pantery
+        const px = p.x + 22 * df;
+        const py = p.feetY - 226 * df + Math.sin(t * 2.2) * 4;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, f.timer / 0.35);
+        // Małe bąbelki prowadzące do chmurki myśli
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.2;
+        for (const [bx, by, br2] of [[px - 18, py + 32, 4.5], [px - 10, py + 18, 7.0]]) {
+          ctx.beginPath(); ctx.arc(bx, by, br2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        // Główna chmurka myśli
+        ctx.beginPath();
+        ctx.roundRect(px - 44, py - 24, 114, 38, 19);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "800 17px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🤔 ...hmm?", px + 13, py - 5);
+        ctx.restore();
       }
 
-      // 4. Lśniąca Złota Rybka — wyskakuje łukiem z przerębli lub faluje w łapach Pantery!
+      // 4. Lśniąca Złota Rybka — wyskakuje łukiem z przerębli lub unosi się w rozmowie z Panterą!
       if (f.fishVisible) {
+        const talkingFish = (f.step === "fish_dialog_1" || f.step === "fish_dialog_2" || f.step === "fish_dialog_3" || f.step === "panther_ponder");
         drawGoldenFish2D(f.fishX, f.fishY, f.fishScale * (0.95 + df * 0.25), t, {
           rot: f.fishRot,
           glow: f.fishGlow,
           fastWag: (f.step === "fish_leap"),
-          bubbles: (f.step === "amaze_dialogue")
+          bubbles: talkingFish
         });
       }
+
+      // 5. Dzwoniący telefon (WYŁĄCZNIE WIZUALNY — ZERO SFX!) lub słuchawka przy uchu Pantery
+      if (f.phoneRinging) {
+        const vibX = Math.sin(t * 42) * 3.8;
+        const vibY = Math.cos(t * 36) * 2.2;
+        const phX = p.x - 36 * df + vibX;
+        const phY = p.feetY - 122 * df + vibY;
+        ctx.save();
+        // Rozchodzące się fale dzwonienia
+        for (let i = 0; i < 3; i++) {
+          const waveU = ((t * 1.6 + i * 0.33) % 1);
+          const rW = 14 + waveU * 38;
+          ctx.strokeStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${(1 - waveU) * 0.9})` : `rgba(56, 189, 248, ${(1 - waveU) * 0.85})`;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(phX, phY, rW, -Math.PI * 0.85, -Math.PI * 0.15);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(phX, phY, rW, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        }
+        // Kreskówkowy telefon komórkowy w stylu lat 90.
+        ctx.translate(phX, phY);
+        ctx.rotate(Math.sin(t * 38) * 0.24);
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.6;
+        // Antenka
+        ctx.beginPath(); ctx.moveTo(6, -16); ctx.lineTo(8, -28); ctx.stroke();
+        ctx.fillStyle = "#334155";
+        ctx.beginPath(); ctx.roundRect(-11, -17, 22, 34, 5); ctx.fill(); ctx.stroke();
+        // Świecący ekranik
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(-7, -12, 14, 11);
+        // Klawisze
+        ctx.fillStyle = "#fde047";
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 3; c++) {
+            ctx.fillRect(-7 + c * 5, 3 + r * 5, 3.5, 3.5);
+          }
+        }
+        ctx.restore();
+      } else if (f.phoneInHand) {
+        // Telefon przy uchu Pantery podczas rozmowy z Panem Włówką
+        const earX = p.x - 14 * df;
+        const earY = p.feetY - 166 * df;
+        ctx.save();
+        ctx.translate(earX, earY);
+        ctx.rotate(0.32);
+        ctx.fillStyle = "#334155";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(4, -12); ctx.lineTo(5, -21); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(-7, -12, 14, 24, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(-4, -8, 8, 7);
+        ctx.restore();
+      }
+
+      // 6. ETAP 3: TYLKO spadająca z góry drabina linowa / pokładowa (BEZ samolotu, śmigła ani podwozia!)
+      if (f.ladderVisible) {
+        const dropU = Math.max(0, Math.min(1, f.ladderDropProgress || 0));
+        const easeDrop = 1 - Math.pow(1 - dropU, 3);
+        const topY = -8;
+        const bottomY = topY + (f.ladderBottomY - topY) * easeDrop;
+        const lx = f.ladderX;
+        const halfW = 24;
+        const swayDecay = Math.exp(-f.ladderSwayTime * 1.15);
+        const climbKick = f.step === "ladder_climb" ? Math.sin(f.timer * 24) * 5.5 : 0;
+        const swayAmp = (14 * swayDecay + 2.2) * Math.sin(f.ladderSwayTime * 4.4) + climbKick;
+
+        const ropeOffsetAt = (y) => {
+          const frac = Math.max(0, Math.min(1, y / Math.max(1, f.ladderBottomY)));
+          return swayAmp * frac * frac;
+        };
+
+        ctx.save();
+        // Dwie kontrastowe liny boczne (ciemny kontur + ciepły złoto-beżowy sznur)
+        for (const side of [-1, 1]) {
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 8.5;
+          ctx.beginPath();
+          ctx.moveTo(lx + side * halfW, topY);
+          ctx.quadraticCurveTo(lx + side * halfW + swayAmp * 0.35, (topY + bottomY) * 0.5, lx + side * halfW + ropeOffsetAt(bottomY), bottomY);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#eab308";
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.moveTo(lx + side * halfW, topY);
+          ctx.quadraticCurveTo(lx + side * halfW + swayAmp * 0.35, (topY + bottomY) * 0.5, lx + side * halfW + ropeOffsetAt(bottomY), bottomY);
+          ctx.stroke();
+        }
+
+        // Wyraźne, kontrastowe drewniano-metalowe szczeble drabiny z konturem #0f172a
+        const rungStep = 34;
+        for (let ry = bottomY - 12; ry > -16; ry -= rungStep) {
+          const rx = lx + ropeOffsetAt(ry);
+          ctx.fillStyle = "#b45309";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.roundRect(rx - halfW - 4, ry - 4.5, halfW * 2 + 8, 9, 4);
+          ctx.fill();
+          ctx.stroke();
+          // Jasny błysk krawędzi szczebla (czytelny na tle nieba i śniegu)
+          ctx.fillStyle = "#fde68a";
+          ctx.fillRect(rx - halfW, ry - 2.6, halfW * 2, 2.4);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawPanWlowkaFallbackPortrait(cx, cy, r) {
+      // Czysty kreskówkowy placeholder, gdyby plik pan_wlowka.png był kiedyś nieobecny
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Nastroszone białe włosy
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-26, -10); ctx.lineTo(-38, -28); ctx.lineTo(-18, -26);
+      ctx.lineTo(-10, -48); ctx.lineTo(2, -32); ctx.lineTo(18, -50);
+      ctx.lineTo(24, -28); ctx.lineTo(38, -32); ctx.lineTo(28, -10);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Twarz
+      ctx.fillStyle = "#fbbf77";
+      ctx.beginPath(); ctx.ellipse(0, 4, 24, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Okularki
+      ctx.fillStyle = "#bae6fd";
+      ctx.beginPath(); ctx.roundRect(-16, 4, 13, 8, 3); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(3, 4, 13, 8, 3); ctx.fill(); ctx.stroke();
+      // Biała broda
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.ellipse(0, 22, 20, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Żółty żabot i niebieski frak
+      ctx.fillStyle = "#0e7490";
+      ctx.beginPath(); ctx.roundRect(-24, 30, 48, 28, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath(); ctx.ellipse(0, 40, 11, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPanWlowkaPhoneCallOverlay() {
+      if (gameState.scene !== "brzeg") return;
+      const br = gameState.brzeg;
+      if (!br.fishing || !br.fishing.active || br.fishing.callOverlayAlpha <= 0.01) return;
+      const f = br.fishing;
+      const alpha = Math.max(0, Math.min(1, f.callOverlayAlpha));
+      const t = gameState.time;
+
+      // Estetyczne, komiksowe okno rozmowy split-screen w lewym górnym rogu (nie zasłania Pantery po prawej!)
+      const panelX = 64;
+      const panelY = 46;
+      const panelW = 548;
+      const panelH = 228;
+      const scale = 0.88 + 0.12 * alpha;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(panelX + panelW / 2, panelY + panelH / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-panelW / 2, -panelH / 2);
+
+      // Zewnętrzny cień i ciemnogranatowa ramka komiksowa
+      ctx.shadowColor = "rgba(2, 6, 23, 0.65)";
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, panelW, panelH, 22);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+
+      // Pasek nagłówka rozmowy
+      ctx.fillStyle = "rgba(30, 41, 59, 0.96)";
+      ctx.beginPath();
+      ctx.roundRect(3, 3, panelW - 6, 36, [19, 19, 0, 0]);
+      ctx.fill();
+
+      // Zielona pulsująca dioda połączenia (wyłącznie wizualna)
+      const pulse = 0.55 + Math.sin(t * 6) * 0.45;
+      ctx.fillStyle = `rgba(74, 222, 128, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(22, 21, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "800 13px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`📞 POŁĄCZENIE — ${CALLER_NAME.toUpperCase()}`, 36, 21);
+
+      // Mały podgląd fali głosu w prawym rogu paska (tylko wizualny!)
+      const activeSpeaking = (f.activeCaller === "wlowka" || f.activeCaller === "pantera");
+      for (let i = 0; i < 6; i++) {
+        const bh = activeSpeaking ? (5 + Math.abs(Math.sin(t * 9 + i * 1.1)) * 13) : 4;
+        ctx.fillStyle = f.activeCaller === "wlowka" ? "#fde047" : "#f472b6";
+        ctx.fillRect(panelW - 62 + i * 7, 21 - bh / 2, 4, bh);
+      }
+
+      // Dwa okienka rozmówców obok siebie: LEWE = Pan Włówka, PRAWE = Różowa Pantera
+      const boxY = 48;
+      const boxW = 248;
+      const boxH = 166;
+      const leftX = 16;
+      const rightX = panelW - 16 - boxW;
+
+      // --- LEWE OKIENKO: PAN WŁÓWKA ---
+      const wSpeaking = (f.activeCaller === "wlowka");
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(leftX, boxY, boxW, boxH, 16);
+      const wGrad = ctx.createLinearGradient(leftX, boxY, leftX, boxY + boxH);
+      wGrad.addColorStop(0, "#1e3a5f");
+      wGrad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = wGrad;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // Ciepły krąg światła za Panem Włówką
+      const wGlow = ctx.createRadialGradient(leftX + boxW / 2, boxY + 84, 10, leftX + boxW / 2, boxY + 84, 110);
+      wGlow.addColorStop(0, wSpeaking ? "rgba(253, 224, 71, 0.34)" : "rgba(56, 189, 248, 0.16)");
+      wGlow.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = wGlow;
+      ctx.fillRect(leftX, boxY, boxW, boxH);
+
+      if (ASSETS.pan_wlowka) {
+        const pw = ASSETS.pan_wlowka;
+        const talkBob = wSpeaking ? Math.sin(t * (10 * CHAR_ANIM_SPEED + 2.5)) * 2.5 : 0;
+        const drawH = 188;
+        const drawW = pw.width * (drawH / pw.height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(pw, leftX + (boxW - drawW) / 2, boxY + 4 + talkBob, drawW, drawH);
+      } else {
+        drawPanWlowkaFallbackPortrait(leftX + boxW / 2, boxY + 82, 54);
+      }
+      // Pasek podpisu u dołu okienka
+      ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
+      ctx.fillRect(leftX, boxY + boxH - 28, boxW, 28);
+      ctx.fillStyle = wSpeaking ? "#fde047" : "#cbd5e1";
+      ctx.font = "800 14px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(CALLER_NAME, leftX + boxW / 2, boxY + boxH - 14);
+      ctx.restore();
+      ctx.strokeStyle = wSpeaking ? "#fde047" : "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = wSpeaking ? (3.5 + Math.sin(t * 7) * 0.8) : 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // --- PRAWE OKIENKO: RÓŻOWA PANTERA Z TELEFONEM ---
+      const pSpeaking = (f.activeCaller === "pantera");
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(rightX, boxY, boxW, boxH, 16);
+      const pGrad = ctx.createLinearGradient(rightX, boxY, rightX, boxY + boxH);
+      pGrad.addColorStop(0, "#1e293b");
+      pGrad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      const pGlow = ctx.createRadialGradient(rightX + boxW / 2, boxY + 84, 10, rightX + boxW / 2, boxY + 84, 110);
+      pGlow.addColorStop(0, pSpeaking ? "rgba(244, 114, 182, 0.34)" : "rgba(148, 163, 184, 0.14)");
+      pGlow.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = pGlow;
+      ctx.fillRect(rightX, boxY, boxW, boxH);
+
+      if (ASSETS.pantera && ASSETS.pantera.cells) {
+        const talkBob = pSpeaking ? Math.sin(t * (10 * CHAR_ANIM_SPEED + 2.5)) * 2.5 : 0;
+        drawGroundedSpriteEx("pantera", pSpeaking ? 1 : 0, 0, rightX + boxW / 2 + 4, boxY + 265 + talkBob, 265, { flipX: true });
+      }
+      // Kreskówkowy telefon przy uchu Pantery w portrecie
+      ctx.save();
+      ctx.translate(rightX + boxW / 2 - 22, boxY + 66);
+      ctx.rotate(0.28);
+      ctx.fillStyle = "#334155";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(4, -12); ctx.lineTo(5, -22); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(-7, -12, 14, 24, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(-4, -8, 8, 7);
+      ctx.restore();
+
+      ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
+      ctx.fillRect(rightX, boxY + boxH - 28, boxW, 28);
+      ctx.fillStyle = pSpeaking ? "#f472b6" : "#cbd5e1";
+      ctx.font = "800 14px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Różowa Pantera", rightX + boxW / 2, boxY + boxH - 14);
+      ctx.restore();
+      ctx.strokeStyle = pSpeaking ? "#f472b6" : "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = pSpeaking ? (3.5 + Math.sin(t * 7) * 0.8) : 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
     }
 
     function renderBrzegPropsLayer(layer, pantherFeetY) {
@@ -10841,10 +11655,18 @@
             row = 2; col = 0;
           } else if (f.step === "tug_fight") {
             row = 2; col = Math.floor(f.timer * 4.5) % 2 === 0 ? 0 : 3;
-          } else if (f.step === "fish_leap" || f.step === "amaze_dialogue") {
+          } else if (f.step === "fish_leap" || f.step === "fish_dialog_1" || f.step === "fish_dialog_2" || f.step === "fish_dialog_3") {
             row = 2; col = 3;
+          } else if (f.step === "panther_ponder") {
+            row = 0; col = 2;
+          } else if (f.step === "phone_ring" || f.step === "phone_answer" || f.step === "phone_call_wlowka" || f.step === "phone_call_panther") {
+            row = 0; col = f.activeCaller === "pantera" ? (Math.floor(gameState.time * (5 * CHAR_ANIM_SPEED + 1)) % 2) : 0;
+          } else if (f.step === "ladder_climb") {
+            row = 1; col = Math.floor(f.timer * 14) % 4;
+          } else if (f.step === "fade_to_samolot") {
+            return; // Pantera zniknęła już całkowicie ponad górną krawędzią ekranu!
           } else {
-            row = f.timer < 0.65 ? 2 : 0;
+            row = (f.step === "stash_fish" && f.timer < 0.65) ? 2 : 0;
             col = 0;
           }
         } else if (br.pickupAnim.active) {
@@ -10904,11 +11726,15 @@
           const tu = Math.sin(f.timer * 10.5);
           scaleX *= 1.0 + Math.abs(tu) * 0.07;
           scaleY *= 1.0 - Math.abs(tu) * 0.06;
-        } else if (f.step === "amaze_dialogue") {
+        } else if (f.step === "fish_dialog_1") {
           const am = Math.sin(Math.min(1, f.timer / 0.45) * Math.PI);
           scaleX *= 1.0 - am * 0.05;
           scaleY *= 1.0 + am * 0.07;
           walkBobY -= am * 8 * depthFactor;
+        } else if (f.step === "ladder_climb") {
+          // Ekspresowe rozciągnięcie przy szybkim wspinaniu w górę drabiny
+          scaleX *= 0.94;
+          scaleY *= 1.08;
         }
       }
 
@@ -10946,7 +11772,17 @@
       }
 
       const drawX = p.x + p.recoilX;
-      drawGroundShadow(drawX, p.feetY, 48 * depthFactor, 0.34);
+      const isLadderClimbing = (sc === "brzeg" && gameState.brzeg.fishing && gameState.brzeg.fishing.active && gameState.brzeg.fishing.step === "ladder_climb");
+      if (!isLadderClimbing) {
+        drawGroundShadow(drawX, p.feetY, 48 * depthFactor, 0.34);
+      }
+      ctx.save();
+      if (isLadderClimbing) {
+        // Obcięcie przy samej górnej krawędzi y = 0, aby Pantera płynnie znikała ponad ekranem
+        ctx.beginPath();
+        ctx.rect(0, 0, WORLD_W, WORLD_H);
+        ctx.clip();
+      }
       drawGroundedSpriteEx(spriteKey, col, row, drawX, p.feetY + walkBobY + domFeetPadY, pantherHeight, {
         refSh,
         flipX: p.facingLeft,
@@ -10954,6 +11790,7 @@
         scaleX,
         scaleY
       });
+      ctx.restore();
 
       // Złożona gazeta trzymana w łapie podczas podejścia do fotela / powrotu do stolika
       if (sc === "salon" && gameState.salon.holdingNewspaper && gameState.salon.newsSeqActive) {
@@ -11190,6 +12027,15 @@
         color = "#ec4899";
       } else if (who === "Kot") {
         bx = 165; by = 560; color = "#f59e0b";
+      } else if (who === "Złota Rybka") {
+        bx = Math.max(240, (gameState.brzeg.fishing && gameState.brzeg.fishing.fishX) ? gameState.brzeg.fishing.fishX - 60 : 820);
+        by = Math.max(150, (gameState.brzeg.fishing && gameState.brzeg.fishing.fishY) ? gameState.brzeg.fishing.fishY - 62 : 360);
+        color = "#f59e0b";
+      } else if (who === CALLER_NAME) {
+        // Dymek Pana Włówki pojawia się estetycznie tuż pod oknem rozmowy telefonicznej (zero kolizji z portretami!)
+        bx = 340;
+        by = 355;
+        color = "#eab308";
       }
 
       if (sc === "salon" && gameState.salon.newsSeqActive && gameState.salon.seatedProgress > 0.4 && (!who || who === "Różowa Pantera")) {
@@ -12116,8 +12962,9 @@
       { key: "jakuck", icon: "❄️", label: "2. Jakuck",     sub: "Rynek" },
       { key: "krater", icon: "☄️", label: "3. Krater",     sub: "Meteoryt" },
       { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" },
-      { key: "bajkal", icon: "🏰", label: "5. Dworzec",    sub: "Wieża" },
-      { key: "brzeg",  icon: "🧊", label: "6. Bajkał",     sub: "Brzeg" }
+      { key: "bajkal",  icon: "🏰", label: "5. Dworzec",    sub: "Wieża" },
+      { key: "brzeg",   icon: "🧊", label: "6. Bajkał",     sub: "Brzeg" },
+      { key: "samolot", icon: "✈️", label: "✈️ Samolot",    sub: "Kabina" }
     ];
 
     function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
@@ -12323,7 +13170,8 @@
         { ...BLACK_HOLE_DESTINATIONS[3], x: cx + gapX / 2,        y: rowY2, w: btnW, h: btnH },
         { ...BLACK_HOLE_DESTINATIONS[4], x: cx - btnW - gapX / 2, y: rowY3, w: btnW, h: btnH },
         { ...BLACK_HOLE_DESTINATIONS[5], x: cx + gapX / 2,        y: rowY3, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[6], x: cx - btnW / 2,        y: rowY4, w: btnW, h: btnH }
+        { ...BLACK_HOLE_DESTINATIONS[6], x: cx - btnW - gapX / 2, y: rowY4, w: btnW, h: btnH },
+        { ...BLACK_HOLE_DESTINATIONS[7], x: cx + gapX / 2,        y: rowY4, w: btnW, h: btnH }
       ];
 
       return { cx, cy, r, ease, closeBtn, closePill, destButtons };
@@ -14111,7 +14959,7 @@
     function renderWorldEffects() {
       renderFlyingProps();
 
-      if (gameState.scene !== "salon") {
+      if (gameState.scene !== "salon" && gameState.scene !== "samolot") {
         ctx.save();
         ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
         for (const f of gameState.snowflakes) {
@@ -14154,6 +15002,7 @@
     }
 
     function renderOverlayEffects() {
+      drawPanWlowkaPhoneCallOverlay();
       renderActiveSpeechBubble();
       renderBannerToast();
       renderObjectivePill();
@@ -14245,10 +15094,22 @@
         ctx.restore();
       }
 
-      // Płynne rozjaśnienie (fade-in) przy wejściu na zimowy brzeg Bajkału po cutscence z pociągiem
+      // Płynne rozjaśnienie (fade-in) przy wejściu na zimowy brzeg Bajkału lub wygaszenie przed przejściem do samolotu
       if (gameState.scene === "brzeg" && gameState.brzeg.fadeAlpha > 0.01) {
         ctx.save();
         ctx.fillStyle = `rgba(2, 6, 23, ${Math.min(1, gameState.brzeg.fadeAlpha)})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
+      if (gameState.scene === "brzeg" && gameState.brzeg.fishing && gameState.brzeg.fishing.fadeOutAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(2, 6, 23, ${Math.min(1, gameState.brzeg.fishing.fadeOutAlpha)})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
+      if (gameState.scene === "samolot" && gameState.samolot.fadeInAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(2, 6, 23, ${Math.min(1, gameState.samolot.fadeInAlpha)})`;
         ctx.fillRect(0, 0, WORLD_W, WORLD_H);
         ctx.restore();
       }
@@ -14272,6 +15133,7 @@
     }
 
     function handleDialogPanelClick() {
+      if (advanceBaikalGoldfishDialogStep()) return;
       if (gameState.speech.shownChars < gameState.speech.fullText.length) {
         gameState.speech.shownChars = gameState.speech.fullText.length;
         document.getElementById("dialogText").textContent = gameState.speech.fullText;
@@ -14334,6 +15196,11 @@
         } else {
           showBabciaDialogStep(gameState.krater.babciaDialogIndex + 1);
         }
+        return;
+      }
+
+      // Kliknięcie podczas rozmowy ze Złotą Rybką / dzwonienia telefonu / rozmowy z Panem Włówką przechodzi krok dalej!
+      if (!isRightClick && advanceBaikalGoldfishDialogStep()) {
         return;
       }
 
@@ -14650,6 +15517,32 @@
         bk.pendingAction = null;
         p.targetX = Math.max(145, Math.min(1110, x));
         p.targetFeetY = Math.max(560, Math.min(678, y));
+      } else if (sc === "samolot") {
+        const sm = gameState.samolot;
+        if (inBox(x, y, 18, 510, 128, 135)) {
+          p.targetX = 165; p.targetFeetY = 642;
+          sm.pendingAction = "samolot_exit";
+          return;
+        }
+        if (inBox(x, y, 1095, 165, 165, 350)) {
+          p.targetX = 1045; p.targetFeetY = 582;
+          sm.pendingAction = "samolot_cockpit";
+          return;
+        }
+        if (inBox(x, y, 24, 210, 465, 175)) {
+          p.targetX = Math.max(185, Math.min(460, x)); p.targetFeetY = 636;
+          sm.pendingAction = "samolot_window";
+          return;
+        }
+        if (inBox(x, y, 290, 325, 680, 215)) {
+          p.targetX = Math.max(300, Math.min(960, x)); p.targetFeetY = 618;
+          sm.pendingAction = "samolot_seats";
+          return;
+        }
+        // Chodzenie wyłącznie po dywanowym przejściu w dolnej części kabiny samolotu
+        sm.pendingAction = null;
+        p.targetX = Math.max(120, Math.min(1145, x));
+        p.targetFeetY = Math.max(554, Math.min(690, y));
       }
     }
 
