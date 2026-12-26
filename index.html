@@ -3349,11 +3349,17 @@
         phase: "closed",
         timer: 0,
         x: 560,
-        y: 635,
+        y: 520,
         df: 1,
         scale: 0,
         menuExpandT: 0,
+        interiorAlpha: 0,
+        suckProgress: 0,
+        departDir: 1,
+        fromScene: null,
         targetScene: null,
+        directTarget: null,
+        returningHome: false,
         fromPos: { x: 560, y: 635 },
         hoveredScene: null,
         hoveredClose: false,
@@ -3361,12 +3367,20 @@
         obozMode: false,
         alreadyInside: false,
         pantherInsideT: 0,
-        suctionParticles: Array.from({ length: 18 }, (_, i) => ({
-          baseAng: (i / 18) * Math.PI * 2,
+        suctionParticles: Array.from({ length: 22 }, (_, i) => ({
+          baseAng: (i / 22) * Math.PI * 2,
           phase: (i * 0.17) % 1,
-          speed: 0.48 + (i % 4) * 0.12,
+          speed: 0.42 + (i % 4) * 0.11,
           size: 2.2 + (i % 3) * 1.2,
           color: i % 3 === 0 ? "#ffffff" : (i % 3 === 1 ? "#f0abfc" : "#fde047")
+        })),
+        interiorStars: Array.from({ length: 38 }, (_, i) => ({
+          ang: (i / 38) * Math.PI * 2 + (i % 5) * 0.37,
+          dist: 0.14 + ((i * 29) % 82) / 100,
+          speed: (i % 2 === 0 ? 1 : -1) * (0.10 + (i % 5) * 0.035),
+          size: 1.6 + (i % 4) * 0.95,
+          phase: i * 1.17,
+          color: i % 3 === 0 ? "#f0abfc" : (i % 3 === 1 ? "#fde047" : "#bae6fd")
         }))
       },
 
@@ -5057,14 +5071,33 @@
     // 8B. STEROWANIE CZARNĄ DZIURĄ (PORTAL SZYBKIEJ PODRÓŻY + TELEPORTACJA)
     // =========================================================================
     function isBlackHoleMenuActive() {
-      const ph = gameState.blackHole.phase;
-      return ph === "opening_menu" || ph === "menu_open" || ph === "closing_menu";
+      return gameState.blackHole.phase === "inside_select";
+    }
+
+    function isBlackHoleInteriorVisible() {
+      const bh = gameState.blackHole;
+      const ph = bh.phase;
+      return ph === "inside_select" || ph === "inside_depart" ||
+             (ph === "suck_close" && bh.interiorAlpha > 0.01) ||
+             (ph === "arrive_open" && bh.interiorAlpha > 0.01);
     }
 
     function isBlackHoleTeleporting() {
       const ph = gameState.blackHole.phase;
-      return ph === "jump_open" || ph === "jump_in" || ph === "jump_close" ||
+      return ph === "open_hands" || ph === "suck_in" || ph === "suck_close" ||
+             ph === "inside_depart" ||
              ph === "arrive_open" || ph === "arrive_pop" || ph === "arrive_close";
+    }
+
+    function getBlackHoleHandPos(sceneKey, px, pFeetY, facingLeft, forArrival = false) {
+      const df = getDepthFactor(sceneKey, pFeetY);
+      const side = facingLeft ? -1 : 1;
+      const bx = forArrival
+        ? Math.max(150, Math.min(WORLD_W - 150, px))
+        : Math.max(150, Math.min(WORLD_W - 150, px + side * 92 * df));
+      // ZAWSZE poziomo w powietrzu na wysokości rąk/dłoni Pantery (NIGDY pod stopami!)
+      const by = Math.max(145, Math.min(WORLD_H - 135, pFeetY - 118 * df));
+      return { x: bx, y: by, df };
     }
 
     function getObozTalkedKidsCount() {
@@ -5096,7 +5129,12 @@
       bh.timer = 0;
       bh.scale = 0;
       bh.menuExpandT = 0;
+      bh.interiorAlpha = 0;
+      bh.suckProgress = 0;
+      bh.fromScene = null;
       bh.targetScene = null;
+      bh.directTarget = null;
+      bh.returningHome = false;
       bh.hoveredScene = null;
       bh.hoveredClose = false;
       bh.landPopDone = false;
@@ -5147,7 +5185,7 @@
       }
 
       const bh = gameState.blackHole;
-      if (bh.phase === "opening_menu" || bh.phase === "menu_open") return;
+      if (bh.phase !== "closed") return;
 
       const p = gameState.pantera;
       p.targetX = p.x;
@@ -5155,57 +5193,59 @@
       clearDialogChoices();
       if (gameState.bannerToast) gameState.bannerToast.active = false;
 
-      const df = getDepthFactor(gameState.scene, p.feetY);
-      const isOboz = (gameState.scene === "oboz");
-      bh.obozMode = isOboz;
-      bh.alreadyInside = false;
-      bh.pantherInsideT = 0;
+      // KROK 1: Pozioma czarna dziura otwiera się w powietrzu na wysokości rąk Pantery (NIE pod stopami!)
+      const hp = getBlackHoleHandPos(gameState.scene, p.x, p.feetY, p.facingLeft, false);
+      bh.fromScene = gameState.scene;
+      bh.obozMode = (gameState.scene === "oboz");
+      bh.directTarget = null;
+      bh.targetScene = null;
+      bh.returningHome = false;
       bh.fromPos = { x: p.x, y: p.feetY };
+      bh.x = hp.x;
+      bh.y = hp.y;
+      bh.df = hp.df;
+      p.facingLeft = bh.x < p.x;
 
-      if (isOboz) {
-        // W Obozie otwieramy dziurę na bruku w czytelnym centrum, a Pantera od razu wskakuje DO ŚRODKA!
-        bh.x = Math.max(410, Math.min(790, p.x));
-        bh.y = Math.max(575, Math.min(648, p.feetY + 10 * df));
-        bh.df = getDepthFactor("oboz", bh.y);
-      } else {
-        const side = p.facingLeft ? -1 : 1;
-        bh.x = Math.max(150, Math.min(WORLD_W - 150, p.x + side * 96 * df));
-        bh.y = Math.min(WORLD_H - 36, p.feetY + 6 * df);
-        bh.df = df;
-      }
-
-      bh.phase = "opening_menu";
+      bh.phase = "open_hands";
       bh.timer = 0;
       bh.scale = 0;
       bh.menuExpandT = 0;
-      bh.targetScene = null;
+      bh.interiorAlpha = 0;
+      bh.suckProgress = 0;
       bh.hoveredScene = null;
       bh.hoveredClose = false;
+      bh.landPopDone = false;
 
-      spawnSparks(bh.x, bh.y - 10 * bh.df, 16, "#e81cff", 95);
-      spawnSparks(bh.x, bh.y - 10 * bh.df, 8, "#fde047", 70);
-      spawnFloatingText("WIRRR...", bh.x, bh.y - 54 * bh.df, "#f0abfc", 26, 1.25);
+      spawnSparks(bh.x, bh.y, 18, "#e81cff", 95);
+      spawnSparks(bh.x, bh.y, 10, "#fde047", 72);
+      spawnFloatingText("WIRRR...", bh.x, bh.y - 48 * bh.df, "#f0abfc", 26, 1.25);
       updatePortalButtonUI();
+      updateGagBadgeUI();
     }
 
     function closeBlackHoleMenu() {
       const bh = gameState.blackHole;
-      if (!isBlackHoleMenuActive() || bh.phase === "closing_menu") return;
+      if (!isBlackHoleMenuActive()) return;
+      // Powrót z wnętrza czarnej dziury wypluwa Panterę z powrotem do lokacji, z której wszedł!
       bh.hoveredScene = null;
       bh.hoveredClose = false;
-      bh.phase = "closing_menu";
+      bh.targetScene = bh.fromScene || gameState.scene;
+      bh.returningHome = true;
+      bh.departDir = -1;
+      bh.phase = "inside_depart";
       bh.timer = 0;
-      spawnFloatingText(bh.obozMode ? "HOP!" : "PYK!", bh.x, bh.y - 48 * bh.df, "#fde047", 24, 0.9);
       updatePortalButtonUI();
+      updateGagBadgeUI();
     }
 
     function toggleBlackHolePortal() {
-      if (!gameState.loaded || cutsceneActive || isAnyCinematicPlaying()) return;
+      if (!gameState.loaded || cutsceneActive) return;
       if (isBlackHoleMenuActive()) {
         closeBlackHoleMenu();
-      } else {
-        openBlackHoleMenu();
+        return;
       }
+      if (isAnyCinematicPlaying()) return;
+      openBlackHoleMenu();
     }
 
     function travelViaBlackHole(sceneKey, options = {}) {
@@ -5223,48 +5263,55 @@
       if (window.__DEV_BOX__.pickerActive) toggleCoordPicker(false);
       if (isBellyInventoryActive()) closeBellyInventory(true);
       clearDialogChoices();
+      if (gameState.bannerToast) gameState.bannerToast.active = false;
 
-      if (sceneKey === gameState.scene) {
-        closeBlackHoleMenu();
+      const bh = gameState.blackHole;
+
+      // Jeśli jesteśmy już WEWNĄTRZ czarnej dziury (Krok 3 -> Krok 4), natychmiast odlatujemy do wybranego celu!
+      if (bh.phase === "inside_select" || options.fromInside) {
+        bh.targetScene = sceneKey;
+        bh.returningHome = (sceneKey === (bh.fromScene || gameState.scene));
+        bh.hoveredScene = null;
+        bh.hoveredClose = false;
+        bh.departDir = 1;
+        bh.phase = "inside_depart";
+        bh.timer = 0;
+        updatePortalButtonUI();
+        updateGagBadgeUI();
         return;
       }
 
-      const bh = gameState.blackHole;
-      const p = gameState.pantera;
-      const df = getDepthFactor(gameState.scene, p.feetY);
+      if (sceneKey === gameState.scene) return;
 
+      // Bezpośrednie użycie czarnej dziury (np. ze strzałki wyjścia): także przechodzi przez pełną sekwencję
+      // (pozioma dziura na wysokości rąk -> wciąganie -> przelot przez wnętrze czarnej dziury -> wyjście w nowej lokacji!)
+      const p = gameState.pantera;
       p.targetX = p.x;
       p.targetFeetY = p.feetY;
-      bh.fromPos = { x: p.x, y: p.feetY };
+      const hp = getBlackHoleHandPos(gameState.scene, p.x, p.feetY, p.facingLeft, false);
+      bh.fromScene = gameState.scene;
+      bh.obozMode = (gameState.scene === "oboz");
+      bh.directTarget = sceneKey;
       bh.targetScene = sceneKey;
+      bh.returningHome = false;
+      bh.fromPos = { x: p.x, y: p.feetY };
+      bh.x = hp.x;
+      bh.y = hp.y;
+      bh.df = hp.df;
+      p.facingLeft = bh.x < p.x;
+
+      bh.phase = "open_hands";
+      bh.timer = 0;
+      bh.scale = 0;
+      bh.menuExpandT = 0;
+      bh.interiorAlpha = 0;
+      bh.suckProgress = 0;
       bh.hoveredScene = null;
       bh.hoveredClose = false;
-      bh.menuExpandT = 0;
       bh.landPopDone = false;
-      bh.alreadyInside = !!options.alreadyInside;
 
-      if (options.reuseOpenHole && bh.scale > 0.5) {
-        p.facingLeft = bh.x < p.x;
-        bh.phase = "jump_in";
-        bh.timer = 0;
-        bh.scale = 1;
-        spawnSparks(bh.x, bh.y - 12 * bh.df, 20, "#e81cff", 115);
-        if (bh.alreadyInside) {
-          spawnFloatingText("SIUP!", bh.x, bh.y - 140 * bh.df, "#f0abfc", 30, 1.1);
-        }
-      } else {
-        const side = p.facingLeft ? -1 : 1;
-        bh.x = Math.max(140, Math.min(WORLD_W - 140, p.x + side * 66 * df));
-        bh.y = Math.min(WORLD_H - 34, p.feetY + 4 * df);
-        bh.df = df;
-        p.facingLeft = bh.x < p.x;
-        bh.phase = "jump_open";
-        bh.timer = 0;
-        bh.scale = 0;
-        spawnSparks(bh.x, bh.y - 10 * df, 16, "#e81cff", 95);
-        spawnFloatingText("WIRRR...", bh.x, bh.y - 54 * df, "#f0abfc", 26, 1.2);
-      }
-
+      spawnSparks(bh.x, bh.y, 16, "#e81cff", 95);
+      spawnFloatingText("WIRRR...", bh.x, bh.y - 48 * bh.df, "#f0abfc", 26, 1.2);
       updatePortalButtonUI();
       updateGagBadgeUI();
     }
@@ -5275,124 +5322,120 @@
 
       bh.timer += dt;
 
-      if (bh.phase === "opening_menu") {
-        if (bh.obozMode) {
-          // 0..0.34s: otwiera się wir; 0.34..0.74s: Pantera wskakuje DO ŚRODKA czarnej dziury!
-          const holeDur = 0.34;
-          const totalDur = 0.74;
-          const uHole = Math.min(1, bh.timer / holeDur);
-          bh.scale = bounceOpenScale(uHole);
-          const uJump = Math.max(0, Math.min(1, (bh.timer - 0.24) / (totalDur - 0.24)));
-          bh.pantherInsideT = uJump * uJump * (3 - 2 * uJump);
-          bh.menuExpandT = Math.max(0, (bh.timer - 0.50) / (totalDur - 0.50)) * 0.45;
-          if (bh.timer >= totalDur) {
-            bh.phase = "menu_open";
-            bh.timer = 0;
-            bh.scale = 1;
-            bh.pantherInsideT = 1;
-            spawnSparks(bh.x, bh.y - 18 * bh.df, 14, "#f472b6", 90);
-          }
-        } else {
-          const dur = 0.34;
-          const u = Math.min(1, bh.timer / dur);
-          bh.scale = bounceOpenScale(u);
-          bh.menuExpandT = Math.max(0, (u - 0.38) / 0.62) * 0.35;
-          if (bh.timer >= dur) {
-            bh.phase = "menu_open";
-            bh.timer = 0;
-            bh.scale = 1;
-          }
-        }
-      } else if (bh.phase === "menu_open") {
-        bh.scale = 1 + Math.sin(gameState.time * 3.2) * 0.025;
-        bh.menuExpandT = Math.min(1, bh.menuExpandT + dt / 0.26);
-        if (bh.obozMode) bh.pantherInsideT = 1;
-      } else if (bh.phase === "closing_menu") {
-        const dur = bh.obozMode ? 0.38 : 0.26;
-        const u = Math.min(1, bh.timer / dur);
-        bh.menuExpandT = Math.max(0, 1 - u * 1.65);
-        if (bh.obozMode) {
-          bh.pantherInsideT = Math.max(0, 1 - Math.min(1, u / 0.62));
-          bh.scale = u < 0.40 ? 1.0 : bounceCloseScale((u - 0.40) / 0.60);
-        } else {
-          bh.scale = bounceCloseScale(u);
-        }
-        if (bh.timer >= dur) {
-          closeBlackHoleImmediate();
-        }
-      } else if (bh.phase === "jump_open") {
-        const dur = 0.34;
+      if (bh.phase === "open_hands") {
+        // KROK 1: Płynne, sprężyste otwieranie poziomej czarnej dziury na wysokości rąk (w tempie CHAR_ANIM_SPEED)
+        const dur = 0.62;
         const u = Math.min(1, bh.timer / dur);
         bh.scale = bounceOpenScale(u);
+        bh.suckProgress = 0;
+        bh.interiorAlpha = 0;
         if (bh.timer >= dur) {
-          bh.phase = "jump_in";
+          bh.phase = "suck_in";
           bh.timer = 0;
           bh.scale = 1;
-          spawnSparks(bh.x, bh.y - 12 * bh.df, 16, "#f472b6", 100);
+          spawnSparks(bh.x, bh.y, 16, "#f472b6", 105);
         }
-      } else if (bh.phase === "jump_in") {
-        const dur = bh.alreadyInside ? 0.56 : 0.72;
-        bh.scale = 1 + Math.sin(bh.timer * 14) * 0.04;
-        if (Math.random() < 0.45) {
+      } else if (bh.phase === "suck_in") {
+        // KROK 2: Wyraźna animacja wciągania Różowej Pantery DO ŚRODKA poziomej czarnej dziury (stretch & swirl!)
+        const dur = 1.15;
+        const u = Math.min(1, bh.timer / dur);
+        bh.suckProgress = u;
+        bh.scale = 1 + Math.sin(bh.timer * 10) * 0.045;
+        if (Math.random() < 0.55) {
           const ang = Math.random() * Math.PI * 2;
-          const distR = 45 + Math.random() * 55;
+          const distR = 55 + Math.random() * 70;
           gameState.particles.push({
             x: bh.x + Math.cos(ang) * distR,
-            y: bh.y + Math.sin(ang) * distR * 0.45 - 12,
-            vx: -Math.cos(ang) * 90,
-            vy: -Math.sin(ang) * 40 + 25,
+            y: bh.y + Math.sin(ang) * distR * 0.42,
+            vx: -Math.cos(ang) * 120,
+            vy: -Math.sin(ang) * 52,
             gravity: 0,
-            r: 2.5 + Math.random() * 3,
+            r: 2.4 + Math.random() * 2.8,
             color: Math.random() < 0.5 ? "#e81cff" : "#fde047",
             alpha: 0.95,
-            life: 0.38,
-            maxLife: 0.38
+            life: 0.42,
+            maxLife: 0.42
           });
         }
         if (bh.timer >= dur) {
-          bh.phase = "jump_close";
+          bh.phase = "suck_close";
           bh.timer = 0;
-          spawnSparks(bh.x, bh.y - 6 * bh.df, 22, "#e81cff", 115);
-          spawnSparks(bh.x, bh.y - 6 * bh.df, 10, "#fde047", 85);
-          spawnFloatingText(bh.alreadyInside ? "SIUP!" : "PLUM!", bh.x, bh.y - 58 * bh.df, "#fde047", 30, 1.1);
+          bh.suckProgress = 1;
+          spawnSparks(bh.x, bh.y, 24, "#e81cff", 118);
+          spawnSparks(bh.x, bh.y, 12, "#fde047", 88);
+          spawnFloatingText("SIUP!", bh.x, bh.y - 44 * bh.df, "#fde047", 30, 1.0);
         }
-      } else if (bh.phase === "jump_close") {
-        const dur = 0.26;
+      } else if (bh.phase === "suck_close") {
+        // KROK 2 -> KROK 3: Dziura zamyka się na mapie i płynnie przechodzimy do pełnoekranowej scenerii WNĘTRZA czarnej dziury!
+        const dur = 0.42;
         const u = Math.min(1, bh.timer / dur);
-        bh.scale = bounceCloseScale(u);
+        bh.scale = bounceCloseScale(Math.min(1, u * 1.25));
+        bh.interiorAlpha = Math.max(0, Math.min(1, (u - 0.12) / 0.88));
         if (bh.timer >= dur) {
-          const dest = bh.targetScene || "salon";
-          bh.obozMode = false;
-          bh.alreadyInside = false;
-          bh.pantherInsideT = 0;
-          goToScene(dest, { keepBlackHole: true, viaBlackHole: true });
+          bh.scale = 0;
+          bh.interiorAlpha = 1;
+          bh.timer = 0;
+          if (bh.directTarget) {
+            bh.targetScene = bh.directTarget;
+            bh.directTarget = null;
+            bh.departDir = 1;
+            bh.phase = "inside_depart";
+          } else {
+            bh.phase = "inside_select";
+            bh.menuExpandT = 0;
+          }
+          updatePortalButtonUI();
+          updateGagBadgeUI();
+        }
+      } else if (bh.phase === "inside_select") {
+        // KROK 3: Pełnoekranowe wnętrze czarnej dziury — Pantera dryfuje w środku, pojawiają się klikalne cele!
+        bh.interiorAlpha = 1;
+        bh.menuExpandT = Math.min(1, bh.menuExpandT + dt / 0.34);
+      } else if (bh.phase === "inside_depart") {
+        // KROK 4A: Pantera wiruje i odlatuje wewnątrz scenerii czarnej dziury w stronę wybranej lokacji!
+        const dur = 0.72;
+        const u = Math.min(1, bh.timer / dur);
+        bh.interiorAlpha = 1;
+        bh.menuExpandT = Math.max(0, bh.menuExpandT - dt * 4.5);
+        if (bh.timer >= dur) {
+          const dest = bh.targetScene || bh.fromScene || gameState.scene;
+          const isReturning = bh.returningHome || (dest === gameState.scene);
+          if (!isReturning) {
+            goToScene(dest, { keepBlackHole: true, viaBlackHole: true });
+          }
           const p = gameState.pantera;
-          const df = getDepthFactor(dest, p.feetY);
-          bh.x = p.x;
-          bh.y = p.feetY + 4 * df;
-          bh.df = df;
+          const hp = getBlackHoleHandPos(dest, p.x, p.feetY, p.facingLeft, true);
+          bh.x = hp.x;
+          bh.y = hp.y;
+          bh.df = hp.df;
           bh.phase = "arrive_open";
           bh.timer = 0;
           bh.scale = 0;
+          bh.interiorAlpha = 1;
           bh.landPopDone = false;
-          spawnSparks(bh.x, bh.y - 8 * df, 18, "#e81cff", 100);
+          spawnSparks(bh.x, bh.y, 20, "#e81cff", 105);
+          updatePortalButtonUI();
           updateGagBadgeUI();
         }
       } else if (bh.phase === "arrive_open") {
-        const dur = 0.34;
+        // KROK 4B: Rozjaśnienie do nowej lokacji + otwarcie poziomej czarnej dziury w powietrzu na wysokości rąk!
+        const dur = 0.44;
         const u = Math.min(1, bh.timer / dur);
+        bh.interiorAlpha = Math.max(0, 1 - u * 1.45);
         bh.scale = bounceOpenScale(u);
         if (bh.timer >= dur) {
+          bh.interiorAlpha = 0;
           bh.phase = "arrive_pop";
           bh.timer = 0;
           bh.scale = 1;
           bh.landPopDone = false;
-          spawnSparks(bh.x, bh.y - 16 * bh.df, 18, "#f472b6", 115);
+          spawnSparks(bh.x, bh.y, 18, "#f472b6", 115);
         }
       } else if (bh.phase === "arrive_pop") {
-        const dur = 0.64;
+        // KROK 4C: Pantera wyskakuje/wypada z poziomej czarnej dziury w powietrzu i miękko ląduje na podłodze!
+        const dur = 0.82;
         bh.scale = 1 + Math.sin(bh.timer * 10) * 0.03;
-        if (bh.timer >= dur * 0.76 && !bh.landPopDone) {
+        if (bh.timer >= dur * 0.72 && !bh.landPopDone) {
           bh.landPopDone = true;
           const p = gameState.pantera;
           const df = bh.df || 1;
@@ -5411,11 +5454,12 @@
           bh.timer = 0;
         }
       } else if (bh.phase === "arrive_close") {
-        const dur = 0.26;
+        // KROK 4D: Pozioma czarna dziura zamyka się nad rękami Pantery i oddaje pełne sterowanie graczowi
+        const dur = 0.32;
         const u = Math.min(1, bh.timer / dur);
         bh.scale = bounceCloseScale(u);
         if (bh.timer >= dur) {
-          const arrivedMagik = (gameState.scene === "pokoj_magika");
+          const arrivedMagik = (gameState.scene === "pokoj_magika" && !bh.returningHome);
           closeBlackHoleImmediate();
           if (arrivedMagik) {
             say("Różowa Pantera", "Hm... bulgoczący kociołek, latające iskry i wielki zielony kolega. Chyba trafiłem dokładnie pod właściwy adres!");
@@ -7727,7 +7771,7 @@
       updateGagSequence(dt);
 
       const sc = gameState.scene;
-      const isLocked = isAnyCinematicPlaying();
+      const isLocked = isAnyCinematicPlaying() || isBlackHoleMenuActive();
 
       let dist = 0;
       if (!isLocked) {
@@ -15061,8 +15105,8 @@
         return;
       }
 
-      // Podczas zamknięcia/otwarcia czarnej dziury w trakcie skoku Pantera jest w tunelu
-      if (bh.phase === "jump_close" || bh.phase === "arrive_open") {
+      // Gdy Pantera została już wciągnięta i przebywa we wnętrzu czarnej dziury, nie rysujemy jej na starej mapie
+      if (bh.phase === "suck_close" || bh.phase === "inside_select" || bh.phase === "inside_depart" || bh.phase === "arrive_open") {
         return;
       }
 
@@ -15241,139 +15285,141 @@
         return;
       }
 
-      // Obóz Chilly Wa-Wa: Pantera wskakuje DO ŚRODKA czarnej dziury i unosi się w wirze, czekając na wybór Pokoju Magika!
-      if (bh.obozMode && (bh.phase === "opening_menu" || bh.phase === "menu_open" || bh.phase === "closing_menu")) {
-        const inside = Math.max(0, Math.min(1, bh.pantherInsideT || 0));
-        const dfH = bh.df || depthFactor;
-        const rx = 86 * dfH * Math.max(0.1, bh.scale);
-        const ry = 35 * dfH * Math.max(0.1, bh.scale);
-        const t = gameState.time;
-
-        const hopArc = Math.sin(inside * Math.PI) * 46 * dfH;
-        const px = bh.fromPos.x + (bh.x - bh.fromPos.x) * inside;
-        const sinkY = bh.y + 96 * dfH + Math.sin(t * 2.6 * CHAR_ANIM_SPEED + 1.0) * 5.5 * dfH * inside;
-        const py = bh.fromPos.y + (sinkY - bh.fromPos.y) * inside - hopArc;
-        const bobRot = Math.sin(t * 2.0 * CHAR_ANIM_SPEED) * 0.055 * inside;
-        const scVal = 1.0 - 0.06 * inside;
-
-        ctx.save();
-        if (inside > 0.35) {
-          // Wytnij dokładnie wzdłuż przedniej krawędzi elipsy dziury, aby Pantera wystawała ze środka wiru!
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(WORLD_W, 0);
-          ctx.lineTo(WORLD_W, bh.y);
-          ctx.lineTo(bh.x + rx * 1.15, bh.y);
-          ctx.ellipse(bh.x, bh.y, rx * 0.98, ry * 0.92, 0, 0, Math.PI, false);
-          ctx.lineTo(0, bh.y);
-          ctx.closePath();
-          ctx.clip();
-        }
-        drawGroundedSpriteEx(spriteKey, 0, 0, px, py, pantherHeight, {
+      // KROK 1: Pozioma czarna dziura otwiera się na wysokości rąk Pantery — Pantera lekko pochyla się w jej stronę
+      if (bh.phase === "open_hands") {
+        const u = Math.max(0, Math.min(1, bh.timer / 0.62));
+        const dir = bh.x >= p.x ? 1 : -1;
+        const leanA = dir * 0.09 * Math.sin(u * Math.PI * 0.5);
+        drawGroundShadow(p.x, p.feetY, 48 * depthFactor, 0.34);
+        drawGroundedSpriteEx(spriteKey, 0, 2, p.x, p.feetY, pantherHeight, {
           refSh,
-          flipX: false,
-          rotation: bobRot,
-          scaleX: scVal,
-          scaleY: scVal
+          flipX: p.facingLeft,
+          lean: leanA,
+          scaleX: 1 + 0.04 * u,
+          scaleY: 1 - 0.03 * u
         });
-        ctx.restore();
-
-        // Przednia świecąca warga i złoty pierścień portalu RYSOWANE PRZED tułowiem Pantery (efekt głębi 3D w dziurze!)
-        if (inside > 0.35 && bh.scale > 0.25) {
-          ctx.save();
-          ctx.strokeStyle = "#f472b6";
-          ctx.lineWidth = Math.max(2.5, 5.2 * dfH);
-          ctx.beginPath();
-          ctx.ellipse(bh.x, bh.y, rx, ry, 0, 0.04 * Math.PI, 0.96 * Math.PI, false);
-          ctx.stroke();
-
-          ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
-          ctx.lineWidth = 2.6 * dfH;
-          ctx.setLineDash([10, 7]);
-          ctx.beginPath();
-          ctx.ellipse(bh.x, bh.y + 3 * dfH, rx + 7 * dfH, ry + 3.5 * dfH, 0, 0.06 * Math.PI, 0.94 * Math.PI, false);
-          ctx.stroke();
-          ctx.restore();
-        }
         return;
       }
 
-      // Animacja Fazy A: flegmatyczny skok i spiralne wpadnięcie do czarnej dziury
-      if (bh.phase === "jump_in") {
-        const dur = bh.alreadyInside ? 0.56 : 0.72;
-        const u = Math.max(0, Math.min(1, bh.timer / dur));
-        let px, py, scVal = 1, rot = 0;
-        if (bh.alreadyInside) {
-          // Pantera jest już w środku dziury — płynne zawirowanie prosto w głąb otchłani!
-          const easeIn = u * u;
-          px = bh.x;
-          py = (bh.y + 94 * bh.df) + (70 * bh.df) * easeIn;
-          scVal = Math.max(0.06, 0.94 * (1 - easeIn * 0.94));
-          rot = easeIn * 3.1;
-        } else if (u < 0.28) {
+      // KROK 2: Wyraźne, kreskówkowe wciąganie (stretch & swirl) Różowej Pantery DO ŚRODKA poziomej czarnej dziury na wysokości rąk!
+      if (bh.phase === "suck_in") {
+        const u = Math.max(0, Math.min(1, bh.suckProgress));
+        const dir = bh.x >= bh.fromPos.x ? 1 : -1;
+        const t = gameState.time;
+        const dfH = bh.df || depthFactor;
+
+        // Kreskówkowe smugi pędu powietrza wciągane do otworu na wysokości rąk
+        ctx.save();
+        for (let i = 0; i < 6; i++) {
+          const lu = ((t * 1.65 + i * 0.17) % 1);
+          const ang = (i / 6) * Math.PI * 2 + lu * 1.4;
+          const rStart = (135 - lu * 95) * dfH;
+          const rEnd = Math.max(8, (88 - lu * 78) * dfH);
+          const x1 = bh.x + Math.cos(ang) * rStart;
+          const y1 = bh.y + Math.sin(ang) * rStart * 0.42;
+          const x2 = bh.x + Math.cos(ang + 0.35) * rEnd;
+          const y2 = bh.y + Math.sin(ang + 0.35) * rEnd * 0.42;
+          ctx.strokeStyle = i % 2 === 0 ? `rgba(240, 171, 252, ${0.65 * (1 - lu)})` : `rgba(253, 224, 71, ${0.55 * (1 - lu)})`;
+          ctx.lineWidth = Math.max(1.5, 3.0 * dfH * (1 - lu * 0.5));
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 - 12 * dfH, x2, y2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        let cx, cy, scX = 1, scY = 1, rot = 0, lean = 0;
+        const startCenterX = bh.fromPos.x;
+        const startCenterY = bh.fromPos.y - pantherHeight * 0.5;
+
+        if (u < 0.28) {
+          // Faza 2A: Zaczepienie przez wir — mocne wychylenie i wyciągnięcie sylwetki w stronę otworu na wysokości rąk
           const v = u / 0.28;
           const e = v * v * (3 - 2 * v);
-          px = bh.fromPos.x + (bh.x - bh.fromPos.x) * e;
-          py = bh.fromPos.y + (bh.y - bh.fromPos.y) * e - Math.sin(v * Math.PI * 0.5) * 52 * depthFactor;
-          rot = (bh.x >= bh.fromPos.x ? 1 : -1) * 0.14 * v;
+          drawGroundShadow(bh.fromPos.x + dir * 16 * e * dfH, bh.fromPos.y, 48 * depthFactor * (1 - e * 0.25), 0.32 * (1 - e * 0.35));
+          drawGroundedSpriteEx(spriteKey, 0, 2, bh.fromPos.x + dir * 22 * e * dfH, bh.fromPos.y - 10 * e * dfH, pantherHeight, {
+            refSh,
+            flipX: p.facingLeft,
+            lean: dir * (0.09 + 0.36 * e),
+            scaleX: 1 + 0.22 * e,
+            scaleY: 1 - 0.08 * e
+          });
+          return;
         } else {
+          // Faza 2B: Wyrwanie w powietrze + spiralne rozciągnięcie (stretch & swirl) prosto do środka poziomej czarnej dziury!
           const v = (u - 0.28) / 0.72;
-          const easeIn = v * v;
-          px = bh.x;
-          py = (bh.y - 52 * depthFactor) + (58 * depthFactor) * easeIn;
-          scVal = Math.max(0.06, 1 - easeIn * 0.94);
-          rot = (bh.x >= bh.fromPos.x ? 1 : -1) * (0.14 + easeIn * 2.8);
+          const easeIn = v * v * (1.35 - 0.35 * v);
+          const arcLift = Math.sin(v * Math.PI) * 34 * dfH;
+          cx = startCenterX + (bh.x - startCenterX) * easeIn;
+          cy = startCenterY + (bh.y - startCenterY) * easeIn - arcLift;
+          const shrink = Math.max(0.05, 1 - Math.pow(v, 1.35) * 0.94);
+          // Kreskówkowe wydłużenie w trakcie wirowania do dziury
+          const stretch = 1 + Math.sin(v * Math.PI) * 0.42;
+          scX = shrink * (1 / Math.sqrt(stretch));
+          scY = shrink * stretch;
+          rot = dir * (0.45 + Math.pow(v, 1.25) * 3.8);
+          drawGroundShadow(cx, bh.fromPos.y, Math.max(6, 36 * shrink * dfH), 0.20 * shrink);
         }
-        ctx.save();
-        // Przytnij poniżej dolnej krawędzi dziury, żeby Pantera znikała w otchłani
-        ctx.beginPath();
-        ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
-        ctx.clip();
-        drawGroundedSpriteEx(spriteKey, 0, 0, px, py, pantherHeight, {
-          refSh,
-          flipX: p.facingLeft,
-          rotation: rot,
-          scaleX: scVal,
-          scaleY: scVal * (1 + (1 - scVal) * 0.25)
-        });
-        ctx.restore();
-        return;
-      }
 
-      // Animacja Fazy B: sprężysty wyskok Pantery z wnętrza czarnej dziury w nowej lokacji
-      if (bh.phase === "arrive_pop") {
-        const u = Math.max(0, Math.min(1, bh.timer / 0.64));
-        let py = p.feetY;
-        let scX = 1, scY = 1, rot = 0;
-        if (u < 0.76) {
-          const v = u / 0.76;
-          const popScale = Math.min(1, 0.14 + Math.pow(v, 0.58) * 0.86);
-          const hopY = Math.sin(v * Math.PI) * 68 * depthFactor;
-          py = p.feetY - hopY + (1 - popScale) * 20 * depthFactor;
-          scX = popScale * (1 - Math.sin(v * Math.PI) * 0.08);
-          scY = popScale * (1 + Math.sin(v * Math.PI) * 0.12);
-          rot = (1 - v) * 0.75;
-        } else {
-          const v = (u - 0.76) / 0.24;
-          const sq = Math.sin(v * Math.PI);
-          scX = 1 + sq * 0.16;
-          scY = 1 - sq * 0.13;
-        }
-        drawGroundShadow(p.x, p.feetY, 48 * depthFactor * Math.min(1, u * 1.4), 0.30);
+        // Rysujemy Panterę wokół jej środka ciężkości, by wirowała idealnie prosto w centrum poziomego portalu!
         ctx.save();
-        if (u < 0.35) {
-          ctx.beginPath();
-          ctx.rect(0, 0, WORLD_W, bh.y + 18 * bh.df);
-          ctx.clip();
-        }
-        drawGroundedSpriteEx(spriteKey, 0, 0, p.x, py, pantherHeight, {
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        drawGroundedSpriteEx(spriteKey, 0, 0, 0, (pantherHeight * 0.5) * scY, pantherHeight, {
           refSh,
           flipX: p.facingLeft,
-          rotation: rot,
           scaleX: scX,
           scaleY: scY
         });
         ctx.restore();
+        return;
+      }
+
+      // KROK 4: Pantera wyłania się z poziomej czarnej dziury na wysokości rąk w nowej lokacji i miękko ląduje na podłodze!
+      if (bh.phase === "arrive_pop") {
+        const u = Math.max(0, Math.min(1, bh.timer / 0.82));
+        const dfH = bh.df || depthFactor;
+        const portalCenterY = bh.y;
+        const floorCenterY = p.feetY - pantherHeight * 0.5;
+        let scX = 1, scY = 1, rot = 0;
+
+        if (u < 0.72) {
+          // Faza wyskoku i łagodnego opadania z poziomej dziury w powietrzu prosto na podłogę
+          const v = u / 0.72;
+          const popScale = Math.min(1, 0.14 + Math.pow(v, 0.52) * 0.86);
+          const hopArc = Math.sin(v * Math.PI) * 44 * dfH;
+          const easeY = v * v;
+          const curCenterY = portalCenterY + (floorCenterY - portalCenterY) * easeY - hopArc;
+          scX = popScale * (1 - Math.sin(v * Math.PI) * 0.09);
+          scY = popScale * (1 + Math.sin(v * Math.PI) * 0.14);
+          rot = (1 - v) * 1.15;
+
+          drawGroundShadow(p.x, p.feetY, 48 * dfH * Math.min(1, 0.28 + v * 0.72), 0.10 + 0.24 * v);
+          ctx.save();
+          ctx.translate(p.x, curCenterY);
+          ctx.rotate(rot);
+          drawGroundedSpriteEx(spriteKey, 0, 0, 0, (pantherHeight * 0.5) * scY, pantherHeight, {
+            refSh,
+            flipX: p.facingLeft,
+            scaleX: scX,
+            scaleY: scY
+          });
+          ctx.restore();
+        } else {
+          // Faza miękkiego, sprężystego przyziemienia (squash & stretch)
+          const v = (u - 0.72) / 0.28;
+          const sq = Math.sin(v * Math.PI);
+          scX = 1 + sq * 0.16;
+          scY = 1 - sq * 0.13;
+          drawGroundShadow(p.x, p.feetY, 48 * dfH, 0.34);
+          drawGroundedSpriteEx(spriteKey, 0, 0, p.x, p.feetY, pantherHeight, {
+            refSh,
+            flipX: p.facingLeft,
+            scaleX: scX,
+            scaleY: scY
+          });
+        }
         return;
       }
 
@@ -15750,7 +15796,7 @@
 
     function renderActiveSpeechBubble() {
       const sp = gameState.speech;
-      if (sp.bubbleTimer <= 0 || !sp.bubbleText || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || gameState.bellyInv.expandT > 0.35 || gameState.blackHole.menuExpandT > 0.35 || isBlackHoleTeleporting()) return;
+      if (sp.bubbleTimer <= 0 || !sp.bubbleText || gameState.pdaOpen || window.__DEV_BOX__.panelOpen || gameState.bellyInv.expandT > 0.35 || isBlackHoleInteriorVisible() || isBlackHoleTeleporting()) return;
       const sc = gameState.scene;
       const p = gameState.pantera;
       const df = getDepthFactor(sc, p.feetY);
@@ -16857,59 +16903,71 @@
 
     function drawGroundBlackHolePortal() {
       const bh = gameState.blackHole;
-      if (bh.phase === "closed" || bh.scale <= 0.01) return;
+      if (bh.phase === "closed" || bh.scale <= 0.01 || bh.interiorAlpha >= 0.99) return;
 
       const t = gameState.time;
       const df = bh.df || 1;
-      const rx = 86 * df * bh.scale;
-      const ry = 35 * df * bh.scale;
+      // KROK 1: Wyraźna POZIOMA elipsa zawieszona w powietrzu na wysokości rąk Pantery (rx = 96, ry = 34 -> rx > ry!)
+      const rx = 96 * df * bh.scale;
+      const ry = 34 * df * bh.scale;
 
       ctx.save();
-      // Miękki magentowy blask na śniegu/podłodze wokół dziury
-      const floorGlow = ctx.createRadialGradient(bh.x, bh.y, rx * 0.35, bh.x, bh.y, rx * 1.45);
-      floorGlow.addColorStop(0, "rgba(232, 28, 255, 0.42)");
-      floorGlow.addColorStop(0.6, "rgba(109, 40, 217, 0.20)");
-      floorGlow.addColorStop(1, "rgba(109, 40, 217, 0)");
-      ctx.fillStyle = floorGlow;
+      // Miękki rzutowany blask na podłodze PONIŻEJ unoszącego się portalu (podkreśla, że dziura wisi w powietrzu na wysokości rąk!)
+      const floorY = Math.min(WORLD_H - 18, bh.y + 118 * df);
+      const castGlow = ctx.createRadialGradient(bh.x, floorY, 6, bh.x, floorY, rx * 1.15);
+      castGlow.addColorStop(0, `rgba(232, 28, 255, ${0.24 * Math.min(1, bh.scale)})`);
+      castGlow.addColorStop(0.6, `rgba(109, 40, 217, ${0.11 * Math.min(1, bh.scale)})`);
+      castGlow.addColorStop(1, "rgba(109, 40, 217, 0)");
+      ctx.fillStyle = castGlow;
       ctx.beginPath();
-      ctx.ellipse(bh.x, bh.y, rx * 1.45, ry * 1.65, 0, 0, Math.PI * 2);
+      ctx.ellipse(bh.x, floorY, rx * 1.15, Math.max(8, 22 * df * bh.scale), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Wnętrze czarnej dziury (dokładnie w stylu Hokus-Pokus!)
+      // Miękka różowo-fioletowa poświata w powietrzu wokół poziomego otworu czarnej dziury
+      const airGlow = ctx.createRadialGradient(bh.x, bh.y, rx * 0.30, bh.x, bh.y, rx * 1.48);
+      airGlow.addColorStop(0, "rgba(232, 28, 255, 0.46)");
+      airGlow.addColorStop(0.55, "rgba(109, 40, 217, 0.22)");
+      airGlow.addColorStop(1, "rgba(109, 40, 217, 0)");
+      ctx.fillStyle = airGlow;
+      ctx.beginPath();
+      ctx.ellipse(bh.x, bh.y, rx * 1.48, ry * 1.95, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wirujące wnętrze czarnej dziury w stylu Hokus-Pokus (poziomy dysk na wysokości rąk)
       drawHokusPokusVortexInterior(bh.x, bh.y, rx, ry, t);
 
-      // Wyraźna różowa obwódka spójna z drawPantherOpenBelly
+      // Wyraźna różowa obwódka spójna ze stylem otwieranego brzucha Pantery
       ctx.strokeStyle = "#f472b6";
-      ctx.lineWidth = Math.max(2, 4.5 * df);
+      ctx.lineWidth = Math.max(2.2, 4.8 * df);
       ctx.beginPath();
       ctx.ellipse(bh.x, bh.y, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Delikatny złoty przerywany pierścień obracający się w perspektywie
+      // Obracający się poziomy złoty przerywany pierścień wokół portalu
       ctx.save();
       ctx.translate(bh.x, bh.y);
       ctx.scale(1, ry / Math.max(1, rx));
-      ctx.rotate(t * 0.9);
-      ctx.strokeStyle = "rgba(253, 224, 71, 0.90)";
+      ctx.rotate(t * 0.85 * (0.65 + CHAR_ANIM_SPEED));
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
       ctx.lineWidth = 2.6 * df;
-      ctx.setLineDash([10, 7]);
+      ctx.setLineDash([11, 7]);
       ctx.beginPath();
-      ctx.arc(0, 0, rx + 9 * df, 0, Math.PI * 2);
+      ctx.arc(0, 0, rx + 10 * df, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Cząsteczki śniegu, iskierki i pyłki zakrzywiające się po spirali do środka dziury
+      // Iskierki i pyłki wciągane po spirali w głąb poziomego otworu na wysokości rąk
       for (const sp of bh.suctionParticles) {
         const lifeU = (sp.phase + t * sp.speed) % 1;
-        const inv = 1 - lifeU; // 1 = na zewnątrz, 0 = wciągnięte do środka
+        const inv = 1 - lifeU;
         const ang = sp.baseAng + lifeU * 3.8;
-        const radX = rx * (0.14 + inv * 1.35);
-        const radY = ry * (0.14 + inv * 1.45);
+        const radX = rx * (0.14 + inv * 1.38);
+        const radY = ry * (0.14 + inv * 1.55);
         const px = bh.x + Math.cos(ang) * radX;
-        const py = bh.y + Math.sin(ang) * radY - inv * 18 * df;
+        const py = bh.y + Math.sin(ang) * radY;
         const alpha = Math.sin(lifeU * Math.PI) * Math.min(1, bh.scale);
         ctx.fillStyle = sp.color;
-        ctx.globalAlpha = Math.max(0, alpha * 0.9);
+        ctx.globalAlpha = Math.max(0, alpha * 0.92);
         ctx.beginPath();
         ctx.arc(px, py, Math.max(1.2, sp.size * (0.4 + inv * 0.7) * df), 0, Math.PI * 2);
         ctx.fill();
@@ -16921,40 +16979,39 @@
     function getBlackHoleMenuLayout() {
       const bh = gameState.blackHole;
       const t = Math.max(0, Math.min(1, bh.menuExpandT));
-      const ease = bh.phase === "closing_menu"
-        ? (t * t * (3 - 2 * t))
-        : (1 - Math.pow(1 - t, 3));
+      const ease = 1 - Math.pow(1 - t, 3);
 
       if (bh.obozMode) {
-        // W Obozie: karta z MAŁYM OBRAZKIEM Pokoju chłopca-magika unosi się tuż nad Panterą w środku dziury!
-        const cardW = 342;
-        const cardH = 304;
-        const targetCx = Math.max(cardW / 2 + 28, Math.min(WORLD_W - cardW / 2 - 28, bh.x));
-        const targetCy = Math.max(cardH / 2 + 24, Math.min(bh.y - 292, 232));
-        const cx = bh.x + (targetCx - bh.x) * ease;
-        const cy = (bh.y - 90) + (targetCy - (bh.y - 90)) * ease;
-        const w = cardW * (0.32 + 0.68 * ease);
-        const h = cardH * (0.32 + 0.68 * ease);
+        // KROK 3 (wejście z Obozu): Pantera dryfuje po lewej we wnętrzu czarnej dziury,
+        // a po prawej świeci jedyny cel — klikalna miniaturka Pokoju chłopca-magika!
+        const cardW = 408;
+        const cardH = 362;
+        const cx = 820;
+        const cy = 364;
+        const w = cardW * (0.76 + 0.24 * ease);
+        const h = cardH * (0.76 + 0.24 * ease);
         const cardRect = { x: cx - w / 2, y: cy - h / 2, w, h };
 
-        const thumbW = 296;
-        const thumbH = 166;
+        const thumbW = 352;
+        const thumbH = 198;
         const thumbBtn = {
           key: "pokoj_magika",
           icon: "🎩",
           label: "Pokój chłopca-magika",
           sub: "Kliknij, aby się przenieść",
           x: cx - thumbW / 2,
-          y: cardRect.y + 44,
+          y: cardRect.y + 52,
           w: thumbW,
-          h: thumbH + 54, // cała strefa miniaturki + podpis jest klikalna!
+          h: thumbH + 58,
           imgW: thumbW,
           imgH: thumbH
         };
-        const closePill = { x: cx - 102, y: cardRect.y + cardH - 46, w: 204, h: 34 };
+        const closePill = { x: cx - 108, y: cardRect.y + cardH - 48, w: 216, h: 36 };
         const closeBtn = { x: cardRect.x + cardW - 18, y: cardRect.y + 18, r: 16 };
         return {
           obozMode: true,
+          pantherX: 332,
+          pantherY: 468,
           cx, cy, r: Math.max(w, h) * 0.62,
           ease,
           cardRect,
@@ -16964,24 +17021,22 @@
         };
       }
 
-      const targetX = WORLD_W / 2;
-      const targetY = 356;
-      const targetR = 286;
+      // KROK 3 (wejście z innych lokacji): Pantera dryfuje po lewej w wirze, a po prawej klikalna siatka lokacji (bez samolotu!)
+      const cardW = 632;
+      const cardH = 426;
+      const cx = 842;
+      const cy = 366;
+      const w = cardW * (0.78 + 0.22 * ease);
+      const h = cardH * (0.78 + 0.22 * ease);
+      const cardRect = { x: cx - w / 2, y: cy - h / 2, w, h };
 
-      const cx = bh.x + (targetX - bh.x) * ease;
-      const cy = bh.y + (targetY - bh.y) * ease;
-      const r = 34 + (targetR - 34) * ease;
-
-      const closeBtn = { x: cx + 210, y: cy - 208, r: 23 };
-      const closePill = { x: cx - 96, y: cy + 196, w: 192, h: 38 };
-
-      const btnW = 148;
-      const btnH = 52;
-      const gapX = 12;
-      const gapY = 12;
+      const btnW = 184;
+      const btnH = 66;
+      const gapX = 14;
+      const gapY = 14;
       const gridW = btnW * 3 + gapX * 2;
       const startX = cx - gridW / 2;
-      const startY = cy - 118;
+      const startY = cardRect.y + 84;
 
       const destButtons = BLACK_HOLE_DESTINATIONS.map((dest, idx) => {
         const col = idx % 3;
@@ -16995,79 +17050,199 @@
         };
       });
 
-      return { obozMode: false, cx, cy, r, ease, closeBtn, closePill, destButtons };
+      const closePill = { x: cx - 112, y: cardRect.y + cardH - 52, w: 224, h: 38 };
+      const closeBtn = { x: cardRect.x + cardW - 22, y: cardRect.y + 22, r: 18 };
+
+      return {
+        obozMode: false,
+        pantherX: 256,
+        pantherY: 472,
+        cx, cy, r: Math.max(w, h) * 0.6,
+        ease,
+        cardRect,
+        closeBtn,
+        closePill,
+        destButtons
+      };
     }
 
     function renderBlackHoleMenuOverlay() {
       const bh = gameState.blackHole;
-      if (!isBlackHoleMenuActive() || bh.menuExpandT <= 0.005) return;
+      if (!isBlackHoleInteriorVisible() || bh.interiorAlpha <= 0.005) return;
 
-      const layout = getBlackHoleMenuLayout();
-      const { cx, cy, r, ease, closeBtn, closePill, destButtons } = layout;
       const t = gameState.time;
+      const st = t * CHAR_ANIM_SPEED;
+      const layout = getBlackHoleMenuLayout();
+      const alpha = Math.max(0, Math.min(1, bh.interiorAlpha));
 
-      if (layout.obozMode) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // =====================================================================
+      // 1. OBOWIĄZKOWA PEŁNOEKRANOWA SCENERIA WNĘTRZA CZARNEJ DZIURY (HOKUS-POKUS)
+      // =====================================================================
+      ctx.fillStyle = "#05010d";
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Kultowy fioletowo-magentowy wirujący tunel wypełniający cały ekran 16:9 (100% bez czarnych narożników!)
+      drawHokusPokusVortexInterior(WORLD_W / 2, WORLD_H / 2, 960, 560, st * 1.55);
+
+      // Subtelny drugi głębinowy pierścień tunelu dla wrażenia nieskończonej przestrzeni
+      ctx.save();
+      ctx.translate(WORLD_W / 2, WORLD_H / 2);
+      ctx.rotate(-st * 0.55);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.34)";
+      ctx.lineWidth = 3.0;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 560, 320, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 38 kosmicznych gwiazdek i pyłków dryfujących powoli w wirze (slow motion CHAR_ANIM_SPEED)
+      if (bh.interiorStars) {
+        for (const star of bh.interiorStars) {
+          const ang = star.ang + st * star.speed * 1.4;
+          const sx = WORLD_W / 2 + Math.cos(ang) * (star.dist * 610);
+          const sy = WORLD_H / 2 + Math.sin(ang) * (star.dist * 340);
+          const tw = 0.45 + 0.55 * Math.sin(st * 3.4 + star.phase);
+          ctx.fillStyle = star.color;
+          ctx.globalAlpha = alpha * tw * 0.88;
+          ctx.beginPath();
+          ctx.arc(sx, sy, star.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = alpha;
+      }
+
+      // =====================================================================
+      // 2. RÓŻOWA PANTERA UNOSZĄCA SIĘ W ŚRODKU CZARNEJ DZIURY (ZERO GRAWITACJI!)
+      // =====================================================================
+      const spriteKey = "pantera";
+      const refSh = (ASSETS[spriteKey] && ASSETS[spriteKey].cells && ASSETS[spriteKey].cells[0] && ASSETS[spriteKey].cells[0][0])
+        ? ASSETS[spriteKey].cells[0][0].sh
+        : undefined;
+      const basePantherH = 262;
+      let px = layout.pantherX + Math.sin(st * 1.4) * 14;
+      let py = layout.pantherY + Math.cos(st * 1.7) * 18;
+      let rot = Math.sin(st * 1.2) * 0.11;
+      let scX = 1.0;
+      let scY = 1.0;
+
+      if (bh.phase === "inside_depart") {
+        // KROK 4A: Płynny odlot / zawirowanie Pantery w głąb wybranego tunelu!
+        const du = Math.max(0, Math.min(1, bh.timer / 0.72));
+        const easeD = du * du * (1.2 - 0.2 * du);
+        const targetX = bh.departDir > 0 ? (layout.cx + 40) : (WORLD_W * 0.5);
+        const targetY = bh.departDir > 0 ? layout.cy : (WORLD_H * 0.5);
+        px = px + (targetX - px) * easeD;
+        py = py + (targetY - py) * easeD - Math.sin(du * Math.PI) * 38;
+        const shrink = Math.max(0.06, 1 - Math.pow(du, 1.3) * 0.94);
+        const stretch = 1 + Math.sin(du * Math.PI) * 0.35;
+        scX = shrink / Math.sqrt(stretch);
+        scY = shrink * stretch;
+        rot = rot + (bh.departDir > 0 ? 1 : -1) * Math.pow(du, 1.2) * 4.4;
+      }
+
+      // Delikatna różowo-złota aura wokół unoszącej się Pantery
+      const pCenterY = py - basePantherH * 0.5 * scY;
+      const aura = ctx.createRadialGradient(px, pCenterY, 16 * scX, px, pCenterY, 155 * Math.max(0.3, scX));
+      aura.addColorStop(0, "rgba(244, 114, 182, 0.36)");
+      aura.addColorStop(0.55, "rgba(253, 224, 71, 0.14)");
+      aura.addColorStop(1, "rgba(244, 114, 182, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(px, pCenterY, 155 * Math.max(0.3, scX), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Małe iskierki krążące wokół Pantery we wnętrzu dziury
+      for (let k = 0; k < 6; k++) {
+        const ka = st * 1.9 + k * (Math.PI / 3);
+        const kx = px + Math.cos(ka) * 86 * scX;
+        const ky = pCenterY + Math.sin(ka) * 112 * scY;
+        ctx.fillStyle = k % 2 === 0 ? "#fde047" : "#f472b6";
+        ctx.beginPath();
+        ctx.arc(kx, ky, Math.max(1.2, 3.2 * scX), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.translate(px, pCenterY);
+      ctx.rotate(rot);
+      drawGroundedSpriteEx(spriteKey, 0, 0, 0, (basePantherH * 0.5) * scY, basePantherH, {
+        refSh,
+        flipX: false,
+        scaleX: scX,
+        scaleY: scY
+      });
+      ctx.restore();
+
+      // Subtelny napis tytułowy u góry ekranu wnętrza czarnej dziury
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 22px Inter, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(232, 28, 255, 0.9)";
+      ctx.shadowBlur = 14;
+      ctx.fillText("🌀 WNĘTRZE CZARNEJ DZIURY", WORLD_W / 2, 46);
+      ctx.shadowBlur = 0;
+      ctx.font = "600 13.5px Inter, sans-serif";
+      ctx.fillStyle = "#f5d0fe";
+      ctx.fillText(
+        bh.phase === "inside_depart"
+          ? "Przelot przez wymiarowy wir..."
+          : (layout.obozMode
+              ? "Jesteś w środku portalu! Kliknij obrazek pokoju, aby przenieść się do chłopca-magika."
+              : "Jesteś w środku portalu! Wybierz miejsce teleportacji po prawej stronie."),
+        WORLD_W / 2,
+        74
+      );
+      ctx.restore();
+
+      // =====================================================================
+      // 3. KLIKALNY WYBÓR MIEJSCA TELEPORTACJI (WYŁĄCZNIE W ŚRODKU: inside_select!)
+      // =====================================================================
+      if (bh.phase === "inside_select" && bh.menuExpandT > 0.02) {
+        const ease = layout.ease;
         const card = layout.cardRect;
-        const btn = destButtons[0];
-        const isHov = bh.hoveredScene === "pokoj_magika";
+        const closePill = layout.closePill;
         const hovClose = bh.hoveredClose;
 
         ctx.save();
-        // Bardzo delikatne przyciemnienie, żeby Pantera w środku czarnej dziury i cały Obóz były wyraźnie widoczne!
-        ctx.fillStyle = `rgba(9, 2, 18, ${0.18 * ease})`;
-        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        ctx.globalAlpha = alpha * Math.min(1, ease * 1.15);
 
-        // Magiczna fioletowo-różowa wstęga łącząca środek wiru z kartą podglądu nad Panterą
-        ctx.save();
-        ctx.globalAlpha = 0.65 * ease;
-        const beamGrad = ctx.createLinearGradient(bh.x, bh.y - 120, cx, card.y + card.h);
-        beamGrad.addColorStop(0, "rgba(232, 28, 255, 0.0)");
-        beamGrad.addColorStop(0.5, "rgba(244, 114, 182, 0.45)");
-        beamGrad.addColorStop(1, "rgba(168, 85, 247, 0.85)");
-        ctx.strokeStyle = beamGrad;
-        ctx.lineWidth = 3.2;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.moveTo(bh.x, bh.y - 125 * (bh.df || 1));
-        ctx.lineTo(cx, card.y + card.h);
-        ctx.stroke();
-        ctx.restore();
+        if (layout.obozMode) {
+          // WEJŚCIE Z OBOZU: wyłącznie jedna karta z MAŁYM OBRAZKIEM (miniaturką) Pokoju chłopca-magika!
+          const btn = layout.destButtons[0];
+          const isHov = bh.hoveredScene === "pokoj_magika";
 
-        // Główna karta portalu z fioletowo-różową poświatą
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, ease * 1.15);
-        ctx.shadowColor = isHov ? "rgba(253, 224, 71, 0.72)" : "rgba(232, 28, 255, 0.68)";
-        ctx.shadowBlur = isHov ? 32 : 24;
-        ctx.fillStyle = "rgba(15, 10, 34, 0.94)";
-        ctx.strokeStyle = isHov ? "#fde047" : "#f472b6";
-        ctx.lineWidth = isHov ? 4 : 3.2;
-        ctx.beginPath();
-        ctx.roundRect(card.x, card.y, card.w, card.h, 24);
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 0;
+          ctx.shadowColor = isHov ? "rgba(253, 224, 71, 0.78)" : "rgba(232, 28, 255, 0.72)";
+          ctx.shadowBlur = isHov ? 34 : 26;
+          ctx.fillStyle = "rgba(15, 10, 34, 0.92)";
+          ctx.strokeStyle = isHov ? "#fde047" : "#f472b6";
+          ctx.lineWidth = isHov ? 4 : 3.2;
+          ctx.beginPath();
+          ctx.roundRect(card.x, card.y, card.w, card.h, 26);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
 
-        // Zewnętrzna delikatna przerywana złota obwódka spójna ze stylem Hokus-Pokus
-        ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
-        ctx.lineWidth = 1.8;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.roundRect(card.x - 6, card.y - 6, card.w + 12, card.h + 12, 28);
-        ctx.stroke();
-        ctx.setLineDash([]);
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.68)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([9, 7]);
+          ctx.beginPath();
+          ctx.roundRect(card.x - 7, card.y - 7, card.w + 14, card.h + 14, 31);
+          ctx.stroke();
+          ctx.setLineDash([]);
 
-        if (ease > 0.36) {
-          const contentAlpha = Math.min(1, (ease - 0.36) / 0.64);
-          ctx.globalAlpha = contentAlpha;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-
-          // Nagłówek karty
-          ctx.font = "800 13px Inter, sans-serif";
+          ctx.font = "800 14px Inter, sans-serif";
           ctx.fillStyle = "#f0abfc";
-          ctx.fillText("🌀 CEL PODRÓŻY CZARNĄ DZIURĄ", cx, card.y + 23);
+          ctx.fillText("✨ JEDYNY CEL Z OBOZU CHILLY WA-WA", layout.cx, card.y + 27);
 
-          // Klikalny MAŁY OBRAZEK (miniaturka) Pokoju chłopca-magika z zaokrąglonymi rogami
+          // Wyraźny mały obrazek (miniaturka) Pokoju chłopca-magika (bez czarnych pasów)
           const tx = btn.x;
           const ty = btn.y;
           const tw = btn.imgW;
@@ -17075,7 +17250,7 @@
 
           ctx.save();
           ctx.beginPath();
-          ctx.roundRect(tx, ty, tw, th, 16);
+          ctx.roundRect(tx, ty, tw, th, 18);
           ctx.clip();
           if (ASSETS.bg_pokoj_magika) {
             ctx.drawImage(ASSETS.bg_pokoj_magika, tx, ty, tw, th);
@@ -17083,9 +17258,8 @@
             ctx.fillStyle = "#0b142c";
             ctx.fillRect(tx, ty, tw, th);
           }
-          // Subtelna zielona poświata kociołka na żywo w miniaturce + różowa ramka portalu
-          const miniGlow = ctx.createRadialGradient(tx + tw * 0.45, ty + th * 0.74, 2, tx + tw * 0.45, ty + th * 0.74, 34);
-          miniGlow.addColorStop(0, `rgba(74, 222, 128, ${0.42 + Math.sin(t * 2.8) * 0.14})`);
+          const miniGlow = ctx.createRadialGradient(tx + tw * 0.45, ty + th * 0.74, 2, tx + tw * 0.45, ty + th * 0.74, 42);
+          miniGlow.addColorStop(0, `rgba(74, 222, 128, ${0.44 + Math.sin(t * 2.8) * 0.14})`);
           miniGlow.addColorStop(1, "rgba(74, 222, 128, 0)");
           ctx.fillStyle = miniGlow;
           ctx.fillRect(tx, ty, tw, th);
@@ -17095,181 +17269,114 @@
           }
           ctx.restore();
 
-          // Ramka wokół miniaturki
           ctx.strokeStyle = isHov ? "#fde047" : "#a855f7";
-          ctx.lineWidth = isHov ? 3.5 : 2.5;
+          ctx.lineWidth = isHov ? 3.5 : 2.6;
           ctx.beginPath();
-          ctx.roundRect(tx, ty, tw, th, 16);
+          ctx.roundRect(tx, ty, tw, th, 18);
           ctx.stroke();
 
-          // Podpis pod małym obrazkiem
-          ctx.font = "800 17px Inter, sans-serif";
+          ctx.font = "800 19px Inter, sans-serif";
           ctx.fillStyle = isHov ? "#fef08a" : "#ffffff";
-          ctx.fillText("🎩 Pokój chłopca-magika", cx, ty + th + 21);
+          ctx.fillText("🎩 Pokój chłopca-magika", layout.cx, ty + th + 24);
 
-          ctx.font = "600 12.5px Inter, sans-serif";
+          ctx.font = "600 13px Inter, sans-serif";
           ctx.fillStyle = isHov ? "#fde047" : "#c084fc";
-          ctx.fillText("Kliknij, aby się przenieść ▸", cx, ty + th + 41);
+          ctx.fillText("Kliknij, aby się przenieść ▸", layout.cx, ty + th + 46);
 
-          // Przycisk "✕ Wróć do Obozu"
-          ctx.fillStyle = hovClose ? "#db2777" : "rgba(30, 41, 59, 0.92)";
-          ctx.strokeStyle = hovClose ? "#fde047" : "rgba(244, 114, 182, 0.72)";
+          // Przycisk "✕ Wróć"
+          ctx.fillStyle = hovClose ? "#db2777" : "rgba(30, 41, 59, 0.94)";
+          ctx.strokeStyle = hovClose ? "#fde047" : "rgba(244, 114, 182, 0.78)";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.roundRect(closePill.x, closePill.y, closePill.w, closePill.h, 17);
+          ctx.roundRect(closePill.x, closePill.y, closePill.w, closePill.h, 18);
           ctx.fill();
           ctx.stroke();
-          ctx.font = "800 13px Inter, sans-serif";
+          ctx.font = "800 14px Inter, sans-serif";
           ctx.fillStyle = "#ffffff";
           ctx.fillText("✕ Wróć do Obozu", closePill.x + closePill.w / 2, closePill.y + closePill.h / 2 + 0.5);
-        }
-        ctx.restore();
-        ctx.restore();
-        return;
-      }
-
-      ctx.save();
-      // Delikatne przyciemnienie kadru
-      ctx.fillStyle = `rgba(9, 2, 18, ${0.52 * ease})`;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-      // Zewnętrzny złoty przerywany pierścień
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(-t * 0.28);
-      ctx.strokeStyle = `rgba(253, 224, 71, ${0.90 * ease})`;
-      ctx.lineWidth = 3.2;
-      ctx.setLineDash([12, 9]);
-      ctx.beginPath();
-      ctx.arc(0, 0, r + 11 * ease, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // Magentowo-fioletowy tunel Hokus-Pokus wypełniający okrągłe okno portalu
-      ctx.save();
-      ctx.shadowColor = "rgba(232, 28, 255, 0.65)";
-      ctx.shadowBlur = 32 * ease;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#160327";
-      ctx.fill();
-      ctx.restore();
-
-      drawHokusPokusVortexInterior(cx, cy, r, r, t);
-
-      // Lekkie czytelne przyciemnienie centralnej strefy, żeby przyciski były super kontrastowe
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(1, r - 2), 0, Math.PI * 2);
-      ctx.clip();
-      const readShade = ctx.createRadialGradient(cx, cy, 20, cx, cy, r);
-      readShade.addColorStop(0, "rgba(9, 2, 18, 0.56)");
-      readShade.addColorStop(0.68, "rgba(22, 3, 39, 0.34)");
-      readShade.addColorStop(1, "rgba(22, 3, 39, 0.08)");
-      ctx.fillStyle = readShade;
-      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-
-      // Zawartość panelu wyboru lokacji
-      const contentAlpha = Math.max(0, Math.min(1, (ease - 0.32) / 0.68));
-      if (contentAlpha > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = contentAlpha;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-
-        ctx.font = "800 18px Inter, sans-serif";
-        ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-        ctx.shadowBlur = 8;
-        ctx.fillText("🌀 CZARNA DZIURA — PORTAL", cx, cy - 216);
-        ctx.shadowBlur = 0;
-
-        ctx.font = "600 12px Inter, sans-serif";
-        ctx.fillStyle = "#f5d0fe";
-        ctx.fillText("Wskocz do wiru i przenieś się w dowolny zakątek przygody!", cx, cy - 190);
-
-        for (const btn of destButtons) {
-          const isCurrent = gameState.scene === btn.key;
-          const isHov = !isCurrent && bh.hoveredScene === btn.key;
-
-          ctx.save();
-          if (isCurrent) {
-            ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-            ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
-          } else if (isHov) {
-            ctx.fillStyle = "rgba(219, 39, 119, 0.92)";
-            ctx.strokeStyle = "#fde047";
-            ctx.shadowColor = "rgba(253, 224, 71, 0.55)";
-            ctx.shadowBlur = 14;
-          } else {
-            ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-            ctx.strokeStyle = "rgba(244, 114, 182, 0.78)";
-          }
-          ctx.lineWidth = isHov ? 2.8 : 2;
+        } else {
+          // WEJŚCIE Z INNYCH LOKACJI: czytelny panel dostępnych celów podróży (bez jednorazowego samolotu!)
+          ctx.shadowColor = "rgba(232, 28, 255, 0.65)";
+          ctx.shadowBlur = 28;
+          ctx.fillStyle = "rgba(15, 10, 34, 0.88)";
+          ctx.strokeStyle = "#f472b6";
+          ctx.lineWidth = 3.2;
           ctx.beginPath();
-          ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 16);
+          ctx.roundRect(card.x, card.y, card.w, card.h, 26);
           ctx.fill();
           ctx.stroke();
           ctx.shadowBlur = 0;
 
-          ctx.font = "800 15px Inter, sans-serif";
-          ctx.fillStyle = isCurrent ? "#cbd5e1" : "#ffffff";
-          ctx.fillText(`${btn.icon} ${btn.label}`, btn.x + btn.w / 2, btn.y + 21);
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.62)";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([10, 7]);
+          ctx.beginPath();
+          ctx.roundRect(card.x - 7, card.y - 7, card.w + 14, card.h + 14, 31);
+          ctx.stroke();
+          ctx.setLineDash([]);
 
-          if (isCurrent) {
-            ctx.font = "800 11px Inter, sans-serif";
-            ctx.fillStyle = "#fde047";
-            ctx.fillText("📍 Tu jesteś", btn.x + btn.w / 2, btn.y + 40);
-          } else {
-            ctx.font = "600 11px Inter, sans-serif";
-            ctx.fillStyle = isHov ? "#fef08a" : "#f0abfc";
-            ctx.fillText(btn.sub + " →", btn.x + btn.w / 2, btn.y + 40);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "800 17px Inter, sans-serif";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText("🗺️ WYBIERZ CEL TELEPORTACJI", layout.cx, card.y + 34);
+          ctx.font = "600 12.5px Inter, sans-serif";
+          ctx.fillStyle = "#f0abfc";
+          ctx.fillText("Kliknij dowolną lokację, aby przelecieć tam przez wir!", layout.cx, card.y + 58);
+
+          for (const btn of layout.destButtons) {
+            const isCurrent = (bh.fromScene || gameState.scene) === btn.key;
+            const isHov = !isCurrent && bh.hoveredScene === btn.key;
+
+            ctx.save();
+            if (isCurrent) {
+              ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+              ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
+            } else if (isHov) {
+              ctx.fillStyle = "rgba(219, 39, 119, 0.92)";
+              ctx.strokeStyle = "#fde047";
+              ctx.shadowColor = "rgba(253, 224, 71, 0.55)";
+              ctx.shadowBlur = 14;
+            } else {
+              ctx.fillStyle = "rgba(22, 16, 48, 0.92)";
+              ctx.strokeStyle = "rgba(244, 114, 182, 0.75)";
+            }
+            ctx.lineWidth = isHov ? 2.8 : 2;
+            ctx.beginPath();
+            ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 16);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.font = "800 15.5px Inter, sans-serif";
+            ctx.fillStyle = isCurrent ? "#cbd5e1" : "#ffffff";
+            ctx.fillText(`${btn.icon} ${btn.label}`, btn.x + btn.w / 2, btn.y + 24);
+
+            if (isCurrent) {
+              ctx.font = "800 11.5px Inter, sans-serif";
+              ctx.fillStyle = "#fde047";
+              ctx.fillText("📍 Stąd wszedłeś", btn.x + btn.w / 2, btn.y + 46);
+            } else {
+              ctx.font = "600 11.5px Inter, sans-serif";
+              ctx.fillStyle = isHov ? "#fef08a" : "#f0abfc";
+              ctx.fillText(btn.sub + " →", btn.x + btn.w / 2, btn.y + 46);
+            }
+            ctx.restore();
           }
-          ctx.restore();
+
+          // Przycisk "✕ Wróć"
+          ctx.fillStyle = hovClose ? "#db2777" : "rgba(30, 41, 59, 0.94)";
+          ctx.strokeStyle = hovClose ? "#fde047" : "#f472b6";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(closePill.x, closePill.y, closePill.w, closePill.h, 19);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "800 14px Inter, sans-serif";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText("✕ Wróć", closePill.x + closePill.w / 2, closePill.y + closePill.h / 2 + 1);
         }
 
-        // Dolny przycisk "✕ Zamknij"
-        const hovClose = bh.hoveredClose;
-        ctx.save();
-        ctx.fillStyle = hovClose ? "#db2777" : "rgba(15, 23, 42, 0.88)";
-        ctx.strokeStyle = hovClose ? "#fde047" : "#f472b6";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(closePill.x, closePill.y, closePill.w, closePill.h, 19);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = "800 14px Inter, sans-serif";
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText("✕ Zamknij dziurę", closePill.x + closePill.w / 2, closePill.y + closePill.h / 2 + 1);
-        ctx.restore();
-
-        ctx.restore();
-      }
-      ctx.restore(); // koniec clip
-
-      // Różowa neonowa obwódka portalu
-      ctx.strokeStyle = "#f472b6";
-      ctx.lineWidth = 5.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Górny prawy przycisk "✕"
-      if (ease > 0.45) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (ease - 0.45) / 0.55);
-        ctx.fillStyle = bh.hoveredClose ? "#db2777" : "#0f172a";
-        ctx.strokeStyle = bh.hoveredClose ? "#fde047" : "#f472b6";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(closeBtn.x, closeBtn.y, closeBtn.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "800 18px Inter, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("✕", closeBtn.x, closeBtn.y + 1);
         ctx.restore();
       }
 
@@ -17280,38 +17387,19 @@
       const bh = gameState.blackHole;
       bh.hoveredScene = null;
       bh.hoveredClose = false;
-      if (bh.phase !== "menu_open") {
+      if (bh.phase !== "inside_select") {
         canvas.style.cursor = "default";
         return;
       }
       const layout = getBlackHoleMenuLayout();
-      if (layout.obozMode) {
-        if (inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)) {
-          bh.hoveredClose = true;
-          canvas.style.cursor = "pointer";
-          return;
-        }
-        const btn = layout.destButtons[0];
-        if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
-          bh.hoveredScene = btn.key;
-          canvas.style.cursor = "pointer";
-          return;
-        }
-        const insideCard = inBox(x, y, layout.cardRect.x, layout.cardRect.y, layout.cardRect.w, layout.cardRect.h);
-        canvas.style.cursor = insideCard ? "default" : "pointer";
-        return;
-      }
-      if (
-        Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 5 ||
-        inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)
-      ) {
+      if (inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)) {
         bh.hoveredClose = true;
         canvas.style.cursor = "pointer";
         return;
       }
       for (const btn of layout.destButtons) {
         if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
-          if (btn.key !== gameState.scene) {
+          if (btn.key !== (bh.fromScene || gameState.scene)) {
             bh.hoveredScene = btn.key;
             canvas.style.cursor = "pointer";
           } else {
@@ -17320,42 +17408,25 @@
           return;
         }
       }
-      canvas.style.cursor = Math.hypot(x - layout.cx, y - layout.cy) > layout.r + 12 ? "pointer" : "default";
+      canvas.style.cursor = "default";
     }
 
     function handleBlackHoleMenuClick(x, y) {
       const bh = gameState.blackHole;
-      if (bh.phase !== "menu_open") return;
+      if (bh.phase !== "inside_select") return;
       const layout = getBlackHoleMenuLayout();
 
-      if (layout.obozMode) {
-        const btn = layout.destButtons[0];
-        if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
-          travelViaBlackHole(btn.key, { reuseOpenHole: true, alreadyInside: true });
-          return;
-        }
-        if (
-          inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h) ||
-          !inBox(x, y, layout.cardRect.x, layout.cardRect.y, layout.cardRect.w, layout.cardRect.h)
-        ) {
-          closeBlackHoleMenu();
-        }
-        return;
-      }
-
-      if (
-        Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 6 ||
-        inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h) ||
-        Math.hypot(x - layout.cx, y - layout.cy) > layout.r + 14
-      ) {
+      if (inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)) {
         closeBlackHoleMenu();
         return;
       }
 
       for (const btn of layout.destButtons) {
         if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
-          if (btn.key !== gameState.scene) {
-            travelViaBlackHole(btn.key, { reuseOpenHole: true });
+          if (btn.key !== (bh.fromScene || gameState.scene)) {
+            travelViaBlackHole(btn.key, { fromInside: true });
+          } else {
+            closeBlackHoleMenu();
           }
           return;
         }
