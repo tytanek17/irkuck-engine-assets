@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const ROOT_DIR = process.cwd();
 const SCREENSHOTS_DIR = path.join(ROOT_DIR, "screenshots");
-const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot", "oboz"];
+const SCENES = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot", "oboz", "pokoj_magika"];
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",

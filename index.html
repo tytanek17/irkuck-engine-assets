@@ -208,6 +208,7 @@
         <button id="btn-brzeg"  onclick="goToScene('brzeg')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">6. Bajkał</button>
         <button id="btn-samolot" onclick="goToScene('samolot')" class="nav-btn nav-btn-idle border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">✈️ Samolot</button>
         <button id="btn-oboz" onclick="goToScene('oboz', { parachute: true })" class="nav-btn nav-btn-idle border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">🏕️ Obóz</button>
+        <button id="btn-pokoj_magika" onclick="goToScene('pokoj_magika')" class="nav-btn nav-btn-idle border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">🎩 Pokój Magika</button>
         <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
         <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
       </div>
@@ -421,7 +422,7 @@
     const CALLER_NAME = "Profesor Wągłówka";
 
     function getAssetUrls(filename) {
-      const bust = "v=20261226d";
+      const bust = "v=20261226e";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -430,7 +431,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261226d";
+      const bust = "v=20261226e";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -447,6 +448,9 @@
       train_film2:    { file: "train_filmstrip_2.jpg", isSprite: false, label: "Film pociągu: klatki 17-32" },
       bg_samolot:     { file: "bg_samolot.jpg", isSprite: false, optional: true, label: "Tło: Wnętrze samolotu" },
       bg_oboz:        { file: "bg_oboz.jpg", isSprite: false, optional: true, label: "Tło: Obóz Chilly Wa-Wa" },
+      bg_pokoj_magika:     { file: "bg_pokoj_magika.jpg", isSprite: false, label: "Tło: Pokój chłopca-magika" },
+      magik_boy:           { file: "assets/pokoj_magika/magik_boy.png", isSprite: false, label: "Chłopiec-magik (Pokój Magika)" },
+      green_monster:       { file: "assets/pokoj_magika/green_monster.png", isSprite: false, label: "Zielony Potwór (Pokój Magika)" },
       oboz_kid_hover_girl: { file: "assets/oboz/kid_hover_girl.png", isSprite: false, label: "Obóz: Dziewczynka na latającej desce" },
       oboz_kid_hover_boy:  { file: "assets/oboz/kid_hover_boy.png",  isSprite: false, label: "Obóz: Chłopiec na latającej desce" },
       oboz_kid_swimmer:    { file: "assets/oboz/kid_swimmer.png",    isSprite: false, label: "Obóz: Chłopiec w jeziorze" },
@@ -2200,6 +2204,68 @@
             null, null, null, null, null, null, null, 76,
             null, null, [77, 2.2], null, null, null, null, null
           ]
+        },
+
+        // 10. POKÓJ CHŁOPCA-MAGIKA — Tajemniczy bajkowo-komiczny walczyk „Hokus-Pokus” (88 BPM, 3/4, Cm(maj7) / F#dim7 / G7b9, 48 kroków)
+        pokoj_magika: {
+          bpm: 88, swing: 0.50, stepsPerBar: 6, length: 48,
+          bassInst: "bassoon", chordInst: "harp", leadInst: "clarinet", accentInst: "celesta",
+          bassVol: 0.22, chordVol: 0.15, leadVol: 0.16, accentVol: 0.14, drumVol: 0.06,
+          drums: [
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, "r", null,
+            "K", null, "B", null, null, null
+          ],
+          bass: [
+            // A: Cm(maj7) -> F#dim7 -> Fm(maj7) -> G7b9 (psotny skradankowy fagot staccato!)
+            [48, 0.7], null, [51, 0.6], null, [55, 0.7], null,
+            [42, 0.7], null, [48, 0.6], null, [54, 0.7], null,
+            [41, 0.7], null, [44, 0.6], null, [48, 0.7], null,
+            [43, 0.7], null, [47, 0.6], null, [50, 0.7], null,
+            // B: Abmaj7 -> Adim7 -> G7b9 -> Cm(maj7)
+            [44, 0.7], null, [48, 0.6], null, [51, 0.7], null,
+            [45, 0.7], null, [48, 0.6], null, [54, 0.7], null,
+            [43, 0.7], null, [47, 0.6], null, [53, 0.7], null,
+            [48, 0.8], null, [43, 0.6], null, [48, 0.9], null
+          ],
+          chords: [
+            // Arpeggia harfy na tajemniczych akordach m(maj7) i dim7
+            [60, 63, 67, 71], null, null, null, null, null,
+            [54, 60, 63, 69], null, null, null, null, null,
+            [53, 56, 60, 64], null, null, null, null, null,
+            [55, 59, 62, 68], null, null, null, null, null,
+            [56, 60, 63, 67], null, null, null, null, null,
+            [57, 60, 63, 66], null, null, null, null, null,
+            [55, 59, 65, 68], null, null, null, null, null,
+            [60, 63, 67, 71], null, null, null, null, null
+          ],
+          melody: [
+            // Tajemniczy klarnet z chromatycznym twistem w duchu „Hokus-Pokus”
+            null, 72, [75, 1.5], 74, [71, 1.8], null,
+            [72, 1.5], 75, [78, 1.8], null, 75, null,
+            null, 77, [76, 1.5], 72, [68, 1.8], null,
+            [71, 1.6], 74, [75, 1.8], null, 74, null,
+            null, 75, [79, 1.6], 77, [75, 1.8], null,
+            [74, 1.5], 72, [69, 1.8], null, 72, null,
+            null, 71, [74, 1.5], 75, [71, 1.8], null,
+            [72, 2.8], null, null, null, null, null
+          ],
+          accents: [
+            // Iskrzące kropelki celesty nad bulgoczącym kociołkiem
+            null, null, null, 83, null, 79,
+            null, null, null, 84, null, null,
+            null, null, null, 80, null, 76,
+            null, null, null, 83, null, 80,
+            null, null, null, 87, null, 84,
+            null, null, null, 81, null, 78,
+            null, null, null, 83, null, 79,
+            null, null, [84, 2.0], null, null, null
+          ]
         }
       },
 
@@ -3128,19 +3194,26 @@
         scene: "oboz",
         title: "🏕️ Obóz Chilly Wa-Wa",
         body: "Słoneczny, kultowy obóz międzynarodowej przyjaźni z pierwszej przygody Różowej Pantery („Na kłopoty Pantera”)! Dzieci szybują tu na latających deskach, pływają kajakiem po jeziorze i bawią się w cieniu kolorowych domków na drzewach — a Pantera wylądowała tu prosto z nieba w zimowym płaszczu!"
+      },
+      {
+        id: "pokoj_magika",
+        scene: "pokoj_magika",
+        title: "🎩 Pokój Chłopca-Magika (Hokus-Pokus)",
+        body: "Tajemniczy, ciemnoniebieski pokój pełen eliksirów, ksiąg czarów, bulgoczącego zielonego kociołka i kredowych rysunków. Mieszka tu psotny chłopiec-magik w fioletowej pelerynce oraz dobroduszny Zielony Potwór — odmieniona Violet!"
       }
     ];
 
     const SCENE_META = {
-      salon:   { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",             btnId: "btn-salon"   },
-      irkuck:  { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                   btnId: "btn-irkuck"  },
-      jakuck:  { subtitle: "Akt II — Mroźny Rynek w Jakucku",                      btnId: "btn-jakuck"  },
-      krater:  { subtitle: "Akt III — Krater Tajemniczego Meteorytu",              btnId: "btn-krater"  },
-      osada:   { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem",    btnId: "btn-osada"   },
-      bajkal:  { subtitle: "Akt IV — Dworzec z Wieżą nad Zamarzniętym Bajkałem",   btnId: "btn-bajkal"  },
-      brzeg:   { subtitle: "Akt V — Zimowy Brzeg Jeziora Bajkał",                  btnId: "btn-brzeg"   },
-      samolot: { subtitle: "Akt VI — Wnętrze Samolotu (Lot do Pana Włówki)",       btnId: "btn-samolot" },
-      oboz:    { subtitle: "Obóz Chilly Wa-Wa — Niespodziewany Powrót",            btnId: "btn-oboz"    }
+      salon:        { subtitle: "Prolog — Przytulny Pokój Różowej Pantery",             btnId: "btn-salon"        },
+      irkuck:       { subtitle: "Akt I — Dworzec Kolejowy w Irkucku",                   btnId: "btn-irkuck"       },
+      jakuck:       { subtitle: "Akt II — Mroźny Rynek w Jakucku",                      btnId: "btn-jakuck"       },
+      krater:       { subtitle: "Akt III — Krater Tajemniczego Meteorytu",              btnId: "btn-krater"       },
+      osada:        { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem",    btnId: "btn-osada"        },
+      bajkal:       { subtitle: "Akt IV — Dworzec z Wieżą nad Zamarzniętym Bajkałem",   btnId: "btn-bajkal"       },
+      brzeg:        { subtitle: "Akt V — Zimowy Brzeg Jeziora Bajkał",                  btnId: "btn-brzeg"        },
+      samolot:      { subtitle: "Akt VI — Wnętrze Samolotu (Lot do Pana Włówki)",       btnId: "btn-samolot"      },
+      oboz:         { subtitle: "Obóz Chilly Wa-Wa — Niespodziewany Powrót",            btnId: "btn-oboz"         },
+      pokoj_magika: { subtitle: "Pokój Chłopca-Magika — Źródło Zaklęcia",               btnId: "btn-pokoj_magika" }
     };
 
     // =========================================================================
@@ -3285,6 +3358,9 @@
         hoveredScene: null,
         hoveredClose: false,
         landPopDone: false,
+        obozMode: false,
+        alreadyInside: false,
+        pantherInsideT: 0,
         suctionParticles: Array.from({ length: 18 }, (_, i) => ({
           baseAng: (i / 18) * Math.PI * 2,
           phase: (i * 0.17) % 1,
@@ -3540,6 +3616,19 @@
         examinedKids: false,
         examinedSundial: false,
         examinedBridge: false,
+        talkedKids: {
+          hover_girl: false,
+          hover_boy: false,
+          swimmer: false,
+          canoe: false,
+          archer: false
+        },
+        allKidsTalkedNotified: false,
+        kidDialog: {
+          active: false,
+          kidKey: null,
+          stepIndex: 0
+        },
         landing: {
           active: false,
           phase: "done", // "descent" | "deflate" | "shock" | "dialog" | "recover" | "done"
@@ -3578,6 +3667,34 @@
           idleAnimTimer: 0,
           idleAnimKind: "none" // "none" | "ponder" | "look"
         }
+      },
+
+      pokoj_magika: {
+        pendingAction: null,
+        arrivedViaPortal: false,
+        talkedMagik: false,
+        talkedMonster: false,
+        examinedCauldron: false,
+        examinedShelf: false,
+        examinedBook: false,
+        examinedDoor: false,
+        examinedWindow: false,
+        boySpellWait: 4.5,
+        boySpellTimer: 0,
+        monsterBlinkWait: 6.2,
+        monsterBlinkTimer: 0,
+        dialog: {
+          active: false,
+          who: null,
+          stepIndex: 0
+        },
+        cauldronBubbles: Array.from({ length: 14 }, (_, i) => ({
+          xOff: -44 + ((i * 23) % 88),
+          yOff: (i * 0.19) % 1,
+          r: 3.0 + (i % 4) * 1.6,
+          speed: 0.16 + (i % 5) * 0.035,
+          phase: i * 0.9
+        }))
       },
 
       bajkal: {
@@ -3940,7 +4057,7 @@
       });
 
       const prevScene = gameState.scene;
-      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot", "oboz"];
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot", "oboz", "pokoj_magika"];
       let sceneErrors = [];
       let hotspotCounts = [];
       for (const sc of scenes) {
@@ -4231,8 +4348,12 @@
       if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || (gameState.brzeg.fishing && gameState.brzeg.fishing.active) || gameState.brzeg.bottleNoteOpen)) return true;
       if (gameState.scene === "oboz" && gameState.oboz) {
         if (gameState.oboz.landing && gameState.oboz.landing.active) return true;
+        if (gameState.oboz.kidDialog && gameState.oboz.kidDialog.active) return true;
         const pst = gameState.oboz.prof && gameState.oboz.prof.stage;
         if (pst === "pause" || pst === "walk_in" || pst === "greet" || pst === "dialog") return true;
+      }
+      if (gameState.scene === "pokoj_magika" && gameState.pokoj_magika && gameState.pokoj_magika.dialog && gameState.pokoj_magika.dialog.active) {
+        return true;
       }
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
@@ -4472,6 +4593,9 @@
       if (scene === "oboz") {
         return Math.max(0.76, Math.min(1.04, 0.78 + ((feetY - 505) / 175) * 0.24));
       }
+      if (scene === "pokoj_magika") {
+        return Math.max(0.78, Math.min(1.02, 0.80 + ((feetY - 530) / 92) * 0.20));
+      }
       if (scene === "salon") {
         return Math.max(0.93, Math.min(1.00, 0.93 + ((feetY - 550) / 145) * 0.07));
       }
@@ -4500,6 +4624,23 @@
       const minX = 330 - u * 80; // 330 u góry -> 250 na dole (omija schodki i drewnianą klapę)
       const maxX = cy < 565 ? (855 + ((cy - 505) / 60) * 35) : (890 - ((cy - 565) / 117) * 55); // omija fioletowy zegar słoneczny
       return { x: Math.max(minX, Math.min(maxX, x)), y: cy };
+    }
+
+    function clampPokojMagikaWalkPoint(x, y) {
+      // Wyłącznie drewniana podłoga i czerwony dywan (omija stół z księgą czarów na dole, łóżko po lewej i ściany!)
+      let cx = Math.max(275, Math.min(1070, x));
+      let cy = Math.max(532, Math.min(618, y));
+      // Delikatna kolizja z bulgoczącym kociołkiem pośrodku podłogi (572, 578)
+      const dx = (cx - 572) / 96;
+      const dy = (cy - 578) / 42;
+      const d = Math.hypot(dx, dy);
+      if (d < 1.0 && d > 0.001) {
+        cx = 572 + (dx / d) * 96;
+        cy = 578 + (dy / d) * 42;
+        cx = Math.max(275, Math.min(1070, cx));
+        cy = Math.max(532, Math.min(618, cy));
+      }
+      return { x: cx, y: cy };
     }
 
     function getObozKidsPositions(t) {
@@ -4670,7 +4811,14 @@
         list.push({ id: "oboz_trapdoor", x: 10,   y: 445, w: 285, h: 200, label: "Klapa z kłódką szyfrową",   type: "use",  look: "Drewniana klapa piwniczki zamknięta na kłódkę szyfrową — klasyczna zagadka z Obozu Chilly Wa-Wa!" });
         list.push({ id: "oboz_bridge",   x: 875,  y: 350, w: 255, h: 145, label: "Zielony mostek",            type: "use",  look: "Malowniczy zielony mostek prowadzący do strzelnicy i domku po prawej stronie jeziora!" });
         list.push({ id: "oboz_sundial",  x: 875,  y: 530, w: 325, h: 175, label: "Fioletowy zegar słoneczny", type: "use",  look: "Tajemniczy fioletowy kamień ze słońcem, księżycem i żółtą płetwą — prawdziwy obozowy zegar słoneczny!" });
-        list.push({ id: "oboz_exit",     x: 1135, y: 382, w: 130, h: 135, label: "Wróć do ✈️ Samolotu",       type: "exit", look: "Szybki powrót czarną dziurą prosto na pokład samolotu Pana Włówki!" });
+      } else if (sc === "pokoj_magika") {
+        list.push({ id: "magik_boy",        x: 684, y: 454, w: 128, h: 158, label: "Chłopiec-magik",              type: "talk", look: "Mały czarownik w fioletowej pelerynce z wysokim kołnierzem i nastroszoną fryzurą — to zapewne on namieszał w zaklęciach!" });
+        list.push({ id: "magik_monster",    x: 108, y: 306, w: 176, h: 314, label: "Zielony Potwór",              type: "talk", look: "Wielka, dobrodusznie wyglądająca turkusowo-zielona postać ze skrzydełkami i różową kokardką w uchu — odmieniona Violet!" });
+        list.push({ id: "magik_cauldron",   x: 492, y: 514, w: 168, h: 102, label: "Bulgoczący kociołek",         type: "use",  look: "Czarny żeliwny kociołek pełen świecącej, zielonej mikstury! Pachnie miętą, ozonem i bardzo podejrzaną magią." });
+        list.push({ id: "magik_shelf",      x: 615, y: 80,  w: 365, h: 360, label: "Regał z eliksirami i rekinem",type: "look", look: "Półki uginają się od kolorowych słoików, świecących eliksirów i... wypchanej głowy rekina! Typowy wystrój młodego magika." });
+        list.push({ id: "magik_book_apple", x: 280, y: 618, w: 720, h: 100, label: "Wielka księga czarów i jabłko", type: "look", look: "Gruba księga zaklęć i soczyste czerwone jabłko z neonową zieloną czaszką — zdecydowanie wolę go nie gryźć!" });
+        list.push({ id: "magik_arch_door",  x: 1152, y: 12, w: 124, h: 570, label: "Łukowe drzwi na korytarz",    type: "look", look: "Wysokie, spiczaste drzwi prowadzące do rozświetlonego korytarza Willi Zęboli!" });
+        list.push({ id: "magik_window",     x: 365, y: 12,  w: 230, h: 495, label: "Okno ze stosami ksiąg",       type: "look", look: "Wysokie okno z jasnoniebieskimi zasłonami i dwiema wieżami ksiąg magicznych po obu stronach parapetu." });
       }
       return list;
     }
@@ -4689,6 +4837,8 @@
       if (s.includes("klaun")) return "🤡";
       if (s.includes("rybk")) return "🐠";
       if (s.includes("profesor") || s.includes("wągłówk") || s.includes("włówk")) return "👨‍🔬";
+      if (s.includes("magik")) return "🧙‍♂️";
+      if (s.includes("potwór") || s.includes("violet")) return "🧌";
       if (s.includes("desce")) return "🛸";
       if (s.includes("jeziorze")) return "🏊";
       if (s.includes("kajaku")) return "🛶";
@@ -4917,14 +5067,26 @@
              ph === "arrive_open" || ph === "arrive_pop" || ph === "arrive_close";
     }
 
+    function getObozTalkedKidsCount() {
+      const tk = (gameState.oboz && gameState.oboz.talkedKids) || {};
+      const keys = ["hover_girl", "hover_boy", "swimmer", "canoe", "archer"];
+      const done = keys.filter(k => !!tk[k]).length;
+      return { done, total: keys.length, allDone: done >= keys.length };
+    }
+
     function updatePortalButtonUI() {
       const btn = document.getElementById("btn-portal");
       if (!btn) return;
       const active = isBlackHoleMenuActive() || isBlackHoleTeleporting();
+      const obozReady = (gameState.scene === "oboz" && getObozTalkedKidsCount().allDone && !active);
       if (active) {
         btn.classList.add("ring-2", "ring-amber-300");
+        btn.classList.remove("animate-pulse", "ring-fuchsia-400");
+      } else if (obozReady) {
+        btn.classList.add("ring-2", "ring-fuchsia-400", "animate-pulse");
+        btn.classList.remove("ring-amber-300");
       } else {
-        btn.classList.remove("ring-2", "ring-amber-300");
+        btn.classList.remove("ring-2", "ring-amber-300", "ring-fuchsia-400", "animate-pulse");
       }
     }
 
@@ -4938,6 +5100,9 @@
       bh.hoveredScene = null;
       bh.hoveredClose = false;
       bh.landPopDone = false;
+      bh.obozMode = false;
+      bh.alreadyInside = false;
+      bh.pantherInsideT = 0;
       updatePortalButtonUI();
       updateGagBadgeUI();
     }
@@ -4971,6 +5136,16 @@
       if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
       if (isBellyInventoryActive()) closeBellyInventory(false);
 
+      // W Obozie Chilly Wa-Wa najpierw trzeba przywitać się ze wszystkimi 5 dziećmi!
+      if (gameState.scene === "oboz") {
+        const kidsInfo = getObozTalkedKidsCount();
+        if (!kidsInfo.allDone) {
+          clearDialogChoices();
+          say("Różowa Pantera", `Chwileczkę! Nie mogę tak po prostu zniknąć — najpierw muszę zamienić słowo ze wszystkimi moimi przyjaciółmi w obozie! (Porozmawiano: ${kidsInfo.done}/${kidsInfo.total})`);
+          return;
+        }
+      }
+
       const bh = gameState.blackHole;
       if (bh.phase === "opening_menu" || bh.phase === "menu_open") return;
 
@@ -4978,12 +5153,27 @@
       p.targetX = p.x;
       p.targetFeetY = p.feetY;
       clearDialogChoices();
+      if (gameState.bannerToast) gameState.bannerToast.active = false;
 
       const df = getDepthFactor(gameState.scene, p.feetY);
-      const side = p.facingLeft ? -1 : 1;
-      bh.x = Math.max(150, Math.min(WORLD_W - 150, p.x + side * 96 * df));
-      bh.y = Math.min(WORLD_H - 36, p.feetY + 6 * df);
-      bh.df = df;
+      const isOboz = (gameState.scene === "oboz");
+      bh.obozMode = isOboz;
+      bh.alreadyInside = false;
+      bh.pantherInsideT = 0;
+      bh.fromPos = { x: p.x, y: p.feetY };
+
+      if (isOboz) {
+        // W Obozie otwieramy dziurę na bruku w czytelnym centrum, a Pantera od razu wskakuje DO ŚRODKA!
+        bh.x = Math.max(410, Math.min(790, p.x));
+        bh.y = Math.max(575, Math.min(648, p.feetY + 10 * df));
+        bh.df = getDepthFactor("oboz", bh.y);
+      } else {
+        const side = p.facingLeft ? -1 : 1;
+        bh.x = Math.max(150, Math.min(WORLD_W - 150, p.x + side * 96 * df));
+        bh.y = Math.min(WORLD_H - 36, p.feetY + 6 * df);
+        bh.df = df;
+      }
+
       bh.phase = "opening_menu";
       bh.timer = 0;
       bh.scale = 0;
@@ -4992,9 +5182,9 @@
       bh.hoveredScene = null;
       bh.hoveredClose = false;
 
-      spawnSparks(bh.x, bh.y - 10 * df, 16, "#e81cff", 95);
-      spawnSparks(bh.x, bh.y - 10 * df, 8, "#fde047", 70);
-      spawnFloatingText("WIRRR...", bh.x, bh.y - 54 * df, "#f0abfc", 26, 1.25);
+      spawnSparks(bh.x, bh.y - 10 * bh.df, 16, "#e81cff", 95);
+      spawnSparks(bh.x, bh.y - 10 * bh.df, 8, "#fde047", 70);
+      spawnFloatingText("WIRRR...", bh.x, bh.y - 54 * bh.df, "#f0abfc", 26, 1.25);
       updatePortalButtonUI();
     }
 
@@ -5005,7 +5195,7 @@
       bh.hoveredClose = false;
       bh.phase = "closing_menu";
       bh.timer = 0;
-      spawnFloatingText("PYK!", bh.x, bh.y - 48 * bh.df, "#fde047", 24, 0.9);
+      spawnFloatingText(bh.obozMode ? "HOP!" : "PYK!", bh.x, bh.y - 48 * bh.df, "#fde047", 24, 0.9);
       updatePortalButtonUI();
     }
 
@@ -5022,6 +5212,11 @@
       if (!sceneKey || !SCENE_META[sceneKey]) return;
       if (!gameState.loaded || cutsceneActive) return;
       if (isBlackHoleTeleporting()) return;
+      // Samolot jest jednorazową sceną przejściową — blokada powrotu z Obozu do Samolotu!
+      if (gameState.scene === "oboz" && sceneKey === "samolot") {
+        say("Różowa Pantera", "Samolot Pana Włówki już dawno odleciał! Teraz czas użyć Czarnej Dziury i odwiedzić chłopca-magika!");
+        return;
+      }
       if (gameState.gag.active) stopGagSequence();
       if (gameState.pdaOpen) togglePdaModal();
       if (window.__DEV_BOX__.panelOpen) toggleDevPanel();
@@ -5046,13 +5241,17 @@
       bh.hoveredClose = false;
       bh.menuExpandT = 0;
       bh.landPopDone = false;
+      bh.alreadyInside = !!options.alreadyInside;
 
       if (options.reuseOpenHole && bh.scale > 0.5) {
         p.facingLeft = bh.x < p.x;
         bh.phase = "jump_in";
         bh.timer = 0;
         bh.scale = 1;
-        spawnSparks(bh.x, bh.y - 12 * bh.df, 18, "#e81cff", 110);
+        spawnSparks(bh.x, bh.y - 12 * bh.df, 20, "#e81cff", 115);
+        if (bh.alreadyInside) {
+          spawnFloatingText("SIUP!", bh.x, bh.y - 140 * bh.df, "#f0abfc", 30, 1.1);
+        }
       } else {
         const side = p.facingLeft ? -1 : 1;
         bh.x = Math.max(140, Math.min(WORLD_W - 140, p.x + side * 66 * df));
@@ -5077,23 +5276,47 @@
       bh.timer += dt;
 
       if (bh.phase === "opening_menu") {
-        const dur = 0.34;
-        const u = Math.min(1, bh.timer / dur);
-        bh.scale = bounceOpenScale(u);
-        bh.menuExpandT = Math.max(0, (u - 0.38) / 0.62) * 0.35;
-        if (bh.timer >= dur) {
-          bh.phase = "menu_open";
-          bh.timer = 0;
-          bh.scale = 1;
+        if (bh.obozMode) {
+          // 0..0.34s: otwiera się wir; 0.34..0.74s: Pantera wskakuje DO ŚRODKA czarnej dziury!
+          const holeDur = 0.34;
+          const totalDur = 0.74;
+          const uHole = Math.min(1, bh.timer / holeDur);
+          bh.scale = bounceOpenScale(uHole);
+          const uJump = Math.max(0, Math.min(1, (bh.timer - 0.24) / (totalDur - 0.24)));
+          bh.pantherInsideT = uJump * uJump * (3 - 2 * uJump);
+          bh.menuExpandT = Math.max(0, (bh.timer - 0.50) / (totalDur - 0.50)) * 0.45;
+          if (bh.timer >= totalDur) {
+            bh.phase = "menu_open";
+            bh.timer = 0;
+            bh.scale = 1;
+            bh.pantherInsideT = 1;
+            spawnSparks(bh.x, bh.y - 18 * bh.df, 14, "#f472b6", 90);
+          }
+        } else {
+          const dur = 0.34;
+          const u = Math.min(1, bh.timer / dur);
+          bh.scale = bounceOpenScale(u);
+          bh.menuExpandT = Math.max(0, (u - 0.38) / 0.62) * 0.35;
+          if (bh.timer >= dur) {
+            bh.phase = "menu_open";
+            bh.timer = 0;
+            bh.scale = 1;
+          }
         }
       } else if (bh.phase === "menu_open") {
         bh.scale = 1 + Math.sin(gameState.time * 3.2) * 0.025;
-        bh.menuExpandT = Math.min(1, bh.menuExpandT + dt / 0.24);
+        bh.menuExpandT = Math.min(1, bh.menuExpandT + dt / 0.26);
+        if (bh.obozMode) bh.pantherInsideT = 1;
       } else if (bh.phase === "closing_menu") {
-        const dur = 0.26;
+        const dur = bh.obozMode ? 0.38 : 0.26;
         const u = Math.min(1, bh.timer / dur);
-        bh.menuExpandT = Math.max(0, 1 - u * 1.45);
-        bh.scale = bounceCloseScale(u);
+        bh.menuExpandT = Math.max(0, 1 - u * 1.65);
+        if (bh.obozMode) {
+          bh.pantherInsideT = Math.max(0, 1 - Math.min(1, u / 0.62));
+          bh.scale = u < 0.40 ? 1.0 : bounceCloseScale((u - 0.40) / 0.60);
+        } else {
+          bh.scale = bounceCloseScale(u);
+        }
         if (bh.timer >= dur) {
           closeBlackHoleImmediate();
         }
@@ -5108,7 +5331,7 @@
           spawnSparks(bh.x, bh.y - 12 * bh.df, 16, "#f472b6", 100);
         }
       } else if (bh.phase === "jump_in") {
-        const dur = 0.72;
+        const dur = bh.alreadyInside ? 0.56 : 0.72;
         bh.scale = 1 + Math.sin(bh.timer * 14) * 0.04;
         if (Math.random() < 0.45) {
           const ang = Math.random() * Math.PI * 2;
@@ -5131,7 +5354,7 @@
           bh.timer = 0;
           spawnSparks(bh.x, bh.y - 6 * bh.df, 22, "#e81cff", 115);
           spawnSparks(bh.x, bh.y - 6 * bh.df, 10, "#fde047", 85);
-          spawnFloatingText("PLUM!", bh.x, bh.y - 58 * bh.df, "#fde047", 30, 1.1);
+          spawnFloatingText(bh.alreadyInside ? "SIUP!" : "PLUM!", bh.x, bh.y - 58 * bh.df, "#fde047", 30, 1.1);
         }
       } else if (bh.phase === "jump_close") {
         const dur = 0.26;
@@ -5139,7 +5362,10 @@
         bh.scale = bounceCloseScale(u);
         if (bh.timer >= dur) {
           const dest = bh.targetScene || "salon";
-          goToScene(dest, { keepBlackHole: true });
+          bh.obozMode = false;
+          bh.alreadyInside = false;
+          bh.pantherInsideT = 0;
+          goToScene(dest, { keepBlackHole: true, viaBlackHole: true });
           const p = gameState.pantera;
           const df = getDepthFactor(dest, p.feetY);
           bh.x = p.x;
@@ -5171,8 +5397,8 @@
           const p = gameState.pantera;
           const df = bh.df || 1;
           gameState.cameraShake = 5;
-          if (gameState.scene === "salon") {
-            spawnSparks(p.x, p.feetY - 18 * df, 22, "#f472b6", 110);
+          if (gameState.scene === "salon" || gameState.scene === "oboz" || gameState.scene === "pokoj_magika") {
+            spawnSparks(p.x, p.feetY - 18 * df, 22, gameState.scene === "pokoj_magika" ? "#4ade80" : "#f472b6", 110);
             spawnSparks(p.x, p.feetY - 18 * df, 12, "#fde047", 85);
           } else {
             spawnSnowBurst(p.x, p.feetY, 26, 0.92);
@@ -5189,7 +5415,11 @@
         const u = Math.min(1, bh.timer / dur);
         bh.scale = bounceCloseScale(u);
         if (bh.timer >= dur) {
+          const arrivedMagik = (gameState.scene === "pokoj_magika");
           closeBlackHoleImmediate();
+          if (arrivedMagik) {
+            say("Różowa Pantera", "Hm... bulgoczący kociołek, latające iskry i wielki zielony kolega. Chyba trafiłem dokładnie pod właściwy adres!");
+          }
         }
       }
     }
@@ -5340,6 +5570,7 @@
     function renderPdaContent() {
       const box = document.getElementById("pdaContent");
       if (gameState.pdaTab === "quests") {
+        const kidsInfo = getObozTalkedKidsCount();
         const tasks = [
           { done: gameState.salon.readNewspaper, text: "Przeczytaj poranną gazetę w Pokoju Pantery" },
           { done: gameState.salon.packedBag,     text: "Spakuj ciepłe ubrania i zimową kurtkę do torby" },
@@ -5353,8 +5584,12 @@
           { done: !!gameState.visitedScenes.brzeg, text: "Zejdź z Dworca nad zamarznięty brzeg jeziora Bajkał (6. Bajkał)" },
           { done: !!gameState.brzeg.goldenFishCaught, text: "Użyj wędki przy przerębli na Bajkale i wyłów Złotą Rybkę" },
           { done: !!(gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.talkedOnce), text: "Spotkaj się z Profesorem Wągłówką w Obozie Chilly Wa-Wa" },
-          ...(gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.talkedOnce
-            ? [{ done: false, text: "Odnajdź tajemniczego magika, o którym mówił Profesor Wągłówka" }]
+          { done: kidsInfo.allDone, text: `Porozmawiaj z przyjaciółmi w Obozie Chilly Wa-Wa (${kidsInfo.done}/${kidsInfo.total})` },
+          ...(kidsInfo.allDone || !!gameState.visitedScenes.pokoj_magika
+            ? [{ done: !!gameState.visitedScenes.pokoj_magika, text: "Użyj Czarnej Dziury w Obozie i przenieś się do Pokoju chłopca-magika" }]
+            : []),
+          ...((gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.talkedOnce) || !!gameState.visitedScenes.pokoj_magika
+            ? [{ done: !!(gameState.pokoj_magika && gameState.pokoj_magika.talkedMagik), text: "Odnajdź tajemniczego chłopca-magika i zapytaj o powracające wspomnienia" }]
             : [])
         ];
         box.innerHTML = tasks.map(t => `
@@ -5380,6 +5615,10 @@
       Object.entries(SCENE_META).forEach(([key, meta]) => {
         const btn = document.getElementById(meta.btnId);
         if (!btn) return;
+        if (key === "samolot") {
+          if (gameState.scene === "oboz") btn.classList.add("hidden");
+          else btn.classList.remove("hidden");
+        }
         if (key === gameState.scene) {
           btn.classList.remove("nav-btn-idle");
           btn.classList.add("nav-btn-active");
@@ -6894,11 +7133,198 @@
           p.facingLeft = true;
           say("Różowa Pantera", "Obóz Chilly Wa-Wa! Słoneczne jezioro, latające deski, Profesor Wągłówka... a ja w zimowym płaszczu prosto z Syberii!");
         }
+      } else if (sceneKey === "pokoj_magika") {
+        closeBottleNoteModal();
+        ensurePostKraterInventory();
+        const pm = gameState.pokoj_magika;
+        pm.pendingAction = null;
+        pm.dialog.active = false;
+        pm.dialog.who = null;
+        pm.dialog.stepIndex = 0;
+        pm.arrivedViaPortal = !!(opts && opts.viaBlackHole);
+        p.x = 424; p.targetX = 424;
+        p.feetY = 598; p.targetFeetY = 598;
+        p.facingLeft = false;
+        if (!pm.arrivedViaPortal) {
+          say("Różowa Pantera", "Hm... bulgoczący kociołek, latające iskry i wielki zielony kolega. Chyba trafiłem dokładnie pod właściwy adres!");
+        }
       }
 
       updateNavButtons();
       updateReplayButtonUI();
+      updatePortalButtonUI();
       updateGagBadgeUI();
+    }
+
+    const OBOZ_KID_DIALOGS = {
+      hover_girl: [
+        { speaker: "Dziewczynka na desce", text: "Różowy! Spadłeś z nieba prosto na nasz plac jak za dawnych lat — chcesz się przelecieć na latającej desce?" },
+        { speaker: "Różowa Pantera",       text: "Chętnie, ale w tym syberyjskim płaszczu byłbym cięższy niż kotwica! Profesor Wągłówka mówił, że muszę odnaleźć pewnego magika..." },
+        { speaker: "Dziewczynka na desce", text: "O, tego małego czarownika od zaklęć i kociołka! Widziałam z góry fioletowe iskry — tylko Twoja Czarna Dziura tam dosięgnie!" }
+      ],
+      hover_boy: [
+        { speaker: "Chłopiec na desce", text: "Bez nerwów, Pantero! Na letni obóz w zimowym płaszczu i uszance to nawet ja bym nie wpadł!" },
+        { speaker: "Różowa Pantera",    text: "Długa historia — Syberia, mamut, złota rybka i powracające wspomnienia... Znasz może kogoś, kto miesza w zaklęciach?" },
+        { speaker: "Chłopiec na desce", text: "Pewnie! Ten ekscentryczny chłopiec-magik w fioletowej pelerynce! Pogadaj ze wszystkimi w obozie i wskakuj w Czarną Dziurę!" }
+      ],
+      swimmer: [
+        { speaker: "Chłopiec w jeziorze", text: "Woda w Obozie Chilly Wa-Wa jest idealna! Tylko nie wskakuj w tym płaszczu, bo pójdziesz na dno jak kotwica!" },
+        { speaker: "Różowa Pantera",      text: "Spokojnie, na dziś mam już dość lodowatych kąpieli z Bajkału. Jak dobrze znów Was wszystkich zobaczyć!" },
+        { speaker: "Chłopiec w jeziorze", text: "My też tęskniliśmy, Różowy! A jeśli naprawdę szukasz źródła swoich powracających wspomnień, to mały magik na pewno coś wie!" }
+      ],
+      canoe: [
+        { speaker: "Dziewczynka w kajaku", text: "Cześć, Różowa Pantero! Wiosłuję właśnie na drugą stronę — odkąd tu wylądowałeś, cały obóz znów tętni życiem!" },
+        { speaker: "Różowa Pantera",       text: "Cudownie znów usłyszeć znajome głosy... nawet jeśli jakieś zaklęcie splata wszystkie moje dawne przygody w jedną!" },
+        { speaker: "Dziewczynka w kajaku", text: "Uważaj tylko u tego chłopca-magika! Słyszałam, że ostatnio przypadkiem zamienił kogoś w wielkiego, dobrodusznego zielonego potwora!" }
+      ],
+      archer: [
+        { speaker: "Chłopiec z łukiem", text: "Pamiętasz nasz turniej łuczniczy, Pantero? Tym razem strzelam prawdziwymi strzałami — bez żadnego gumowego kurczaka!" },
+        { speaker: "Różowa Pantera",    text: "Strzał w dziesiątkę! Przy okazji — nie przelatywało tędy jakieś zabłąkane zaklęcie tajemniczego magika?" },
+        { speaker: "Chłopiec z łukiem", text: "Jedna zielona iskra śmignęła wprost nad tarczą! Jak już przywitasz się z każdym z nas, otwórz Czarną Dziurę i ruszaj do jego pokoju!" }
+      ]
+    };
+
+    const MAGIK_BOY_DIALOG = [
+      { speaker: "Różowa Pantera", text: "Dzień dobry! Profesor Wągłówka z Obozu Chilly Wa-Wa powiedział, że tylko Ty potrafisz wyjaśnić, dlaczego wracają do mnie wszystkie moje dawne przygody i zagadki." },
+      { speaker: "Chłopiec-magik", text: "Oho! Różowa Pantera we własnej osobie — i to w zimowym płaszczu! No cóż... chyba rzeczywiście mój ostatni eksperyment z zaklęciem lekko namieszał w czasie i wspomnieniach!" },
+      { speaker: "Różowa Pantera", text: "Lekko namieszał?! Przeleciałem z syberyjskiego krateru przez zamarznięty Bajkał i samolot prosto na letni obóz!" },
+      { speaker: "Chłopiec-magik", text: "Hihi, wybacz! Kociołek wciąż bulgocze na zielono, ale skoro dotarłeś aż tutaj, razem na pewno odkręcimy całe zaklęcie — rozejrzyj się po pokoju i przywitaj też z moją zieloną przyjaciółką!" }
+    ];
+
+    const MAGIK_MONSTER_DIALOG = [
+      { speaker: "Zielony Potwór", text: "Cześć, Różowy! Nie przestrasz się moich kłów — to tylko drobny efekt uboczny ostatniego eliksiru tego małego magika. W środku jestem całkiem łagodna!" },
+      { speaker: "Różowa Pantera", text: "Spokojnie, widziałem dziś już gadającego mamuta, złotą rybkę i latające deski. A ten turkusowy odcień i malutkie skrzydełka są całkiem szykowne!" }
+    ];
+
+    function startObozKidDialog(kidKey) {
+      const ob = gameState.oboz;
+      if (!OBOZ_KID_DIALOGS[kidKey]) return;
+      clearDialogChoices();
+      ob.examinedKids = true;
+      ob.kidDialog.active = true;
+      ob.kidDialog.kidKey = kidKey;
+      ob.kidDialog.stepIndex = 0;
+      showObozKidDialogStep(0);
+    }
+
+    function showObozKidDialogStep(idx) {
+      const ob = gameState.oboz;
+      const kd = ob.kidDialog;
+      const lines = OBOZ_KID_DIALOGS[kd.kidKey] || [];
+      if (idx >= lines.length) {
+        const finishedKey = kd.kidKey;
+        kd.active = false;
+        kd.kidKey = null;
+        kd.stepIndex = 0;
+        if (finishedKey && ob.talkedKids) {
+          ob.talkedKids[finishedKey] = true;
+        }
+        const hintEl = document.getElementById("dialogAdvanceHint");
+        if (hintEl) hintEl.classList.add("hidden");
+        renderPdaContent();
+        updatePortalButtonUI();
+        updateGagBadgeUI();
+
+        const info = getObozTalkedKidsCount();
+        if (info.allDone && !ob.allKidsTalkedNotified) {
+          ob.allKidsTalkedNotified = true;
+          const p = gameState.pantera;
+          spawnSparks(p.x, p.feetY - 170, 22, "#e81cff", 110);
+          spawnSparks(p.x, p.feetY - 170, 14, "#fde047", 85);
+          showBannerToast(
+            "🌀",
+            "Czarna Dziura odblokowana!",
+            "Kliknij 🌀 Portal (lub Czarną Dziurę w brzuchu), aby przenieść się do Pokoju chłopca-magika!",
+            "pink",
+            5.2
+          );
+          say("Różowa Pantera", "Wszyscy moi przyjaciele są cali i zdrowi! Czas użyć mojej Czarnej Dziury i odwiedzić tego tajemniczego chłopca-magika!");
+        } else if (!info.allDone) {
+          gameState.speech.bubbleTimer = 0;
+        }
+        return;
+      }
+      kd.stepIndex = idx;
+      const line = lines[idx];
+      say(line.speaker, line.text, true);
+      gameState.speech.bubbleTimer = 18.0;
+      updateGagBadgeUI();
+    }
+
+    function startPokojMagikaDialog(who) {
+      const pm = gameState.pokoj_magika;
+      clearDialogChoices();
+      pm.dialog.active = true;
+      pm.dialog.who = who;
+      pm.dialog.stepIndex = 0;
+      showPokojMagikaDialogStep(0);
+    }
+
+    function showPokojMagikaDialogStep(idx) {
+      const pm = gameState.pokoj_magika;
+      const dg = pm.dialog;
+      const lines = dg.who === "boy" ? MAGIK_BOY_DIALOG : MAGIK_MONSTER_DIALOG;
+      if (idx >= lines.length) {
+        const who = dg.who;
+        dg.active = false;
+        dg.who = null;
+        dg.stepIndex = 0;
+        if (who === "boy") pm.talkedMagik = true;
+        if (who === "monster") pm.talkedMonster = true;
+        gameState.speech.bubbleTimer = 0;
+        const hintEl = document.getElementById("dialogAdvanceHint");
+        if (hintEl) hintEl.classList.add("hidden");
+        renderPdaContent();
+        updateGagBadgeUI();
+        return;
+      }
+      dg.stepIndex = idx;
+      const line = lines[idx];
+      say(line.speaker, line.text, true);
+      gameState.speech.bubbleTimer = 18.0;
+      updateGagBadgeUI();
+    }
+
+    function openPokojMagikaBoyChoices() {
+      gameState.pantera.facingLeft = false;
+      say("Chłopiec-magik", "Hej, Różowy! Kociołek wciąż bulgocze — o co jeszcze chciałeś zapytać?");
+      showDialogChoices([
+        {
+          label: "🧪 Co bulgocze w tym kociołku?",
+          action: () => {
+            spawnSparks(572, 526, 14, "#4ade80", 70);
+            say("Chłopiec-magik", "To mój autorski Eliksir Przenikania Wspomnień! Dodałem tylko o jedną kroplę za dużo... i dlatego wszystkie Twoje dawne przygody zaczęły się łączyć!");
+          }
+        },
+        {
+          label: "🧌 A co się stało z Zielonym Potworem?",
+          action: () => {
+            spawnSparks(196, 440, 12, "#2dd4bf", 65);
+            say("Chłopiec-magik", "Ciii! To był zupełnie osobny eksperyment z zaklęciem przemiany — obiecuję, że zaraz znajdę w księdze właściwe przeciwzaklęcie!");
+          }
+        },
+        {
+          label: "👋 Zaraz wracam, mały magiku!",
+          action: () => {
+            say("Chłopiec-magik", "Tylko nie dotykaj tego czerwonego jabłka na biurku! Jest naprawdę bardzo, bardzo podejrzane!");
+          }
+        }
+      ]);
+    }
+
+    function advancePokojMagikaDialogStep() {
+      if (gameState.scene !== "pokoj_magika") return false;
+      const pm = gameState.pokoj_magika;
+      if (pm && pm.dialog && pm.dialog.active) {
+        if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+          gameState.speech.shownChars = gameState.speech.fullText.length;
+          document.getElementById("dialogText").textContent = gameState.speech.fullText;
+          return true;
+        }
+        showPokojMagikaDialogStep(pm.dialog.stepIndex + 1);
+        return true;
+      }
+      return false;
     }
 
     function startObozParachuteLanding() {
@@ -6912,6 +7338,9 @@
       const p = gameState.pantera;
       clearDialogChoices();
       ob.pendingAction = null;
+      ob.kidDialog.active = false;
+      ob.kidDialog.kidKey = null;
+      ob.kidDialog.stepIndex = 0;
       ld.active = true;
       ld.phase = "descent";
       ld.timer = 0;
@@ -6974,6 +7403,7 @@
         if (hintEl) hintEl.classList.add("hidden");
         renderPdaContent();
         updateReplayButtonUI();
+        updatePortalButtonUI();
         updateGagBadgeUI();
         return;
       }
@@ -7008,7 +7438,7 @@
         {
           label: "👋 Na razie, Profesorze!",
           action: () => {
-            say("Profesor Wągłówka", "Powodzenia, Różowy! Będę tu na placu, gdy tylko będziesz chciał ruszyć na trop magika.");
+            say("Profesor Wągłówka", "Powodzenia, Różowy! Przywitaj się najpierw ze wszystkimi dziećmi na obozie, a potem wskakuj w Czarną Dziurę prosto do magika!");
           }
         }
       ]);
@@ -7019,6 +7449,7 @@
       const ob = gameState.oboz;
       const ld = ob && ob.landing;
       const pr = ob && ob.prof;
+      const kd = ob && ob.kidDialog;
       if (ld && ld.active && ld.phase === "dialog") {
         if (gameState.speech.shownChars < gameState.speech.fullText.length) {
           gameState.speech.shownChars = gameState.speech.fullText.length;
@@ -7037,6 +7468,15 @@
           return true;
         }
         showObozProfDialogStep(pr.dialogIndex + 1);
+        return true;
+      }
+      if (kd && kd.active) {
+        if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+          gameState.speech.shownChars = gameState.speech.fullText.length;
+          document.getElementById("dialogText").textContent = gameState.speech.fullText;
+          return true;
+        }
+        showObozKidDialogStep(kd.stepIndex + 1);
         return true;
       }
       return false;
@@ -7249,7 +7689,7 @@
         }
       }
 
-      if (gameState.scene !== "salon" && gameState.scene !== "samolot" && gameState.scene !== "oboz") {
+      if (gameState.scene !== "salon" && gameState.scene !== "samolot" && gameState.scene !== "oboz" && gameState.scene !== "pokoj_magika") {
         const windMult = gameState.scene === "jakuck" ? 1.8 : 1.0;
         for (const f of gameState.snowflakes) {
           f.y += f.vy * dt;
@@ -10404,40 +10844,32 @@
               const act = ob.pendingAction;
               ob.pendingAction = null;
 
-              if (act === "oboz_exit") {
-                travelViaBlackHole("samolot");
-                return;
-              } else if (act === "oboz_prof") {
+              if (act === "oboz_prof") {
                 openObozProfChoices();
               } else if (act === "oboz_kid_hover_girl") {
-                ob.examinedKids = true;
                 p.facingLeft = true;
                 const kp = getObozKidsPositions(gameState.time);
                 spawnSparks(kp.hoverGirl.x, kp.hoverGirl.y, 12, "#f472b6", 60);
-                say("Dziewczynka na desce", "Różowy! Spadłeś z nieba jak za dawnych lat — chcesz się przelecieć na desce?");
+                startObozKidDialog("hover_girl");
               } else if (act === "oboz_kid_hover_boy") {
-                ob.examinedKids = true;
                 p.facingLeft = false;
                 const kp = getObozKidsPositions(gameState.time);
                 spawnSparks(kp.hoverBoy.x, kp.hoverBoy.y, 12, "#f59e0b", 60);
-                say("Chłopiec na desce", "Bez nerwów, Pantero! Ale na letni obóz w zimowym płaszczu to nawet ja bym nie wpadł!");
+                startObozKidDialog("hover_boy");
               } else if (act === "oboz_kid_swimmer") {
-                ob.examinedKids = true;
                 p.facingLeft = (p.x > 640);
                 const kp = getObozKidsPositions(gameState.time);
                 spawnSparks(kp.swimmer.x, kp.swimmer.y + 18, 10, "#7dd3fc", 55);
-                say("Chłopiec w jeziorze", "Woda jest idealna! Tylko nie wskakuj w tym płaszczu, bo pójdziesz na dno jak kotwica!");
+                startObozKidDialog("swimmer");
               } else if (act === "oboz_kid_canoe") {
-                ob.examinedKids = true;
                 p.facingLeft = (p.x > 728);
                 const kp = getObozKidsPositions(gameState.time);
                 spawnSparks(kp.canoe.x, kp.canoe.y + 12, 10, "#facc15", 55);
-                say("Dziewczynka w kajaku", "Cześć, Różowa Pantero! Wiosłuję właśnie na drugą stronę — obóz znów tętni życiem!");
+                startObozKidDialog("canoe");
               } else if (act === "oboz_kid_archer") {
-                ob.examinedKids = true;
                 p.facingLeft = false;
                 spawnSparks(1135, 262, 12, "#fde047", 55);
-                say("Chłopiec z łukiem", "Pamiętasz nasz turniej łuczniczy? Tym razem strzelam prawdziwymi strzałami — bez żadnego kurczaka!");
+                startObozKidDialog("archer");
               } else if (act === "oboz_cabin") {
                 ob.examinedCabin = true;
                 p.facingLeft = true;
@@ -10458,6 +10890,98 @@
                 say("Różowa Pantera", "Fioletowy zegar słoneczny z księżycem i słońcem! Wskazuje pełnię słonecznego lata — a ja dalej paruję w zimowej uszance!");
               }
             }
+          }
+        }
+      } else if (sc === "pokoj_magika") {
+        const pm = gameState.pokoj_magika;
+        // 1. Spokojne, powolne bąbelki w bulgoczącym zielonym kociołku (slow motion CHAR_ANIM_SPEED)
+        for (const b of pm.cauldronBubbles) {
+          b.yOff += dt * b.speed * CHAR_ANIM_SPEED * 1.45;
+          if (b.yOff >= 1) {
+            b.yOff -= 1;
+            b.xOff = -42 + Math.random() * 84;
+          }
+        }
+
+        // 2. Chłopiec-magik: powolny gest rzucania zaklęcia nad kociołkiem co 7–10 s (ZERO SFX!)
+        if (pm.boySpellTimer > 0) {
+          pm.boySpellTimer = Math.max(0, pm.boySpellTimer - dt);
+          if (Math.random() < dt * 4.5 * CHAR_ANIM_SPEED) {
+            gameState.particles.push({
+              x: 696 + (Math.random() - 0.5) * 28,
+              y: 506 + (Math.random() - 0.5) * 18,
+              vx: -38 - Math.random() * 24,
+              vy: -14 + Math.random() * 26,
+              gravity: -8,
+              r: 2.2 + Math.random() * 2.4,
+              color: Math.random() < 0.6 ? "#4ade80" : "#c084fc",
+              alpha: 0.92,
+              life: 0.95,
+              maxLife: 0.95
+            });
+          }
+          if (pm.boySpellTimer <= 0) {
+            pm.boySpellWait = 7.4 + Math.random() * 2.6;
+          }
+        } else {
+          pm.boySpellWait -= dt;
+          if (pm.boySpellWait <= 0) {
+            pm.boySpellTimer = 2.6;
+          }
+        }
+
+        // 3. Zielony Potwór (odmieniona Violet): spokojne mrugnięcie co 7–10 s
+        if (pm.monsterBlinkTimer > 0) {
+          pm.monsterBlinkTimer = Math.max(0, pm.monsterBlinkTimer - dt);
+          if (pm.monsterBlinkTimer <= 0) {
+            pm.monsterBlinkWait = 7.2 + Math.random() * 2.8;
+          }
+        } else {
+          pm.monsterBlinkWait -= dt;
+          if (pm.monsterBlinkWait <= 0) {
+            pm.monsterBlinkTimer = 0.28;
+          }
+        }
+
+        // 4. Akcje po podejściu Pantery do hotspotów w Pokoju chłopca-magika
+        if (!isLocked && dist <= 8 && pm.pendingAction) {
+          const act = pm.pendingAction;
+          pm.pendingAction = null;
+
+          if (act === "magik_boy") {
+            p.facingLeft = false;
+            spawnSparks(735, 500, 12, "#c084fc", 60);
+            if (!pm.talkedMagik) {
+              startPokojMagikaDialog("boy");
+            } else {
+              openPokojMagikaBoyChoices();
+            }
+          } else if (act === "magik_monster") {
+            p.facingLeft = true;
+            spawnSparks(196, 440, 10, "#2dd4bf", 55);
+            startPokojMagikaDialog("monster");
+          } else if (act === "magik_cauldron") {
+            pm.examinedCauldron = true;
+            p.facingLeft = (p.x > 572);
+            spawnSparks(572, 528, 16, "#4ade80", 72);
+            spawnFloatingText("BUL-BUL...", 572, 492, "#86efac", 24, 1.3);
+            say("Różowa Pantera", "Czarny kociołek z fosforyzującą zieloną miksturą! Bąbelki układają się w kształt małego zegara — to stąd biorą się te poplątane wspomnienia!");
+          } else if (act === "magik_shelf") {
+            pm.examinedShelf = true;
+            p.facingLeft = (p.x > 790);
+            say("Różowa Pantera", "Głowa rekina, świecące słoiki, bulgoczące kolby... Ten młody magik zdecydowanie nie ma problemu z brakiem wyobraźni!");
+          } else if (act === "magik_book_apple") {
+            pm.examinedBook = true;
+            spawnSparks(370, 650, 10, "#4ade80", 50);
+            say("Różowa Pantera", "Wielka księga czarów i czerwone jabłko z neonową zieloną czaszką... Jak mawiała Babcia: nigdy nie jedz owoców, które świecą w ciemności!");
+          } else if (act === "magik_arch_door") {
+            pm.examinedDoor = true;
+            p.facingLeft = false;
+            say("Różowa Pantera", "Wysokie łukowe drzwi prowadzą w głąb korytarza Willi Zęboli, ale na razie mam tu na miejscu ważną sprawę z pewnym magikiem!");
+          } else if (act === "magik_window") {
+            pm.examinedWindow = true;
+            p.facingLeft = (p.x > 480);
+            say("Różowa Pantera", "Dwa imponujące stosy ksiąg magicznych po obu stronach okna, a na górze różowy trapez na linie. Całkiem przytulna pracownia!");
           }
         }
       }
@@ -13061,10 +13585,75 @@
         }
         ctx.restore();
 
-        // Ożywione dzieci z Obozu Chilly Wa-Wa (latające deski, kajak, pływak, łucznik i skaczące dzieci na plaży!)
+        // Ożywione dzieci z Obozu Chilly Wa-Wa (latające deski, kajak, pływak, łucznik!)
         renderObozAnimatedKids(t);
+      } else if (sc === "pokoj_magika") {
+        if (ASSETS.bg_pokoj_magika) {
+          drawCoverImage(ASSETS.bg_pokoj_magika);
+        } else {
+          ctx.fillStyle = "#0b142c";
+          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        }
+        const t = gameState.time;
+        const st = t * CHAR_ANIM_SPEED;
+        const pm = gameState.pokoj_magika;
 
-        drawExitArrow(1200, 448, "right", "✈️ Samolot");
+        ctx.save();
+        // 1. Subtelna, pulsująca zielona poświata nad bulgoczącym kociołkiem (572, 534)
+        const pulse = 0.78 + Math.sin(st * 3.0) * 0.22;
+        const glow = ctx.createRadialGradient(572, 534, 14, 572, 534, 138);
+        glow.addColorStop(0.0, `rgba(74, 222, 128, ${0.42 * pulse})`);
+        glow.addColorStop(0.45, `rgba(34, 197, 94, ${0.20 * pulse})`);
+        glow.addColorStop(1.0, "rgba(34, 197, 94, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.ellipse(572, 532, 138, 72, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Spokojne, powolne zielone bąbelki unoszące się z kociołka (slow motion)
+        if (pm && pm.cauldronBubbles) {
+          for (const b of pm.cauldronBubbles) {
+            const u = b.yOff;
+            const bx = 572 + b.xOff + Math.sin(st * 2.2 + b.phase) * 5;
+            const by = 536 - u * 58;
+            const alpha = Math.sin(u * Math.PI) * 0.85;
+            const br = b.r * (0.7 + u * 0.55);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, alpha);
+            ctx.fillStyle = "rgba(134, 239, 172, 0.55)";
+            ctx.strokeStyle = "#16a34a";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(bx, by, br, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Błysk na bańce
+            ctx.fillStyle = "rgba(240, 253, 244, 0.85)";
+            ctx.beginPath();
+            ctx.arc(bx - br * 0.32, by - br * 0.32, Math.max(1, br * 0.28), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // 3. Delikatny, ciepły puls w łukowych drzwiach po prawej i pyłki magii w powietrzu
+        const doorPulse = 0.08 + Math.sin(st * 1.8) * 0.04;
+        const doorGlow = ctx.createRadialGradient(1218, 310, 12, 1218, 310, 155);
+        doorGlow.addColorStop(0, `rgba(254, 240, 138, ${doorPulse})`);
+        doorGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+        ctx.fillStyle = doorGlow;
+        ctx.fillRect(1060, 80, 220, 490);
+
+        for (let m = 0; m < 10; m++) {
+          const mx = 260 + ((m * 97) % 820) + Math.sin(st * 0.9 + m * 1.4) * 18;
+          const my = 150 + ((m * 63) % 340) + Math.cos(st * 0.7 + m * 1.1) * 14;
+          const ma = 0.22 + 0.26 * (0.5 + 0.5 * Math.sin(st * 2.1 + m * 1.7));
+          ctx.fillStyle = m % 2 === 0 ? `rgba(134, 239, 172, ${ma})` : `rgba(216, 180, 254, ${ma})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 1.8 + (m % 3) * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
       if (gameState.showHotspots) {
@@ -13398,6 +13987,92 @@
         ctx.arc(-drawW * 0.48 + waveWig, -drawH * (0.48 + 0.14 * waveU), 6.2 * df, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
         ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function renderPokojMagikaBoy() {
+      const pm = gameState.pokoj_magika;
+      const t = gameState.time;
+      const st = t * CHAR_ANIM_SPEED;
+      const bx = 748;
+      const by = 604;
+      const targetH = 152;
+      const img = ASSETS.magik_boy;
+      const aspect = (img && img.naturalWidth && img.naturalHeight) ? (img.naturalWidth / img.naturalHeight) : 0.797;
+      const drawW = targetH * aspect;
+      const drawH = targetH;
+
+      const talkBounce = getSpeakerTalkBounce("Chłopiec-magik");
+      const spellU = (pm && pm.boySpellTimer > 0) ? Math.sin((pm.boySpellTimer / 2.6) * Math.PI) : 0;
+      const lean = -spellU * 0.065 + Math.sin(st * 1.1) * 0.012;
+      const sx = 1 - talkBounce * 0.35 + spellU * 0.03;
+      const sy = 1 + talkBounce * 0.75 - spellU * 0.025 + Math.sin(st * 1.4) * 0.012;
+
+      ctx.save();
+      drawGroundShadow(bx, by, 44, 0.36);
+
+      // Zielono-fioletowa poświata zaklęcia wokół wskazującej dłoni podczas gestu co 7–10 s
+      if (spellU > 0.04) {
+        const handX = bx - drawW * 0.44;
+        const handY = by - drawH * 0.65;
+        const sg = ctx.createRadialGradient(handX, handY, 2, handX, handY, 34 * spellU);
+        sg.addColorStop(0, `rgba(134, 239, 172, ${0.82 * spellU})`);
+        sg.addColorStop(0.55, `rgba(192, 132, 252, ${0.42 * spellU})`);
+        sg.addColorStop(1, "rgba(192, 132, 252, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(handX, handY, 34 * spellU, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.translate(bx, by);
+      ctx.rotate(lean);
+      ctx.scale(sx, sy);
+      if (img) {
+        ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      }
+      ctx.restore();
+    }
+
+    function renderPokojMagikaMonster() {
+      const pm = gameState.pokoj_magika;
+      const t = gameState.time;
+      const st = t * CHAR_ANIM_SPEED;
+      const mx = 196;
+      const my = 616;
+      const targetH = 310;
+      const img = ASSETS.green_monster;
+      const aspect = (img && img.naturalWidth && img.naturalHeight) ? (img.naturalWidth / img.naturalHeight) : 0.543;
+      const drawW = targetH * aspect;
+      const drawH = targetH;
+
+      const talkBounce = getSpeakerTalkBounce("Zielony Potwór");
+      // Bardzo spokojne, powolne oddychanie i mrugnięcie co 7–10 s (zero nerwowych ruchów!)
+      const breath = Math.sin(st * 1.25) * 0.015;
+      const sx = 1 - talkBounce * 0.3 - breath * 0.45;
+      const sy = 1 + talkBounce * 0.65 + breath;
+
+      ctx.save();
+      drawGroundShadow(mx, my, 66, 0.38);
+      ctx.translate(mx, my);
+      ctx.scale(sx, sy);
+      if (img) {
+        ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      }
+      // Delikatne przymknięcie powiek podczas mrugnięcia co 7–10 s
+      if (pm && pm.monsterBlinkTimer > 0) {
+        const bu = Math.sin((pm.monsterBlinkTimer / 0.28) * Math.PI);
+        if (bu > 0.25) {
+          ctx.fillStyle = "#16625d";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(drawW * 0.22, -drawH * 0.665, 13, 12 * bu, 0, 0, Math.PI * 2);
+          ctx.ellipse(drawW * 0.30, -drawH * 0.668, 10, 11 * bu, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -14566,11 +15241,76 @@
         return;
       }
 
+      // Obóz Chilly Wa-Wa: Pantera wskakuje DO ŚRODKA czarnej dziury i unosi się w wirze, czekając na wybór Pokoju Magika!
+      if (bh.obozMode && (bh.phase === "opening_menu" || bh.phase === "menu_open" || bh.phase === "closing_menu")) {
+        const inside = Math.max(0, Math.min(1, bh.pantherInsideT || 0));
+        const dfH = bh.df || depthFactor;
+        const rx = 86 * dfH * Math.max(0.1, bh.scale);
+        const ry = 35 * dfH * Math.max(0.1, bh.scale);
+        const t = gameState.time;
+
+        const hopArc = Math.sin(inside * Math.PI) * 46 * dfH;
+        const px = bh.fromPos.x + (bh.x - bh.fromPos.x) * inside;
+        const sinkY = bh.y + 96 * dfH + Math.sin(t * 2.6 * CHAR_ANIM_SPEED + 1.0) * 5.5 * dfH * inside;
+        const py = bh.fromPos.y + (sinkY - bh.fromPos.y) * inside - hopArc;
+        const bobRot = Math.sin(t * 2.0 * CHAR_ANIM_SPEED) * 0.055 * inside;
+        const scVal = 1.0 - 0.06 * inside;
+
+        ctx.save();
+        if (inside > 0.35) {
+          // Wytnij dokładnie wzdłuż przedniej krawędzi elipsy dziury, aby Pantera wystawała ze środka wiru!
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(WORLD_W, 0);
+          ctx.lineTo(WORLD_W, bh.y);
+          ctx.lineTo(bh.x + rx * 1.15, bh.y);
+          ctx.ellipse(bh.x, bh.y, rx * 0.98, ry * 0.92, 0, 0, Math.PI, false);
+          ctx.lineTo(0, bh.y);
+          ctx.closePath();
+          ctx.clip();
+        }
+        drawGroundedSpriteEx(spriteKey, 0, 0, px, py, pantherHeight, {
+          refSh,
+          flipX: false,
+          rotation: bobRot,
+          scaleX: scVal,
+          scaleY: scVal
+        });
+        ctx.restore();
+
+        // Przednia świecąca warga i złoty pierścień portalu RYSOWANE PRZED tułowiem Pantery (efekt głębi 3D w dziurze!)
+        if (inside > 0.35 && bh.scale > 0.25) {
+          ctx.save();
+          ctx.strokeStyle = "#f472b6";
+          ctx.lineWidth = Math.max(2.5, 5.2 * dfH);
+          ctx.beginPath();
+          ctx.ellipse(bh.x, bh.y, rx, ry, 0, 0.04 * Math.PI, 0.96 * Math.PI, false);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.92)";
+          ctx.lineWidth = 2.6 * dfH;
+          ctx.setLineDash([10, 7]);
+          ctx.beginPath();
+          ctx.ellipse(bh.x, bh.y + 3 * dfH, rx + 7 * dfH, ry + 3.5 * dfH, 0, 0.06 * Math.PI, 0.94 * Math.PI, false);
+          ctx.stroke();
+          ctx.restore();
+        }
+        return;
+      }
+
       // Animacja Fazy A: flegmatyczny skok i spiralne wpadnięcie do czarnej dziury
       if (bh.phase === "jump_in") {
-        const u = Math.max(0, Math.min(1, bh.timer / 0.72));
+        const dur = bh.alreadyInside ? 0.56 : 0.72;
+        const u = Math.max(0, Math.min(1, bh.timer / dur));
         let px, py, scVal = 1, rot = 0;
-        if (u < 0.28) {
+        if (bh.alreadyInside) {
+          // Pantera jest już w środku dziury — płynne zawirowanie prosto w głąb otchłani!
+          const easeIn = u * u;
+          px = bh.x;
+          py = (bh.y + 94 * bh.df) + (70 * bh.df) * easeIn;
+          scVal = Math.max(0.06, 0.94 * (1 - easeIn * 0.94));
+          rot = easeIn * 3.1;
+        } else if (u < 0.28) {
           const v = u / 0.28;
           const e = v * v * (3 - 2 * v);
           px = bh.fromPos.x + (bh.x - bh.fromPos.x) * e;
@@ -15057,6 +15797,25 @@
           by = 355;
         }
         color = "#eab308";
+      } else if (who === "Dziewczynka na desce" && sc === "oboz") {
+        const kp = getObozKidsPositions(gameState.time);
+        bx = kp.hoverGirl.x; by = Math.max(92, kp.hoverGirl.y - 78); color = "#f472b6";
+      } else if (who === "Chłopiec na desce" && sc === "oboz") {
+        const kp = getObozKidsPositions(gameState.time);
+        bx = Math.min(WORLD_W - 220, kp.hoverBoy.x); by = Math.max(92, kp.hoverBoy.y - 96); color = "#f59e0b";
+      } else if (who === "Chłopiec w jeziorze" && sc === "oboz") {
+        const kp = getObozKidsPositions(gameState.time);
+        bx = kp.swimmer.x; by = kp.swimmer.y - 60; color = "#38bdf8";
+      } else if (who === "Dziewczynka w kajaku" && sc === "oboz") {
+        const kp = getObozKidsPositions(gameState.time);
+        bx = kp.canoe.x; by = kp.canoe.y - 52; color = "#eab308";
+      } else if (who === "Chłopiec z łukiem" && sc === "oboz") {
+        const kp = getObozKidsPositions(gameState.time);
+        bx = Math.min(WORLD_W - 220, kp.archer.x); by = kp.archer.y - 102; color = "#ef4444";
+      } else if (who === "Chłopiec-magik" && sc === "pokoj_magika") {
+        bx = 748; by = 438; color = "#a855f7";
+      } else if (who === "Zielony Potwór" && sc === "pokoj_magika") {
+        bx = 235; by = 296; color = "#14b8a6";
       }
 
       if (sc === "salon" && gameState.salon.newsSeqActive && gameState.salon.seatedProgress > 0.4 && (!who || who === "Różowa Pantera")) {
@@ -15978,15 +16737,15 @@
     // 14D. CZARNA DZIURA — PORTAL PODRÓŻY (STYL "HOKUS-POKUS RÓŻOWA PANTERA")
     // =========================================================================
     const BLACK_HOLE_DESTINATIONS = [
-      { key: "salon",   icon: "🏠", label: "Pokój",      sub: "Prolog" },
-      { key: "irkuck",  icon: "🚂", label: "1. Irkuck",  sub: "Dworzec" },
-      { key: "jakuck",  icon: "❄️", label: "2. Jakuck",  sub: "Rynek" },
-      { key: "krater",  icon: "☄️", label: "3. Krater",  sub: "Meteoryt" },
-      { key: "osada",   icon: "🦣", label: "4. Osada",   sub: "Mamut" },
-      { key: "bajkal",  icon: "🏰", label: "5. Dworzec", sub: "Wieża" },
-      { key: "brzeg",   icon: "🧊", label: "6. Bajkał",  sub: "Brzeg" },
-      { key: "samolot", icon: "✈️", label: "Samolot",    sub: "Kabina" },
-      { key: "oboz",    icon: "🏕️", label: "Obóz",       sub: "Chilly Wa-Wa" }
+      { key: "salon",        icon: "🏠", label: "Pokój",        sub: "Prolog" },
+      { key: "irkuck",       icon: "🚂", label: "1. Irkuck",    sub: "Dworzec" },
+      { key: "jakuck",       icon: "❄️", label: "2. Jakuck",    sub: "Rynek" },
+      { key: "krater",       icon: "☄️", label: "3. Krater",    sub: "Meteoryt" },
+      { key: "osada",        icon: "🦣", label: "4. Osada",     sub: "Mamut" },
+      { key: "bajkal",       icon: "🏰", label: "5. Dworzec",   sub: "Wieża" },
+      { key: "brzeg",        icon: "🧊", label: "6. Bajkał",    sub: "Brzeg" },
+      { key: "oboz",         icon: "🏕️", label: "Obóz",         sub: "Chilly Wa-Wa" },
+      { key: "pokoj_magika", icon: "🎩", label: "Pokój Magika", sub: "Zaklęcie" }
     ];
 
     function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
@@ -16166,6 +16925,45 @@
         ? (t * t * (3 - 2 * t))
         : (1 - Math.pow(1 - t, 3));
 
+      if (bh.obozMode) {
+        // W Obozie: karta z MAŁYM OBRAZKIEM Pokoju chłopca-magika unosi się tuż nad Panterą w środku dziury!
+        const cardW = 342;
+        const cardH = 304;
+        const targetCx = Math.max(cardW / 2 + 28, Math.min(WORLD_W - cardW / 2 - 28, bh.x));
+        const targetCy = Math.max(cardH / 2 + 24, Math.min(bh.y - 292, 232));
+        const cx = bh.x + (targetCx - bh.x) * ease;
+        const cy = (bh.y - 90) + (targetCy - (bh.y - 90)) * ease;
+        const w = cardW * (0.32 + 0.68 * ease);
+        const h = cardH * (0.32 + 0.68 * ease);
+        const cardRect = { x: cx - w / 2, y: cy - h / 2, w, h };
+
+        const thumbW = 296;
+        const thumbH = 166;
+        const thumbBtn = {
+          key: "pokoj_magika",
+          icon: "🎩",
+          label: "Pokój chłopca-magika",
+          sub: "Kliknij, aby się przenieść",
+          x: cx - thumbW / 2,
+          y: cardRect.y + 44,
+          w: thumbW,
+          h: thumbH + 54, // cała strefa miniaturki + podpis jest klikalna!
+          imgW: thumbW,
+          imgH: thumbH
+        };
+        const closePill = { x: cx - 102, y: cardRect.y + cardH - 46, w: 204, h: 34 };
+        const closeBtn = { x: cardRect.x + cardW - 18, y: cardRect.y + 18, r: 16 };
+        return {
+          obozMode: true,
+          cx, cy, r: Math.max(w, h) * 0.62,
+          ease,
+          cardRect,
+          closeBtn,
+          closePill,
+          destButtons: [thumbBtn]
+        };
+      }
+
       const targetX = WORLD_W / 2;
       const targetY = 356;
       const targetR = 286;
@@ -16197,7 +16995,7 @@
         };
       });
 
-      return { cx, cy, r, ease, closeBtn, closePill, destButtons };
+      return { obozMode: false, cx, cy, r, ease, closeBtn, closePill, destButtons };
     }
 
     function renderBlackHoleMenuOverlay() {
@@ -16207,6 +17005,128 @@
       const layout = getBlackHoleMenuLayout();
       const { cx, cy, r, ease, closeBtn, closePill, destButtons } = layout;
       const t = gameState.time;
+
+      if (layout.obozMode) {
+        const card = layout.cardRect;
+        const btn = destButtons[0];
+        const isHov = bh.hoveredScene === "pokoj_magika";
+        const hovClose = bh.hoveredClose;
+
+        ctx.save();
+        // Bardzo delikatne przyciemnienie, żeby Pantera w środku czarnej dziury i cały Obóz były wyraźnie widoczne!
+        ctx.fillStyle = `rgba(9, 2, 18, ${0.18 * ease})`;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        // Magiczna fioletowo-różowa wstęga łącząca środek wiru z kartą podglądu nad Panterą
+        ctx.save();
+        ctx.globalAlpha = 0.65 * ease;
+        const beamGrad = ctx.createLinearGradient(bh.x, bh.y - 120, cx, card.y + card.h);
+        beamGrad.addColorStop(0, "rgba(232, 28, 255, 0.0)");
+        beamGrad.addColorStop(0.5, "rgba(244, 114, 182, 0.45)");
+        beamGrad.addColorStop(1, "rgba(168, 85, 247, 0.85)");
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(bh.x, bh.y - 125 * (bh.df || 1));
+        ctx.lineTo(cx, card.y + card.h);
+        ctx.stroke();
+        ctx.restore();
+
+        // Główna karta portalu z fioletowo-różową poświatą
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ease * 1.15);
+        ctx.shadowColor = isHov ? "rgba(253, 224, 71, 0.72)" : "rgba(232, 28, 255, 0.68)";
+        ctx.shadowBlur = isHov ? 32 : 24;
+        ctx.fillStyle = "rgba(15, 10, 34, 0.94)";
+        ctx.strokeStyle = isHov ? "#fde047" : "#f472b6";
+        ctx.lineWidth = isHov ? 4 : 3.2;
+        ctx.beginPath();
+        ctx.roundRect(card.x, card.y, card.w, card.h, 24);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Zewnętrzna delikatna przerywana złota obwódka spójna ze stylem Hokus-Pokus
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.roundRect(card.x - 6, card.y - 6, card.w + 12, card.h + 12, 28);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (ease > 0.36) {
+          const contentAlpha = Math.min(1, (ease - 0.36) / 0.64);
+          ctx.globalAlpha = contentAlpha;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+
+          // Nagłówek karty
+          ctx.font = "800 13px Inter, sans-serif";
+          ctx.fillStyle = "#f0abfc";
+          ctx.fillText("🌀 CEL PODRÓŻY CZARNĄ DZIURĄ", cx, card.y + 23);
+
+          // Klikalny MAŁY OBRAZEK (miniaturka) Pokoju chłopca-magika z zaokrąglonymi rogami
+          const tx = btn.x;
+          const ty = btn.y;
+          const tw = btn.imgW;
+          const th = btn.imgH;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(tx, ty, tw, th, 16);
+          ctx.clip();
+          if (ASSETS.bg_pokoj_magika) {
+            ctx.drawImage(ASSETS.bg_pokoj_magika, tx, ty, tw, th);
+          } else {
+            ctx.fillStyle = "#0b142c";
+            ctx.fillRect(tx, ty, tw, th);
+          }
+          // Subtelna zielona poświata kociołka na żywo w miniaturce + różowa ramka portalu
+          const miniGlow = ctx.createRadialGradient(tx + tw * 0.45, ty + th * 0.74, 2, tx + tw * 0.45, ty + th * 0.74, 34);
+          miniGlow.addColorStop(0, `rgba(74, 222, 128, ${0.42 + Math.sin(t * 2.8) * 0.14})`);
+          miniGlow.addColorStop(1, "rgba(74, 222, 128, 0)");
+          ctx.fillStyle = miniGlow;
+          ctx.fillRect(tx, ty, tw, th);
+          if (isHov) {
+            ctx.fillStyle = "rgba(244, 114, 182, 0.14)";
+            ctx.fillRect(tx, ty, tw, th);
+          }
+          ctx.restore();
+
+          // Ramka wokół miniaturki
+          ctx.strokeStyle = isHov ? "#fde047" : "#a855f7";
+          ctx.lineWidth = isHov ? 3.5 : 2.5;
+          ctx.beginPath();
+          ctx.roundRect(tx, ty, tw, th, 16);
+          ctx.stroke();
+
+          // Podpis pod małym obrazkiem
+          ctx.font = "800 17px Inter, sans-serif";
+          ctx.fillStyle = isHov ? "#fef08a" : "#ffffff";
+          ctx.fillText("🎩 Pokój chłopca-magika", cx, ty + th + 21);
+
+          ctx.font = "600 12.5px Inter, sans-serif";
+          ctx.fillStyle = isHov ? "#fde047" : "#c084fc";
+          ctx.fillText("Kliknij, aby się przenieść ▸", cx, ty + th + 41);
+
+          // Przycisk "✕ Wróć do Obozu"
+          ctx.fillStyle = hovClose ? "#db2777" : "rgba(30, 41, 59, 0.92)";
+          ctx.strokeStyle = hovClose ? "#fde047" : "rgba(244, 114, 182, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(closePill.x, closePill.y, closePill.w, closePill.h, 17);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "800 13px Inter, sans-serif";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText("✕ Wróć do Obozu", closePill.x + closePill.w / 2, closePill.y + closePill.h / 2 + 0.5);
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
 
       ctx.save();
       // Delikatne przyciemnienie kadru
@@ -16266,7 +17186,7 @@
 
         ctx.font = "600 12px Inter, sans-serif";
         ctx.fillStyle = "#f5d0fe";
-        ctx.fillText("Wskocz do wiru i przenieś się w dowolny zakątek Syberii!", cx, cy - 190);
+        ctx.fillText("Wskocz do wiru i przenieś się w dowolny zakątek przygody!", cx, cy - 190);
 
         for (const btn of destButtons) {
           const isCurrent = gameState.scene === btn.key;
@@ -16365,6 +17285,22 @@
         return;
       }
       const layout = getBlackHoleMenuLayout();
+      if (layout.obozMode) {
+        if (inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)) {
+          bh.hoveredClose = true;
+          canvas.style.cursor = "pointer";
+          return;
+        }
+        const btn = layout.destButtons[0];
+        if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
+          bh.hoveredScene = btn.key;
+          canvas.style.cursor = "pointer";
+          return;
+        }
+        const insideCard = inBox(x, y, layout.cardRect.x, layout.cardRect.y, layout.cardRect.w, layout.cardRect.h);
+        canvas.style.cursor = insideCard ? "default" : "pointer";
+        return;
+      }
       if (
         Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 5 ||
         inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h)
@@ -16391,6 +17327,21 @@
       const bh = gameState.blackHole;
       if (bh.phase !== "menu_open") return;
       const layout = getBlackHoleMenuLayout();
+
+      if (layout.obozMode) {
+        const btn = layout.destButtons[0];
+        if (inBox(x, y, btn.x, btn.y, btn.w, btn.h)) {
+          travelViaBlackHole(btn.key, { reuseOpenHole: true, alreadyInside: true });
+          return;
+        }
+        if (
+          inBox(x, y, layout.closePill.x, layout.closePill.y, layout.closePill.w, layout.closePill.h) ||
+          !inBox(x, y, layout.cardRect.x, layout.cardRect.y, layout.cardRect.w, layout.cardRect.h)
+        ) {
+          closeBlackHoleMenu();
+        }
+        return;
+      }
 
       if (
         Math.hypot(x - layout.closeBtn.x, y - layout.closeBtn.y) <= layout.closeBtn.r + 6 ||
@@ -17982,7 +18933,7 @@
     function renderWorldEffects() {
       renderFlyingProps();
 
-      if (gameState.scene !== "salon" && gameState.scene !== "samolot" && gameState.scene !== "oboz") {
+      if (gameState.scene !== "salon" && gameState.scene !== "samolot" && gameState.scene !== "oboz" && gameState.scene !== "pokoj_magika") {
         ctx.save();
         ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
         for (const f of gameState.snowflakes) {
@@ -18092,9 +19043,17 @@
       if (gameState.scene === "oboz" && gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.visible && gameState.pantera.feetY >= gameState.oboz.prof.feetY) {
         renderObozProfesor();
       }
+      if (gameState.scene === "pokoj_magika") {
+        if (gameState.pantera.feetY >= 604) renderPokojMagikaBoy();
+        if (gameState.pantera.feetY >= 616) renderPokojMagikaMonster();
+      }
       renderPanther();
       if (gameState.scene === "oboz" && gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.visible && gameState.pantera.feetY < gameState.oboz.prof.feetY) {
         renderObozProfesor();
+      }
+      if (gameState.scene === "pokoj_magika") {
+        if (gameState.pantera.feetY < 604) renderPokojMagikaBoy();
+        if (gameState.pantera.feetY < 616) renderPokojMagikaMonster();
       }
       if (gameState.scene === "salon" && !gameState.salon.newsSeqActive && gameState.pantera.feetY < 654 && ASSETS.salon_armchair) {
         // Z-sorting: gdy Pantera przechodzi za / obok zielonego fotela, fotel i kurtka na nim kryją ją naturalnie od przodu!
@@ -18164,6 +19123,7 @@
     function handleDialogPanelClick() {
       if (advanceBaikalGoldfishDialogStep()) return;
       if (advanceObozDialogStep()) return;
+      if (advancePokojMagikaDialogStep()) return;
       if (gameState.speech.shownChars < gameState.speech.fullText.length) {
         gameState.speech.shownChars = gameState.speech.fullText.length;
         document.getElementById("dialogText").textContent = gameState.speech.fullText;
@@ -18229,11 +19189,14 @@
         return;
       }
 
-      // Kliknięcie podczas rozmowy ze Złotą Rybką / dzwonienia telefonu / rozmowy z Panem Włówką przechodzi krok dalej!
+      // Kliknięcie podczas rozmowy ze Złotą Rybką / Obozu / Pokoju Magika przechodzi krok dalej!
       if (!isRightClick && advanceBaikalGoldfishDialogStep()) {
         return;
       }
       if (!isRightClick && advanceObozDialogStep()) {
+        return;
+      }
+      if (!isRightClick && advancePokojMagikaDialogStep()) {
         return;
       }
 
@@ -18653,12 +19616,6 @@
           ob.pendingAction = "oboz_kid_archer";
           return;
         }
-        if (inBox(x, y, 1135, 382, 130, 135)) {
-          const pt = clampObozWalkPoint(875, 555);
-          p.targetX = pt.x; p.targetFeetY = pt.y;
-          ob.pendingAction = "oboz_exit";
-          return;
-        }
         if (inBox(x, y, 10, 445, 285, 200)) {
           const pt = clampObozWalkPoint(300, 600);
           p.targetX = pt.x; p.targetFeetY = pt.y;
@@ -18686,6 +19643,55 @@
         // Chodzenie wyłącznie po kamiennym bruku i trawie na dole (nigdy po wodzie jeziora!)
         ob.pendingAction = null;
         const pt = clampObozWalkPoint(x, y);
+        p.targetX = pt.x;
+        p.targetFeetY = pt.y;
+      } else if (sc === "pokoj_magika") {
+        const pm = gameState.pokoj_magika;
+        if (inBox(x, y, 684, 454, 128, 158)) {
+          const pt = clampPokojMagikaWalkPoint(650, 604);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_boy";
+          return;
+        }
+        if (inBox(x, y, 108, 306, 176, 314)) {
+          const pt = clampPokojMagikaWalkPoint(332, 604);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_monster";
+          return;
+        }
+        if (inBox(x, y, 492, 514, 168, 102)) {
+          const pt = clampPokojMagikaWalkPoint(445, 594);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_cauldron";
+          return;
+        }
+        if (inBox(x, y, 615, 80, 365, 360)) {
+          const pt = clampPokojMagikaWalkPoint(775, 542);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_shelf";
+          return;
+        }
+        if (inBox(x, y, 280, 618, 720, 100)) {
+          const pt = clampPokojMagikaWalkPoint(Math.max(360, Math.min(820, x)), 612);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_book_apple";
+          return;
+        }
+        if (inBox(x, y, 1152, 12, 124, 570)) {
+          const pt = clampPokojMagikaWalkPoint(1045, 578);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_arch_door";
+          return;
+        }
+        if (inBox(x, y, 365, 12, 230, 495)) {
+          const pt = clampPokojMagikaWalkPoint(460, 540);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          pm.pendingAction = "magik_window";
+          return;
+        }
+        // Chodzenie wyłącznie po drewnianej podłodze pokoju (omija kociołek i stół na dole)
+        pm.pendingAction = null;
+        const pt = clampPokojMagikaWalkPoint(x, y);
         p.targetX = pt.x;
         p.targetFeetY = pt.y;
       }
