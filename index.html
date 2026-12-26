@@ -617,16 +617,141 @@
     const MusicEngine = {
       ctx: null,
       masterGain: null,
-      filter: null,
+      filter: null, // alias na duckFilter (zgodność wsteczna)
+      duckGain: null,
+      duckFilter: null,
+      sceneBus: null,
+      dryBus: null,
+      reverbSend: null,
+      reverbConvolver: null,
+      reverbReturn: null,
+      tapeShaper: null,
+      warmLowShelf: null,
+      smoothHighShelf: null,
+      compressor: null,
+      noiseBuffer: null,
+      reverbIR: null,
+
       enabled: true,
       pausedForVideo: false,
       started: false,
       currentScene: "salon",
       stepIndex: 0,
       timerId: null,
+      nextNoteTime: 0,
+      lookaheadMs: 25,
+      scheduleAheadTime: 0.12,
+      lastSoloMidi: null,
+      isDucked: false,
+      externalAudio: null,
+      externalScene: null,
+
+      // Opcjonalna mapa zewnętrznych plików .mp3 (pusta = zero zapytań sieciowych i zero błędów 404)
+      EXTERNAL_TRACKS: {},
+
+      // Panorama stereo (-1 lewo .. +1 prawo) i poziom wysyłki na ciepły pogłos pomieszczenia
+      INSTRUMENT_MIX: {
+        uprightBass: { pan:  0.00, send: 0.14 },
+        tubaBass:    { pan:  0.00, send: 0.18 },
+        kick:        { pan:  0.00, send: 0.08 },
+        snare:       { pan: -0.12, send: 0.24 },
+        ride:        { pan:  0.22, send: 0.28 },
+        balalaika:   { pan: -0.34, send: 0.26 },
+        accordion:   { pan:  0.34, send: 0.28 },
+        rhodes:      { pan:  0.26, send: 0.30 },
+        vibraphone:  { pan: -0.22, send: 0.44 },
+        smokySax:    { pan:  0.08, send: 0.38 },
+        clarinet:    { pan: -0.10, send: 0.36 },
+        bassoon:     { pan:  0.14, send: 0.26 },
+        celesta:     { pan: -0.28, send: 0.56 },
+        harp:        { pan:  0.30, send: 0.52 },
+        pad:         { pan:  0.00, send: 0.45 }
+      },
 
       midiToFreq(midi) {
         return 440 * Math.pow(2, (midi - 69) / 12);
+      },
+
+      createTapeCurve(drive = 1.65) {
+        const samples = 1024;
+        const curve = new Float32Array(samples);
+        const norm = Math.tanh(drive);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / (samples - 1) - 1;
+          curve[i] = Math.tanh(x * drive) / norm;
+        }
+        return curve;
+      },
+
+      createNoiseBuffer(ctx) {
+        if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) return this.noiseBuffer;
+        const len = Math.floor(ctx.sampleRate * 2.0);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        this.noiseBuffer = buf;
+        return buf;
+      },
+
+      // Proceduralna stereo odpowiedź impulsowa ciepłego pokoju studyjnego (~1.5 s z wygaszaniem góry)
+      createRoomImpulse(ctx, durationSec = 1.52) {
+        if (this.reverbIR && this.reverbIR.sampleRate === ctx.sampleRate) return this.reverbIR;
+        const sr = ctx.sampleRate;
+        const length = Math.floor(sr * durationSec);
+        const ir = ctx.createBuffer(2, length, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = ir.getChannelData(ch);
+          let lp = 0;
+          let lp2 = 0;
+          const earlyDelays = ch === 0 ? [0.011, 0.023, 0.037, 0.054] : [0.014, 0.029, 0.043, 0.061];
+          for (let i = 0; i < length; i++) {
+            const p = i / length;
+            // Miękki atak wczesnych odbić + wykładniczy ogon ciepłej sali
+            const env = Math.min(1, i / (sr * 0.018)) * Math.pow(1 - p, 2.55);
+            const white = Math.random() * 2 - 1;
+            // Coraz mocniejsze tłumienie wysokich częstotliwości w miarę wygasania pogłosu
+            const alpha = Math.max(0.035, 0.34 * (1 - p * 0.85));
+            lp += alpha * (white - lp);
+            lp2 += (alpha * 0.72) * (lp - lp2);
+            data[i] = lp2 * env * 0.58;
+          }
+          // Subtelne wczesne odbicia drewnianego studia
+          earlyDelays.forEach((sec, idx) => {
+            const pos = Math.floor(sec * sr);
+            if (pos < length) {
+              data[pos] += (idx % 2 === 0 ? 1 : -1) * (0.22 / (idx + 1));
+            }
+          });
+        }
+        this.reverbIR = ir;
+        return ir;
+      },
+
+      createPanner(ctx, panVal) {
+        if (typeof ctx.createStereoPanner === "function") {
+          const p = ctx.createStereoPanner();
+          p.pan.value = Math.max(-1, Math.min(1, panVal || 0));
+          return p;
+        }
+        const g = ctx.createGain();
+        g.gain.value = 1;
+        return g;
+      },
+
+      createSceneBus(initialGain = 1.0) {
+        const ctx = this.ctx;
+        const g = Math.max(0.0001, initialGain);
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(g, ctx.currentTime);
+        bus.connect(this.dryBus);
+
+        const revBus = ctx.createGain();
+        revBus.gain.setValueAtTime(g, ctx.currentTime);
+        revBus.connect(this.reverbSend);
+        bus.revBus = revBus;
+        return bus;
       },
 
       init() {
@@ -638,217 +763,1534 @@
         }
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return false;
-        this.ctx = new AC();
-        this.filter = this.ctx.createBiquadFilter();
-        this.filter.type = "lowpass";
-        this.filter.frequency.value = 1650;
-        this.filter.Q.value = 0.7;
+        const ctx = new AC();
+        this.ctx = ctx;
 
-        this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = 0.16;
+        // Szyny Send/Return i mastering analogowy:
+        // sceneBus -> dryBus -> duckGain -> duckFilter -> tapeShaper -> warmLowShelf -> smoothHighShelf -> compressor -> masterGain -> destination
+        // instrument -> reverbSend -> reverbConvolver -> reverbReturn -> duckGain
+        this.dryBus = ctx.createGain();
+        this.dryBus.gain.value = 1.0;
 
-        this.filter.connect(this.masterGain);
-        this.masterGain.connect(this.ctx.destination);
+        this.reverbSend = ctx.createGain();
+        this.reverbSend.gain.value = 1.0;
+
+        this.reverbConvolver = ctx.createConvolver();
+        this.reverbConvolver.buffer = this.createRoomImpulse(ctx, 1.52);
+
+        this.reverbReturn = ctx.createGain();
+        this.reverbReturn.gain.value = 0.36;
+
+        this.duckGain = ctx.createGain();
+        this.duckGain.gain.value = 1.0;
+
+        this.duckFilter = ctx.createBiquadFilter();
+        this.duckFilter.type = "lowpass";
+        this.duckFilter.frequency.value = 14500;
+        this.duckFilter.Q.value = 0.55;
+        this.filter = this.duckFilter;
+
+        this.tapeShaper = ctx.createWaveShaper();
+        this.tapeShaper.curve = this.createTapeCurve(1.6);
+        this.tapeShaper.oversample = "2x";
+
+        this.warmLowShelf = ctx.createBiquadFilter();
+        this.warmLowShelf.type = "lowshelf";
+        this.warmLowShelf.frequency.value = 135;
+        this.warmLowShelf.gain.value = 2.6;
+
+        this.smoothHighShelf = ctx.createBiquadFilter();
+        this.smoothHighShelf.type = "highshelf";
+        this.smoothHighShelf.frequency.value = 4600;
+        this.smoothHighShelf.gain.value = -2.8;
+
+        this.compressor = ctx.createDynamicsCompressor();
+        this.compressor.threshold.value = -16;
+        this.compressor.knee.value = 18;
+        this.compressor.ratio.value = 3.2;
+        this.compressor.attack.value = 0.008;
+        this.compressor.release.value = 0.18;
+
+        this.masterGain = ctx.createGain();
+        this.masterGain.gain.value = (this.enabled && !this.pausedForVideo) ? 0.42 : 0.0001;
+
+        this.dryBus.connect(this.duckGain);
+        this.reverbSend.connect(this.reverbConvolver);
+        this.reverbConvolver.connect(this.reverbReturn);
+        this.reverbReturn.connect(this.duckGain);
+
+        this.duckGain.connect(this.duckFilter);
+        this.duckFilter.connect(this.tapeShaper);
+        this.tapeShaper.connect(this.warmLowShelf);
+        this.warmLowShelf.connect(this.smoothHighShelf);
+        this.smoothHighShelf.connect(this.compressor);
+        this.compressor.connect(this.masterGain);
+        this.masterGain.connect(ctx.destination);
+
+        this.sceneBus = this.createSceneBus(1.0);
+        this.createNoiseBuffer(ctx);
         this.started = true;
         return true;
       },
 
-      playNote(midi, durationSec, volume, instrument = "pluck", delaySec = 0) {
-        if (!this.ctx || !this.enabled || this.pausedForVideo || midi === null || midi === undefined) return;
-        try {
-          const now = this.ctx.currentTime + delaySec;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          const freq = this.midiToFreq(midi);
-          osc.frequency.setValueAtTime(freq, now);
+      // Bezpieczne podłączenie głosu do stereo pannera + szyny sceny (crossfade) + równoległej szyny pogłosu
+      routeVoice(sourceNode, instName, targetBus, nodes) {
+        const ctx = this.ctx;
+        const mix = this.INSTRUMENT_MIX[instName] || { pan: 0, send: 0.25 };
+        const panner = this.createPanner(ctx, mix.pan);
+        const sendGain = ctx.createGain();
+        sendGain.gain.value = mix.send;
+        const activeBus = targetBus || this.sceneBus;
+        sourceNode.connect(panner);
+        panner.connect(activeBus);
+        panner.connect(sendGain);
+        sendGain.connect((activeBus && activeBus.revBus) || this.reverbSend);
+        nodes.push(panner, sendGain);
+      },
 
-          if (instrument === "bass") {
-            osc.type = "triangle";
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(volume, now + 0.025);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
-          } else if (instrument === "balalaika") {
-            osc.type = "triangle";
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(volume, now + 0.012);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + Math.min(durationSec, 0.36));
-          } else if (instrument === "accordion") {
-            osc.type = "sine";
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(volume, now + 0.08);
-            gain.gain.linearRampToValueAtTime(volume * 0.75, now + durationSec * 0.7);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
-          } else if (instrument === "vibe") {
-            osc.type = "sine";
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(volume, now + 0.018);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec * 1.15);
-          } else if (instrument === "celesta") {
-            osc.type = "sine";
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(volume, now + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0006, now + durationSec * 1.4);
-          } else {
-            osc.type = "sine";
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(volume, now + 0.25);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+      // Automatyczne zamykanie i odłączanie węzłów po zakończeniu nuty (zero wycieków i trzasków)
+      bindCleanup(longestSource, nodes) {
+        if (!longestSource) return;
+        longestSource.onended = () => {
+          for (let i = 0; i < nodes.length; i++) {
+            try { nodes[i].disconnect(); } catch (_) {}
           }
+          nodes.length = 0;
+        };
+      },
 
-          osc.connect(gain);
-          gain.connect(this.filter);
-          osc.start(now);
-          osc.stop(now + durationSec * 1.5 + 0.05);
+      humanizeTime(baseTime, spreadSec = 0.008) {
+        const jitter = (Math.random() - 0.5) * spreadSec;
+        return Math.max(this.ctx.currentTime + 0.004, baseTime + jitter);
+      },
+
+      humanizeVel(baseVol, stepInBar, stepsPerBar) {
+        let accent = 1.0;
+        if (stepInBar === 0) accent = 1.08;
+        else if (stepsPerBar === 8 && stepInBar === 4) accent = 1.03;
+        else if (stepsPerBar === 6 && stepInBar === 3) accent = 1.04;
+        else if (stepInBar % 2 === 1) accent = 0.94;
+        const rnd = 1 + (Math.random() - 0.5) * 0.22; // ok. ±11-12%
+        return Math.max(0.004, baseVol * accent * rnd);
+      },
+
+      // =======================================================================
+      // WIELOOSCYLATOROWE INSTRUMENTY Z PRAWDZIWĄ ARTYKULACJĄ
+      // =======================================================================
+      triggerUprightBass(midi, time, dur, vol, bus) {
+        const ctx = this.ctx;
+        const freq = this.midiToFreq(midi);
+        const nodes = [];
+        const t = this.humanizeTime(time, 0.006);
+        const stopAt = t + Math.max(0.18, dur * 1.12);
+
+        const bodyOsc = ctx.createOscillator();
+        bodyOsc.type = "triangle";
+        bodyOsc.frequency.setValueAtTime(freq, t);
+
+        const stringOsc = ctx.createOscillator();
+        stringOsc.type = "sawtooth";
+        stringOsc.frequency.setValueAtTime(freq, t);
+
+        const stringFilter = ctx.createBiquadFilter();
+        stringFilter.type = "lowpass";
+        stringFilter.Q.value = 1.4;
+        stringFilter.frequency.setValueAtTime(Math.min(1100, freq * 7.5), t);
+        stringFilter.frequency.exponentialRampToValueAtTime(Math.max(125, freq * 1.9), t + 0.14);
+
+        const stringGain = ctx.createGain();
+        stringGain.gain.value = 0.42;
+
+        const outGain = ctx.createGain();
+        outGain.gain.setValueAtTime(0.0001, t);
+        outGain.gain.linearRampToValueAtTime(vol, t + 0.014);
+        outGain.gain.exponentialRampToValueAtTime(vol * 0.48, t + Math.min(dur * 0.55, 0.28));
+        outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        // Krótki (15 ms) impuls szarpnięcia struny z przefiltrowanego szumu
+        const pluckSrc = ctx.createBufferSource();
+        pluckSrc.buffer = this.createNoiseBuffer(ctx);
+        const pluckFilter = ctx.createBiquadFilter();
+        pluckFilter.type = "bandpass";
+        pluckFilter.frequency.value = Math.min(1250, freq * 9);
+        pluckFilter.Q.value = 1.8;
+        const pluckGain = ctx.createGain();
+        pluckGain.gain.setValueAtTime(0.0001, t);
+        pluckGain.gain.linearRampToValueAtTime(vol * 0.28, t + 0.003);
+        pluckGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+
+        bodyOsc.connect(outGain);
+        stringOsc.connect(stringFilter);
+        stringFilter.connect(stringGain);
+        stringGain.connect(outGain);
+        pluckSrc.connect(pluckFilter);
+        pluckFilter.connect(pluckGain);
+        pluckGain.connect(outGain);
+
+        nodes.push(bodyOsc, stringOsc, stringFilter, stringGain, outGain, pluckSrc, pluckFilter, pluckGain);
+        this.routeVoice(outGain, "uprightBass", bus, nodes);
+
+        bodyOsc.start(t); stringOsc.start(t); pluckSrc.start(t);
+        pluckSrc.stop(t + 0.025);
+        stringOsc.stop(stopAt + 0.02);
+        bodyOsc.stop(stopAt + 0.03);
+        this.bindCleanup(bodyOsc, nodes);
+      },
+
+      triggerTubaBass(midi, time, dur, vol, bus) {
+        const ctx = this.ctx;
+        const freq = this.midiToFreq(midi);
+        const nodes = [];
+        const t = this.humanizeTime(time, 0.007);
+        const stopAt = t + Math.max(0.24, dur * 1.08);
+
+        const osc1 = ctx.createOscillator();
+        osc1.type = "triangle";
+        osc1.frequency.setValueAtTime(freq * 0.992, t);
+        osc1.frequency.linearRampToValueAtTime(freq, t + 0.035);
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = "sawtooth";
+        osc2.frequency.setValueAtTime(freq, t);
+
+        const osc2Gain = ctx.createGain();
+        osc2Gain.gain.value = 0.36;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.Q.value = 1.2;
+        lp.frequency.setValueAtTime(190, t);
+        lp.frequency.linearRampToValueAtTime(Math.min(540, freq * 5.2), t + 0.055);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(155, freq * 2.3), stopAt);
+
+        const outGain = ctx.createGain();
+        outGain.gain.setValueAtTime(0.0001, t);
+        outGain.gain.linearRampToValueAtTime(vol, t + 0.036); // miękki atak dęty 35 ms
+        outGain.gain.linearRampToValueAtTime(vol * 0.78, t + Math.max(0.08, dur * 0.65));
+        outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        osc1.connect(lp);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(lp);
+        lp.connect(outGain);
+
+        nodes.push(osc1, osc2, osc2Gain, lp, outGain);
+        this.routeVoice(outGain, "tubaBass", bus, nodes);
+
+        osc1.start(t); osc2.start(t);
+        osc2.stop(stopAt + 0.02);
+        osc1.stop(stopAt + 0.03);
+        this.bindCleanup(osc1, nodes);
+      },
+
+      triggerBrushes(kind, time, vol, bus) {
+        const ctx = this.ctx;
+        const nodes = [];
+        const t = this.humanizeTime(time, kind === "K" ? 0.005 : 0.008);
+
+        if (kind === "K") {
+          // Bardzo miękka jazzowa stopa (115 Hz -> 46 Hz)
+          const osc = ctx.createOscillator();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(115, t);
+          osc.frequency.exponentialRampToValueAtTime(46, t + 0.085);
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.value = 175;
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+
+          osc.connect(lp); lp.connect(gain);
+          nodes.push(osc, lp, gain);
+          this.routeVoice(gain, "kick", bus, nodes);
+          osc.start(t);
+          osc.stop(t + 0.21);
+          this.bindCleanup(osc, nodes);
+        } else if (kind === "S" || kind === "B") {
+          // Aksamitny werbel szczotkowy (3400-4600 Hz, bez ostrego trzasku)
+          const src = ctx.createBufferSource();
+          src.buffer = this.createNoiseBuffer(ctx);
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(kind === "S" ? 3950 : 3550, t);
+          bp.frequency.linearRampToValueAtTime(kind === "S" ? 4450 : 3900, t + 0.09);
+          bp.Q.value = 1.45;
+
+          const dur = kind === "S" ? 0.14 : 0.095;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol * (kind === "S" ? 1.0 : 0.62), t + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+          src.connect(bp); bp.connect(gain);
+          nodes.push(src, bp, gain);
+          this.routeVoice(gain, "snare", bus, nodes);
+          src.start(t, Math.random() * 1.2);
+          src.stop(t + dur + 0.02);
+          this.bindCleanup(src, nodes);
+        } else if (kind === "R" || kind === "r") {
+          // Bardzo cichy, jedwabisty talerz ride
+          const src = ctx.createBufferSource();
+          src.buffer = this.createNoiseBuffer(ctx);
+          const hp = ctx.createBiquadFilter();
+          hp.type = "bandpass";
+          hp.frequency.value = 6100;
+          hp.Q.value = 2.4;
+
+          const dur = kind === "R" ? 0.17 : 0.085;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol * (kind === "R" ? 0.55 : 0.32), t + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+          src.connect(hp); hp.connect(gain);
+          nodes.push(src, hp, gain);
+          this.routeVoice(gain, "ride", bus, nodes);
+          src.start(t, Math.random() * 1.2);
+          src.stop(t + dur + 0.02);
+          this.bindCleanup(src, nodes);
+        }
+      },
+
+      triggerSmokySax(midi, time, dur, vol, bus) {
+        const ctx = this.ctx;
+        const freq = this.midiToFreq(midi);
+        const nodes = [];
+        const t = this.humanizeTime(time, 0.009);
+        const stopAt = t + Math.max(0.24, dur * 1.06);
+
+        const osc = ctx.createOscillator();
+        osc.type = "sawtooth";
+        // Płynny glide/portamento na początku nuty (ok. 40 ms)
+        const startFreq = (this.lastSoloMidi !== null && Math.abs(this.lastSoloMidi - midi) <= 7)
+          ? this.midiToFreq(this.lastSoloMidi + (midi - this.lastSoloMidi) * 0.65)
+          : freq * 0.978;
+        osc.frequency.setValueAtTime(startFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.042);
+        this.lastSoloMidi = midi;
+
+        // Ciepły sub-fundament
+        const sub = ctx.createOscillator();
+        sub.type = "triangle";
+        sub.frequency.setValueAtTime(startFreq, t);
+        sub.frequency.exponentialRampToValueAtTime(freq, t + 0.042);
+        const subGain = ctx.createGain();
+        subGain.gain.value = 0.34;
+
+        // Opóźnione vibrato (5.2 Hz wchodzące płynnie po 180 ms)
+        const lfo = ctx.createOscillator();
+        lfo.type = "sine";
+        lfo.frequency.value = 5.2;
+        const lfoDepth = ctx.createGain();
+        lfoDepth.gain.setValueAtTime(0.0001, t);
+        lfoDepth.gain.setValueAtTime(0.0001, t + 0.18);
+        lfoDepth.gain.linearRampToValueAtTime(freq * 0.0082, Math.min(stopAt, t + 0.42));
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(osc.frequency);
+        lfoDepth.connect(sub.frequency);
+
+        // Formantowa obwiednia filtra tenorowego
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.Q.value = 2.1;
+        lp.frequency.setValueAtTime(480, t);
+        lp.frequency.linearRampToValueAtTime(Math.min(2200, freq * 4.4), t + 0.09);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(680, freq * 2.5), stopAt);
+
+        const formant = ctx.createBiquadFilter();
+        formant.type = "peaking";
+        formant.frequency.value = 1150;
+        formant.Q.value = 1.6;
+        formant.gain.value = 3.5;
+
+        // Cicha warstwa powietrza (breath)
+        const breathSrc = ctx.createBufferSource();
+        breathSrc.buffer = this.createNoiseBuffer(ctx);
+        const breathBp = ctx.createBiquadFilter();
+        breathBp.type = "bandpass";
+        breathBp.frequency.value = 2100;
+        breathBp.Q.value = 1.7;
+        const breathGain = ctx.createGain();
+        breathGain.gain.setValueAtTime(0.0001, t);
+        breathGain.gain.linearRampToValueAtTime(vol * 0.12, t + 0.055);
+        breathGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        const outGain = ctx.createGain();
+        outGain.gain.setValueAtTime(0.0001, t);
+        outGain.gain.linearRampToValueAtTime(vol, t + 0.055);
+        outGain.gain.linearRampToValueAtTime(vol * 0.82, t + Math.max(0.11, dur * 0.72));
+        outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        osc.connect(lp);
+        sub.connect(subGain); subGain.connect(lp);
+        lp.connect(formant);
+        formant.connect(outGain);
+        breathSrc.connect(breathBp); breathBp.connect(breathGain); breathGain.connect(outGain);
+
+        nodes.push(osc, sub, subGain, lfo, lfoDepth, lp, formant, breathSrc, breathBp, breathGain, outGain);
+        this.routeVoice(outGain, "smokySax", bus, nodes);
+
+        osc.start(t); sub.start(t); lfo.start(t); breathSrc.start(t, Math.random());
+        sub.stop(stopAt + 0.02); lfo.stop(stopAt + 0.02); breathSrc.stop(stopAt + 0.02);
+        osc.stop(stopAt + 0.03);
+        this.bindCleanup(osc, nodes);
+      },
+
+      triggerClarinet(midi, time, dur, vol, bus) {
+        const ctx = this.ctx;
+        const freq = this.midiToFreq(midi);
+        const nodes = [];
+        const t = this.humanizeTime(time, 0.008);
+        const stopAt = t + Math.max(0.18, dur * 1.04);
+
+        const sq = ctx.createOscillator();
+        sq.type = "square";
+        sq.frequency.setValueAtTime(freq, t);
+
+        const tri = ctx.createOscillator();
+        tri.type = "triangle";
+        tri.frequency.setValueAtTime(freq, t);
+        const triGain = ctx.createGain();
+        triGain.gain.value = 0.55;
+
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 4.8;
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.setValueAtTime(0.0001, t);
+        lfoGain.gain.setValueAtTime(0.0001, t + 0.14);
+        lfoGain.gain.linearRampToValueAtTime(freq * 0.0052, Math.min(stopAt, t + 0.34));
+        lfo.connect(lfoGain);
+        lfoGain.connect(sq.frequency);
+        lfoGain.connect(tri.frequency);
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.Q.value = 1.1;
+        lp.frequency.setValueAtTime(Math.min(1850, freq * 3.4), t);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(850, freq * 2.1), stopAt);
+
+        const outGain = ctx.createGain();
+        outGain.gain.setValueAtTime(0.0001, t);
+        outGain.gain.linearRampToValueAtTime(vol * 0.78, t + 0.032);
+        outGain.gain.linearRampToValueAtTime(vol * 0.66, t + Math.max(0.08, dur * 0.74));
+        outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        sq.connect(lp);
+        tri.connect(triGain); triGain.connect(lp);
+        lp.connect(outGain);
+
+        nodes.push(sq, tri, triGain, lfo, lfoGain, lp, outGain);
+        this.routeVoice(outGain, "clarinet", bus, nodes);
+
+        sq.start(t); tri.start(t); lfo.start(t);
+        tri.stop(stopAt + 0.02); lfo.stop(stopAt + 0.02);
+        sq.stop(stopAt + 0.03);
+        this.bindCleanup(sq, nodes);
+      },
+
+      triggerBassoon(midi, time, dur, vol, bus) {
+        const ctx = this.ctx;
+        const freq = this.midiToFreq(midi);
+        const nodes = [];
+        const t = this.humanizeTime(time, 0.008);
+        // Sprężysty, skradankowy fagot staccato
+        const staccDur = Math.max(0.14, Math.min(dur * 0.72, 0.34));
+        const stopAt = t + staccDur;
+
+        const osc = ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, t);
+
+        const nasalBp = ctx.createBiquadFilter();
+        nasalBp.type = "bandpass";
+        nasalBp.frequency.value = 780; // charakterystyczny nosowy formant fagotu 700-850 Hz
+        nasalBp.Q.value = 2.6;
+
+        const bodyLp = ctx.createBiquadFilter();
+        bodyLp.type = "lowpass";
+        bodyLp.frequency.value = 540;
+        const bodyGain = ctx.createGain();
+        bodyGain.gain.value = 0.52;
+
+        const outGain = ctx.createGain();
+        outGain.gain.setValueAtTime(0.0001, t);
+        outGain.gain.linearRampToValueAtTime(vol, t + 0.018);
+        outGain.gain.exponentialRampToValueAtTime(vol * 0.55, t + staccDur * 0.55);
+        outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        osc.connect(nasalBp); nasalBp.connect(outGain);
+        osc.connect(bodyLp); bodyLp.connect(bodyGain); bodyGain.connect(outGain);
+
+        nodes.push(osc, nasalBp, bodyLp, bodyGain, outGain);
+        this.routeVoice(outGain, "bassoon", bus, nodes);
+
+        osc.start(t);
+        osc.stop(stopAt + 0.025);
+        this.bindCleanup(osc, nodes);
+      },
+
+      triggerBalalaikaPluck(midi, time, dur, vol, bus) {
+        const ctx = this.ctx;
+        const freq = this.midiToFreq(midi);
+        const nodes = [];
+        const t = this.humanizeTime(time, 0.006);
+        const decay = Math.min(Math.max(0.16, dur), 0.34);
+        const stopAt = t + decay;
+
+        const osc1 = ctx.createOscillator();
+        osc1.type = "triangle";
+        osc1.frequency.setValueAtTime(freq, t);
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = "sawtooth";
+        osc2.frequency.setValueAtTime(freq * 2, t);
+        const osc2Gain = ctx.createGain();
+        osc2Gain.gain.setValueAtTime(0.24, t);
+        osc2Gain.gain.exponentialRampToValueAtTime(0.01, t + 0.085);
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(Math.min(4400, freq * 8), t);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(1200, freq * 2.4), stopAt);
+
+        const pickSrc = ctx.createBufferSource();
+        pickSrc.buffer = this.createNoiseBuffer(ctx);
+        const pickHp = ctx.createBiquadFilter();
+        pickHp.type = "bandpass";
+        pickHp.frequency.value = 3200;
+        pickHp.Q.value = 2.0;
+        const pickGain = ctx.createGain();
+        pickGain.gain.setValueAtTime(0.0001, t);
+        pickGain.gain.linearRampToValueAtTime(vol * 0.25, t + 0.002);
+        pickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+
+        const outGain = ctx.createGain();
+        outGain.gain.setValueAtTime(0.0001, t);
+        outGain.gain.linearRampToValueAtTime(vol, t + 0.005);
+        outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        osc1.connect(lp);
+        osc2.connect(osc2Gain); osc2Gain.connect(lp);
+        lp.connect(outGain);
+        pickSrc.connect(pickHp); pickHp.connect(pickGain); pickGain.connect(outGain);
+
+        nodes.push(osc1, osc2, osc2Gain, lp, pickSrc, pickHp, pickGain, outGain);
+        this.routeVoice(outGain, "balalaika", bus, nodes);
+
+        osc1.start(t); osc2.start(t); pickSrc.start(t, Math.random());
+        pickSrc.stop(t + 0.018);
+        osc2.stop(stopAt + 0.015);
+        osc1.stop(stopAt + 0.025);
+        this.bindCleanup(osc1, nodes);
+      },
+
+      triggerBalalaika(midiOrChord, time, dur, vol, bus) {
+        if (Array.isArray(midiOrChord)) {
+          // Naturalny strum akordu (przesunięcie kolejnych strun o ~20 ms)
+          midiOrChord.forEach((m, idx) => {
+            this.triggerBalalaikaPluck(m, time + idx * 0.02, Math.min(dur, 0.32), vol * (0.94 - idx * 0.06), bus);
+          });
+          return;
+        }
+        // Dłuższe nuty automatycznie dostają gęste ludowe tremolando co ~70 ms
+        if (dur >= 0.34) {
+          const strokeStep = 0.070;
+          const count = Math.min(10, Math.max(3, Math.floor(dur / strokeStep)));
+          for (let i = 0; i < count; i++) {
+            const env = i === 0 ? 1.0 : (0.68 + (i % 2 === 0 ? 0.14 : -0.06)) * (1 - (i / (count + 2)) * 0.35);
+            this.triggerBalalaikaPluck(midiOrChord, time + i * strokeStep, 0.15, vol * env, bus);
+          }
+        } else {
+          this.triggerBalalaikaPluck(midiOrChord, time, dur, vol, bus);
+        }
+      },
+
+      triggerAccordion(midiOrChord, time, dur, vol, bus) {
+        const notes = Array.isArray(midiOrChord) ? midiOrChord : [midiOrChord];
+        const perNoteVol = vol / Math.sqrt(notes.length);
+        const ctx = this.ctx;
+        const t = this.humanizeTime(time, 0.008);
+        const stopAt = t + Math.max(0.28, dur * 1.06);
+        const nodes = [];
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.Q.value = 0.9;
+        lp.frequency.setValueAtTime(980, t);
+        lp.frequency.linearRampToValueAtTime(1680, t + Math.min(0.14, dur * 0.35));
+        lp.frequency.exponentialRampToValueAtTime(1120, stopAt);
+
+        // Wyraźna obwiednia pracy miecha (łagodne narastanie ~110 ms i miękkie opadanie)
+        const bellows = ctx.createGain();
+        const atk = Math.min(0.11, dur * 0.38);
+        bellows.gain.setValueAtTime(0.0001, t);
+        bellows.gain.linearRampToValueAtTime(perNoteVol, t + atk);
+        bellows.gain.linearRampToValueAtTime(perNoteVol * 0.80, t + Math.max(atk + 0.04, dur * 0.72));
+        bellows.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+        const detunes = [0, 6, -5]; // 3 stroiki musette
+        let lastOsc = null;
+        notes.forEach((m) => {
+          const freq = this.midiToFreq(m);
+          detunes.forEach((cents, dIdx) => {
+            const osc = ctx.createOscillator();
+            osc.type = dIdx === 0 ? "sawtooth" : "triangle";
+            osc.frequency.setValueAtTime(freq, t);
+            osc.detune.setValueAtTime(cents, t);
+            const g = ctx.createGain();
+            g.gain.value = dIdx === 0 ? 0.28 : 0.36;
+            osc.connect(g);
+            g.connect(lp);
+            osc.start(t);
+            osc.stop(stopAt + 0.025);
+            nodes.push(osc, g);
+            lastOsc = osc;
+          });
+        });
+
+        lp.connect(bellows);
+        nodes.push(lp, bellows);
+        this.routeVoice(bellows, "accordion", bus, nodes);
+        this.bindCleanup(lastOsc, nodes);
+      },
+
+      triggerRhodes(midiOrChord, time, dur, vol, bus) {
+        const notes = Array.isArray(midiOrChord) ? midiOrChord : [midiOrChord];
+        const perNoteVol = vol / Math.sqrt(notes.length);
+        const ctx = this.ctx;
+        notes.forEach((m, idx) => {
+          const nodes = [];
+          const t = this.humanizeTime(time + idx * 0.014, 0.007);
+          const freq = this.midiToFreq(m);
+          const stopAt = t + Math.max(0.35, dur * 1.25);
+
+          // 2-operatorowa synteza FM: szklany atak (tine) szybko gasnący + ciepły korpus
+          const carrier = ctx.createOscillator();
+          carrier.type = "sine";
+          carrier.frequency.setValueAtTime(freq, t);
+
+          const mod = ctx.createOscillator();
+          mod.type = "sine";
+          mod.frequency.setValueAtTime(freq * 7.0, t);
+
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(freq * 1.5, t);
+          modGain.gain.exponentialRampToValueAtTime(0.01, t + 0.13);
+
+          const warmSub = ctx.createOscillator();
+          warmSub.type = "triangle";
+          warmSub.frequency.setValueAtTime(freq, t);
+          const warmGain = ctx.createGain();
+          warmGain.gain.value = 0.24;
+
+          const outGain = ctx.createGain();
+          outGain.gain.setValueAtTime(0.0001, t);
+          outGain.gain.linearRampToValueAtTime(perNoteVol, t + 0.012);
+          outGain.gain.exponentialRampToValueAtTime(perNoteVol * 0.42, t + Math.min(dur * 0.65, 0.55));
+          outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+          mod.connect(modGain); modGain.connect(carrier.frequency);
+          carrier.connect(outGain);
+          warmSub.connect(warmGain); warmGain.connect(outGain);
+
+          nodes.push(carrier, mod, modGain, warmSub, warmGain, outGain);
+          this.routeVoice(outGain, "rhodes", bus, nodes);
+
+          carrier.start(t); mod.start(t); warmSub.start(t);
+          mod.stop(t + 0.16);
+          warmSub.stop(stopAt + 0.02);
+          carrier.stop(stopAt + 0.03);
+          this.bindCleanup(carrier, nodes);
+        });
+      },
+
+      triggerVibraphone(midiOrChord, time, dur, vol, bus) {
+        const notes = Array.isArray(midiOrChord) ? midiOrChord : [midiOrChord];
+        const perNoteVol = vol / Math.sqrt(notes.length);
+        const ctx = this.ctx;
+        notes.forEach((m, idx) => {
+          const nodes = [];
+          const t = this.humanizeTime(time + idx * 0.016, 0.007);
+          const freq = this.midiToFreq(m);
+          const stopAt = t + Math.max(0.45, dur * 1.45);
+
+          const carrier = ctx.createOscillator();
+          carrier.type = "sine";
+          carrier.frequency.setValueAtTime(freq, t);
+
+          const mod = ctx.createOscillator();
+          mod.type = "sine";
+          mod.frequency.setValueAtTime(freq * 4.0, t);
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(freq * 0.9, t);
+          modGain.gain.exponentialRampToValueAtTime(0.01, t + 0.09);
+
+          // Klasyczne tremolo wibrafonu (LFO ~5 Hz na amplitudzie)
+          const tremGain = ctx.createGain();
+          tremGain.gain.value = 0.84;
+          const lfo = ctx.createOscillator();
+          lfo.type = "sine";
+          lfo.frequency.value = 5.0;
+          const lfoAmp = ctx.createGain();
+          lfoAmp.gain.value = 0.18;
+          lfo.connect(lfoAmp);
+          lfoAmp.connect(tremGain.gain);
+
+          const outGain = ctx.createGain();
+          outGain.gain.setValueAtTime(0.0001, t);
+          outGain.gain.linearRampToValueAtTime(perNoteVol, t + 0.008);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+          mod.connect(modGain); modGain.connect(carrier.frequency);
+          carrier.connect(tremGain);
+          tremGain.connect(outGain);
+
+          nodes.push(carrier, mod, modGain, tremGain, lfo, lfoAmp, outGain);
+          this.routeVoice(outGain, "vibraphone", bus, nodes);
+
+          carrier.start(t); mod.start(t); lfo.start(t);
+          mod.stop(t + 0.12);
+          lfo.stop(stopAt + 0.02);
+          carrier.stop(stopAt + 0.03);
+          this.bindCleanup(carrier, nodes);
+        });
+      },
+
+      triggerCelesta(midiOrChord, time, dur, vol, bus) {
+        const notes = Array.isArray(midiOrChord) ? midiOrChord : [midiOrChord];
+        const perNoteVol = vol / Math.sqrt(notes.length);
+        const ctx = this.ctx;
+        notes.forEach((m, idx) => {
+          const nodes = [];
+          const t = this.humanizeTime(time + idx * 0.018, 0.007);
+          const freq = this.midiToFreq(m);
+          const stopAt = t + Math.max(0.45, dur * 1.55);
+
+          const carrier = ctx.createOscillator();
+          carrier.type = "sine";
+          carrier.frequency.setValueAtTime(freq, t);
+
+          const mod = ctx.createOscillator();
+          mod.type = "sine";
+          mod.frequency.setValueAtTime(freq * 3.0, t);
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(freq * 1.25, t);
+          modGain.gain.exponentialRampToValueAtTime(0.01, t + 0.11);
+
+          const shimmer = ctx.createOscillator();
+          shimmer.type = "sine";
+          shimmer.frequency.setValueAtTime(freq * 2.0, t);
+          const shimmerGain = ctx.createGain();
+          shimmerGain.gain.setValueAtTime(0.18, t);
+          shimmerGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.32);
+
+          const outGain = ctx.createGain();
+          outGain.gain.setValueAtTime(0.0001, t);
+          outGain.gain.linearRampToValueAtTime(perNoteVol, t + 0.005);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+          mod.connect(modGain); modGain.connect(carrier.frequency);
+          carrier.connect(outGain);
+          shimmer.connect(shimmerGain); shimmerGain.connect(outGain);
+
+          nodes.push(carrier, mod, modGain, shimmer, shimmerGain, outGain);
+          this.routeVoice(outGain, "celesta", bus, nodes);
+
+          carrier.start(t); mod.start(t); shimmer.start(t);
+          mod.stop(t + 0.14);
+          shimmer.stop(t + 0.35);
+          carrier.stop(stopAt + 0.03);
+          this.bindCleanup(carrier, nodes);
+        });
+      },
+
+      triggerHarp(midiOrChord, time, dur, vol, bus) {
+        const notes = Array.isArray(midiOrChord) ? midiOrChord : [midiOrChord];
+        const perNoteVol = vol / Math.sqrt(Math.max(1, notes.length * 0.7));
+        const ctx = this.ctx;
+        notes.forEach((m, idx) => {
+          const nodes = [];
+          const t = this.humanizeTime(time + idx * 0.042, 0.006); // delikatne baśniowe arpeggio harfy
+          const freq = this.midiToFreq(m);
+          const stopAt = t + Math.max(0.55, dur * 1.5);
+
+          const osc = ctx.createOscillator();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t);
+
+          const harm = ctx.createOscillator();
+          harm.type = "sine";
+          harm.frequency.setValueAtTime(freq * 2, t);
+          const harmGain = ctx.createGain();
+          harmGain.gain.setValueAtTime(0.26, t);
+          harmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(Math.min(3600, freq * 6), t);
+          lp.frequency.exponentialRampToValueAtTime(Math.max(820, freq * 2.1), stopAt);
+
+          const outGain = ctx.createGain();
+          outGain.gain.setValueAtTime(0.0001, t);
+          outGain.gain.linearRampToValueAtTime(perNoteVol, t + 0.007);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+          osc.connect(lp);
+          harm.connect(harmGain); harmGain.connect(lp);
+          lp.connect(outGain);
+
+          nodes.push(osc, harm, harmGain, lp, outGain);
+          this.routeVoice(outGain, "harp", bus, nodes);
+
+          osc.start(t); harm.start(t);
+          harm.stop(t + 0.25);
+          osc.stop(stopAt + 0.03);
+          this.bindCleanup(osc, nodes);
+        });
+      },
+
+      // Uniwersalny dispatcher głosu (w tym zgodność dla wywołań z zewnątrz)
+      playInstrument(inst, midiOrChord, time, dur, vol, bus) {
+        if (!this.ctx || !this.enabled || this.pausedForVideo || midiOrChord === null || midiOrChord === undefined) return;
+        const targetBus = bus || this.sceneBus;
+        try {
+          if (inst === "uprightBass" || inst === "bass") {
+            this.triggerUprightBass(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "tubaBass") {
+            this.triggerTubaBass(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "smokySax") {
+            this.triggerSmokySax(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "clarinet") {
+            this.triggerClarinet(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "bassoon") {
+            this.triggerBassoon(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "balalaika") {
+            this.triggerBalalaika(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "accordion") {
+            this.triggerAccordion(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "rhodes") {
+            this.triggerRhodes(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "vibraphone" || inst === "vibe") {
+            this.triggerVibraphone(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "celesta") {
+            this.triggerCelesta(midiOrChord, time, dur, vol, targetBus);
+          } else if (inst === "harp") {
+            this.triggerHarp(midiOrChord, time, dur, vol, targetBus);
+          } else {
+            this.triggerRhodes(midiOrChord, time, dur, vol, targetBus);
+          }
         } catch (_) {}
       },
 
+      playNote(midi, durationSec, volume, instrument = "rhodes", delaySec = 0) {
+        if (!this.ctx || !this.enabled || this.pausedForVideo || midi === null || midi === undefined) return;
+        this.playInstrument(instrument, midi, this.ctx.currentTime + delaySec, durationSec, volume, this.sceneBus);
+      },
+
+      // =======================================================================
+      // DŁUGIE, WIELOSEKCYJNE KOMPOZYCJE (48–64 KROKI: A, A', B, TURNAROUND)
+      // Oryginalne aranżacje w duchu Jareda Fabera & Henry'ego Manciniego
+      // Format nuty melodycznej: liczba MIDI (domyślna długość 1 krok) lub [midi, długośćWKrokach]
+      // =======================================================================
       TRACKS: {
+        // 1. POKÓJ PANTERY — Noir Spy-Lounge (Cz. 1, 96 BPM, swing 0.60, e-moll jazzowy, 64 kroki = 8 taktów 4/4)
         salon: {
-          stepMs: 310,
-          bass:   [40, null, 43, null, 45, null, 46, null, 47, null, 45, null, 43, null, 39, null],
-          chords: [
-            [52, 55, 59], null, null, null, [57, 60, 64], null, null, null,
-            [59, 62, 66], null, null, null, [55, 59, 62], null, [54, 57, 63], null
+          bpm: 96, swing: 0.60, stepsPerBar: 8, length: 64,
+          bassInst: "uprightBass", chordInst: "rhodes", leadInst: "smokySax", accentInst: "vibraphone",
+          bassVol: 0.27, chordVol: 0.13, leadVol: 0.17, accentVol: 0.10, drumVol: 0.13,
+          drums: [
+            // A (takt 1-2)
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "r", "KR", "B", "SR", "r",
+            // A' (takt 3-4)
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "r", "KR", "B", "SR", "r",
+            // B (takt 5-6)
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "r", "KR", "r", "SR", "B",
+            // Turnaround (takt 7-8)
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "B", "K",  null,"SR", null
           ],
-          melody: [null, 63, 64, null, null, 66, 67, null, null, 71, 69, null, 67, null, 64, null],
-          leadInst: "vibe",
-          chordInst: "vibe",
-          leadVol: 0.16,
-          chordVol: 0.075,
-          bassVol: 0.24
+          bass: [
+            // A: Em6 -> Em(maj7) -> Em7 -> C#dim7
+            40, null, 43, null, 45, null, 46, null,
+            47, null, 46, null, 45, null, 49, null,
+            // A': Am9 -> D9 -> Gmaj7 -> F#m7b5 B7b9
+            45, null, 48, null, 50, null, 45, null,
+            43, null, 42, null, 47, null, 46, null,
+            // B: Em9 -> C#m7b5 -> Cmaj7 -> B7b9
+            40, null, 47, null, 49, null, 45, null,
+            48, null, 47, null, 46, null, 47, null,
+            // Turnaround: Am9 -> B7b9 -> Em6 -> F#7 B7b9
+            45, null, 48, null, 47, null, 42, null,
+            40, null, 43, null, 42, null, 47, null
+          ],
+          chords: [
+            // A
+            [52, 55, 59, 61], null, null, null, [52, 55, 58, 63], null, null, null,
+            [52, 55, 59, 62], null, null, [55, 58, 61, 64], null, null, null, null,
+            // A'
+            [55, 59, 60, 64], null, null, null, [54, 57, 60, 64], null, null, null,
+            [55, 59, 62, 66], null, null, null, [54, 57, 60, 63], null, [57, 60, 63, 66], null,
+            // B
+            [55, 59, 62, 66], null, null, null, [55, 59, 61, 64], null, null, null,
+            [52, 55, 59, 60], null, null, null, [57, 60, 63, 66], null, null, null,
+            // Turnaround
+            [55, 59, 60, 64], null, null, null, [57, 60, 63, 66], null, null, null,
+            [52, 55, 59, 61], null, null, null, [54, 58, 61, 64], null, [57, 60, 63, 66], null
+          ],
+          melody: [
+            // A: jedwabiste noir wejście z pauzami na oddech
+            null, 63, [64, 2.4], null, null, 66, [67, 2.2], null,
+            null, 71, 70, 69, [67, 2.5], null, null, null,
+            // A': odpowiedź z chromatycznym podchodem
+            null, 67, [69, 2.0], null, 72, 71, [69, 2.0], null,
+            [67, 2.4], null, 66, 64, [63, 2.8], null, null, null,
+            // B: wyższe liryczne napięcie + pauza
+            null, 71, [74, 2.4], null, 73, 71, [70, 2.2], null,
+            [67, 2.0], null, 69, 71, [75, 2.6], null, null, null,
+            // Turnaround: flegmatyczne zejście do domu
+            null, 72, 71, 69, [67, 2.2], null, 66, 63,
+            [64, 3.2], null, null, null, null, null, null, null
+          ],
+          accents: [
+            null, null, null, null, null, null, null, 76,
+            null, null, null, null, null, null, 73, null,
+            null, null, null, null, null, null, null, 76,
+            null, null, null, null, null, null, 75, null,
+            null, null, null, null, null, null, null, 79,
+            null, null, null, null, null, null, 78, null,
+            null, null, null, null, null, null, null, 75,
+            null, null, [76, 2.0], null, null, null, null, null
+          ]
         },
+
+        // 2. IRKUCK — Transsyberyjski Folk-Jazz (104 BPM, swing 0.55, d-moll harmoniczny, 64 kroki)
         irkuck: {
-          stepMs: 280,
-          bass:   [38, null, 45, null, 38, null, 45, null, 43, null, 38, null, 45, null, 38, null],
-          chords: [
-            null, [50, 53, 57], null, [50, 53, 57], null, [50, 53, 57], null, [50, 53, 57],
-            null, [55, 58, 62], null, [50, 53, 57], null, [52, 55, 61], null, [50, 53, 57]
+          bpm: 104, swing: 0.55, stepsPerBar: 8, length: 64,
+          bassInst: "uprightBass", chordInst: "accordion", leadInst: "clarinet", accentInst: "balalaika",
+          bassVol: 0.25, chordVol: 0.14, leadVol: 0.15, accentVol: 0.15, drumVol: 0.13,
+          drums: [
+            // Kołyszący rytm pociągu na szczotkach
+            "K", "B", "S", "B", "K", "B", "S", "r",
+            "K", "B", "S", "B", "K", "B", "S", "B",
+            "K", "B", "S", "B", "K", "B", "S", "r",
+            "K", "B", "S", "B", "K", "S", "B", "r",
+            "K", "B", "S", "B", "K", "B", "S", "r",
+            "K", "B", "S", "B", "K", "B", "S", "B",
+            "K", "B", "S", "B", "K", "B", "S", "r",
+            "K", "B", "S", "B", "K", null,"S", null
           ],
-          melody: [62, null, 65, 69, 67, null, 65, 64, 67, null, 65, 62, 61, 64, 62, null],
-          leadInst: "balalaika",
-          chordInst: "accordion",
-          leadVol: 0.19,
-          chordVol: 0.075,
-          bassVol: 0.22
+          bass: [
+            // A: Dm -> A7/E -> Dm -> Gm6
+            38, null, 45, null, 40, null, 45, null,
+            38, null, 41, null, 43, null, 40, null,
+            // A': Dm -> Gm -> E7b9 -> A7
+            38, null, 45, null, 43, null, 38, null,
+            40, null, 44, null, 45, null, 43, null,
+            // B: Bbmaj7 -> Gm6 -> A7b9 -> Dm6
+            46, null, 41, null, 43, null, 46, null,
+            45, null, 40, null, 38, null, 41, null,
+            // Turnaround: Gm6 -> Dm/F -> E7b9 A7 -> Dm
+            43, null, 46, null, 41, null, 38, null,
+            40, null, 45, null, 38, null, 45, null
+          ],
+          chords: [
+            // A
+            null, null, [50, 53, 57], null, null, null, [52, 55, 61], null,
+            null, null, [50, 53, 57], null, null, null, [55, 58, 62], null,
+            // A'
+            null, null, [50, 53, 57], null, null, null, [55, 58, 62], null,
+            null, null, [52, 56, 59, 62], null, null, null, [52, 55, 58, 61], null,
+            // B
+            [53, 57, 58, 62], null, null, null, [55, 58, 62, 64], null, null, null,
+            [52, 55, 58, 61], null, null, null, [50, 53, 57, 59], null, null, null,
+            // Turnaround
+            null, null, [55, 58, 62], null, null, null, [50, 53, 57], null,
+            null, null, [52, 55, 58, 61], null, [50, 53, 57], null, null, null
+          ],
+          melody: [
+            // A: psotny klarnet z pauzami
+            null, null, 62, 65, [69, 2.0], null, 67, 65,
+            [64, 2.2], null, 65, 62, null, null, null, null,
+            // A': odpowiedź wyżej
+            null, null, 69, 70, [74, 2.2], null, 72, 70,
+            [69, 2.0], null, 68, 69, [73, 2.4], null, null, null,
+            // B: szeroka fraza transsyberyjska
+            [70, 2.4], null, 69, 67, [65, 2.2], null, 67, 69,
+            [73, 2.2], null, 70, 69, [65, 2.4], null, null, null,
+            // Turnaround: filuterny finał
+            null, 67, 70, 69, 65, 62, 61, 64,
+            [62, 3.0], null, null, null, null, null, null, null
+          ],
+          accents: [
+            // Bałałajka z tremolando (dłuższe nuty >= 0.34 s) i akordami strum
+            [62, 2.0], null, null, null, [64, 2.0], null, null, null,
+            [65, 1.8], null, null, null, [55, 58, 62], null, null, null,
+            [69, 2.0], null, null, null, [67, 2.0], null, null, null,
+            [68, 1.8], null, null, null, [61, 2.2], null, null, null,
+            [70, 2.2], null, null, null, [67, 2.2], null, null, null,
+            [69, 2.2], null, null, null, [62, 2.2], null, null, null,
+            [55, 58, 62], null, null, null, [50, 53, 57], null, null, null,
+            [61, 1.8], null, [64, 1.5], null, [62, 2.4], null, null, null
+          ]
         },
+
+        // 3. JAKUCK — Mroźny Walc Syberyjski w metrum 3/4 (Cz. 2, 92 BPM, swing 0.50, a-moll, 48 kroków = 8 taktów 3/4)
         jakuck: {
-          stepMs: 370,
-          bass:   [45, null, null, null, 40, null, null, null, 41, null, null, null, 40, null, 44, null],
-          chords: [
-            [57, 60, 64], null, null, null, [52, 57, 60], null, null, null,
-            [53, 57, 60], null, null, null, [52, 56, 59], null, null, null
+          bpm: 92, swing: 0.50, stepsPerBar: 6, length: 48,
+          bassInst: "uprightBass", chordInst: "accordion", leadInst: "clarinet", accentInst: "celesta",
+          bassVol: 0.23, chordVol: 0.13, leadVol: 0.14, accentVol: 0.11, drumVol: 0.08,
+          drums: [
+            // Delikatny szelest walca na szczotkach
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, "B", null,
+            "K", null, "B", null, null, null
           ],
-          melody: [76, null, 72, null, 71, 69, null, null, 72, null, 69, null, 68, null, 69, null],
-          leadInst: "celesta",
-          chordInst: "accordion",
-          leadVol: 0.14,
-          chordVol: 0.07,
-          bassVol: 0.20
+          bass: [
+            // A (takty 1-2): Am -> Am(maj7)/G#
+            45, null, null, null, null, null,
+            44, null, null, null, null, null,
+            // A' (takty 3-4): Dm6 -> E7b9
+            50, null, null, null, null, null,
+            40, null, null, null, 44, null,
+            // B (takty 5-6): Fmaj7 -> Dm9
+            41, null, null, null, null, null,
+            38, null, null, null, null, null,
+            // Turnaround (takty 7-8): Bm7b5 E7 -> Am
+            47, null, null, 40, null, null,
+            45, null, null, null, null, null
+          ],
+          chords: [
+            // Akordeon na dwa i trzy (szeroki miękki walc)
+            null, null, [57, 60, 64], null, [57, 60, 64], null,
+            null, null, [56, 60, 64], null, [56, 60, 64], null,
+            null, null, [57, 60, 62, 65], null, [57, 60, 62], null,
+            null, null, [56, 59, 62, 65], null, [56, 59, 62], null,
+            null, null, [57, 60, 64], null, [57, 60, 64], null,
+            null, null, [57, 60, 64, 65], null, [57, 60, 62], null,
+            null, null, [57, 59, 62, 65], null, [56, 59, 62, 64], null,
+            null, null, [57, 60, 64], null, null, null
+          ],
+          melody: [
+            // A: spokojna, ciepła melodia klarnetu (pasuje do slow motion)
+            [69, 3.0], null, null, 72, [71, 2.0], null,
+            [68, 3.5], null, null, null, null, null,
+            // A'
+            [69, 2.0], null, 72, 74, [72, 2.0], null,
+            [71, 3.5], null, null, null, 68, null,
+            // B
+            [72, 2.5], null, null, 76, [74, 2.0], null,
+            [72, 2.0], null, 69, [65, 2.5], null, null,
+            // Turnaround
+            [69, 2.0], null, 71, [68, 2.5], null, null,
+            [69, 4.0], null, null, null, null, null
+          ],
+          accents: [
+            // Iskrząca celesta w pogłosie (jak płatki śniegu)
+            null, null, null, null, 81, 84,
+            null, null, 83, null, null, null,
+            null, null, null, null, 86, 81,
+            null, null, 80, null, null, null,
+            null, null, null, null, 84, 88,
+            null, null, 86, null, null, null,
+            null, null, 83, null, 80, null,
+            81, null, null, null, null, null
+          ]
         },
+
+        // 4. KRATER METEORYTU — Tajemnicza Skradanka (Cz. 2, 84 BPM, swing 0.56, c-moll z Cm(maj7) i dim7, 64 kroki)
         krater: {
-          stepMs: 430,
-          bass:   [36, null, null, null, 36, null, null, null, 39, null, null, null, 38, null, null, null],
-          chords: [
-            [48, 55], null, null, null, null, null, [51, 58], null,
-            [50, 55], null, null, null, [47, 53], null, null, null
+          bpm: 84, swing: 0.56, stepsPerBar: 8, length: 64,
+          bassInst: "uprightBass", chordInst: "vibraphone", leadInst: "bassoon", accentInst: "celesta",
+          bassVol: 0.25, chordVol: 0.13, leadVol: 0.18, accentVol: 0.10, drumVol: 0.08,
+          drums: [
+            "K", null, null, "r", null, null, "B", null,
+            "K", null, null, null, "r", null, "B", null,
+            "K", null, null, "r", null, null, "B", null,
+            "K", null, null, null, "B", null, "r", null,
+            "K", null, null, "r", null, null, "B", null,
+            "K", null, null, null, "r", null, "B", null,
+            "K", null, null, "r", null, null, "B", null,
+            "K", null, null, null, null, null, "r", null
           ],
-          melody: [72, null, null, 75, null, null, 74, null, 70, null, null, 67, null, null, 71, null],
-          leadInst: "celesta",
-          chordInst: "pad",
-          leadVol: 0.13,
-          chordVol: 0.075,
-          bassVol: 0.22
+          bass: [
+            // A: Cm -> Cm(maj7) -> F#dim7 -> G7b9
+            36, null, null, 39, 42, null, 43, null,
+            36, null, null, 35, 36, null, null, null,
+            // A': Fm6 -> Ddim7 -> G7b9 -> Cm
+            41, null, null, 44, 42, null, 38, null,
+            43, null, null, 44, 43, null, 36, null,
+            // B: Abmaj7 -> F#dim7 -> Cm/G -> G7b9
+            44, null, null, 43, 42, null, 39, null,
+            43, null, null, 41, 39, null, 38, null,
+            // Turnaround: Fm6 -> G7b9 -> Cm(maj7) -> G7
+            41, null, 44, null, 43, null, 44, null,
+            36, null, null, 39, 42, null, 43, null
+          ],
+          chords: [
+            // Przestrzenny wibrafon z głębokim tremolo
+            [51, 55, 59, 62], null, null, null, null, null, [54, 57, 60, 63], null,
+            [51, 55, 58, 62], null, null, null, null, null, null, null,
+            [53, 56, 60, 62], null, null, null, null, null, [53, 56, 59, 62], null,
+            [55, 59, 62, 63], null, null, null, null, null, null, null,
+            [51, 55, 56, 60], null, null, null, [54, 57, 60, 63], null, null, null,
+            [51, 55, 59, 60], null, null, null, [53, 56, 59, 62], null, null, null,
+            [53, 56, 60, 62], null, null, null, [53, 56, 59, 63], null, null, null,
+            [51, 55, 59, 62], null, null, null, null, null, null, null
+          ],
+          melody: [
+            // Skradający się fagot staccato z pauzami pełnymi napięcia
+            48, 51, 54, null, 55, null, 54, 51,
+            [48, 1.4], null, null, null, null, null, 47, null,
+            53, 56, 59, null, 60, null, 59, 56,
+            [55, 1.4], null, null, null, null, null, null, null,
+            null, 56, 55, 54, 51, null, 54, 57,
+            [55, 1.6], null, null, 51, 50, null, 47, null,
+            53, null, 56, 55, 54, null, 59, null,
+            [60, 1.5], null, 55, null, 48, null, null, null
+          ],
+          accents: [
+            // Rzadka, kosmiczna celesta nad kraterem
+            null, null, null, null, 79, null, null, null,
+            null, null, null, 83, null, null, null, null,
+            null, null, null, null, 80, null, null, null,
+            null, null, 83, null, null, null, null, null,
+            null, null, null, null, 84, null, null, null,
+            null, null, null, null, 78, null, null, null,
+            null, null, null, null, 83, null, null, null,
+            null, null, null, 84, null, null, null, null
+          ]
         },
+
+        // 5. OSADA — Ogniskowy Folk-Swing z Mamutem (108 BPM, swing 0.56, g-moll, 64 kroki)
         osada: {
-          stepMs: 300,
-          bass:   [43, null, 50, null, 43, null, 50, null, 48, null, 43, null, 50, null, 43, null],
-          chords: [
-            null, [55, 58, 62], null, [55, 58, 62], null, [55, 58, 62], null, [55, 58, 62],
-            null, [60, 63, 67], null, [55, 58, 62], null, [54, 57, 62], null, [55, 58, 62]
+          bpm: 108, swing: 0.56, stepsPerBar: 8, length: 64,
+          bassInst: "tubaBass", chordInst: "accordion", leadInst: "balalaika", accentInst: "clarinet",
+          bassVol: 0.27, chordVol: 0.14, leadVol: 0.17, accentVol: 0.13, drumVol: 0.12,
+          drums: [
+            "K", null, "S", "r", "K", null, "S", "r",
+            "K", null, "S", "r", "K", "B", "S", "r",
+            "K", null, "S", "r", "K", null, "S", "r",
+            "K", null, "S", "r", "K", "B", "S", "r",
+            "K", null, "S", "r", "K", null, "S", "r",
+            "K", null, "S", "r", "K", "B", "S", "r",
+            "K", null, "S", "r", "K", null, "S", "r",
+            "K", null, "S", "B", "K", null, "S", null
           ],
-          melody: [67, 70, 74, null, 72, 70, 69, null, 72, null, 70, 67, 66, 69, 67, null],
-          leadInst: "balalaika",
-          chordInst: "accordion",
-          leadVol: 0.18,
-          chordVol: 0.075,
-          bassVol: 0.22
-        },
-        brzeg: {
-          stepMs: 390,
-          bass:   [38, null, null, null, 45, null, null, null, 43, null, null, null, 41, null, 40, null],
-          chords: [
-            [50, 57, 62], null, null, null, [52, 57, 60], null, null, null,
-            [53, 57, 62], null, null, null, [50, 55, 60], null, null, null
+          bass: [
+            // Sprężysta tuba pod wesołego Mamuta!
+            43, null, 50, null, 43, null, 46, null,
+            48, null, 43, null, 50, null, 42, null,
+            43, null, 50, null, 48, null, 46, null,
+            45, null, 42, null, 43, null, 46, null,
+            // B: Cm6 -> Gm -> Eb7 -> D7b9
+            48, null, 43, null, 46, null, 43, null,
+            39, null, 46, null, 42, null, 38, null,
+            // Turnaround: Cm6 -> D7 -> Gm -> D7
+            48, null, 45, null, 42, null, 38, null,
+            43, null, 46, null, 50, null, 43, null
           ],
-          melody: [74, null, 76, 77, null, 74, null, 69, 72, null, 74, null, 70, null, 69, null],
-          leadInst: "celesta",
-          chordInst: "pad",
-          leadVol: 0.13,
-          chordVol: 0.065,
-          bassVol: 0.18
+          chords: [
+            null, null, [55, 58, 62], null, null, null, [55, 58, 62, 64], null,
+            null, null, [60, 63, 67], null, null, null, [54, 57, 60, 63], null,
+            null, null, [55, 58, 62], null, null, null, [58, 62, 65], null,
+            null, null, [57, 60, 63, 66], null, [55, 58, 62], null, null, null,
+            [60, 63, 67, 69], null, null, null, [55, 58, 62, 64], null, null, null,
+            [55, 58, 61, 63], null, null, null, [54, 57, 60, 63], null, null, null,
+            null, null, [60, 63, 67], null, null, null, [54, 57, 60, 63], null,
+            [55, 58, 62], null, null, null, [54, 57, 62], null, [55, 58, 62], null
+          ],
+          melody: [
+            // Żywa bałałajka z tremolando na dłuższych nutach i pauzami
+            67, 70, [74, 2.2], null, 72, 70, [69, 2.0], null,
+            72, null, 70, 67, [66, 2.4], null, null, null,
+            67, 70, 74, 75, [74, 2.2], null, 72, 70,
+            69, 72, 70, 66, [67, 2.4], null, null, null,
+            // B: radosna melodia przy ognisku
+            [72, 2.4], null, 75, 74, [70, 2.4], null, 67, 70,
+            [75, 2.2], null, 74, 72, [74, 2.6], null, null, null,
+            // Turnaround
+            72, 75, 74, 70, 69, 66, 69, 72,
+            [67, 3.0], null, null, null, null, null, null, null
+          ],
+          accents: [
+            // Wesołe dopowiedzenia klarnetu między frazami bałałajki
+            null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, 69, 70,
+            null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, 70, 72,
+            null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, 72, 70,
+            null, null, null, null, null, null, null, null,
+            null, null, 74, 70, [67, 1.8], null, null, null
+          ]
         },
+
+        // 6. DWORZEC NAD BAJKAŁEM — Baśniowy Lód w metrum 6/8 (Hokus-Pokus, 86 BPM, swing 0.50, d-moll, 48 kroków = 8 taktów 6/8)
         bajkal: {
-          stepMs: 360,
-          bass:   [38, null, null, null, 41, null, null, null, 43, null, null, null, 45, null, 40, null],
-          chords: [
-            [50, 57, 62], null, null, null, [53, 57, 60], null, null, null,
-            [55, 58, 62], null, null, null, [52, 57, 61], null, null, null
+          bpm: 86, swing: 0.50, stepsPerBar: 6, length: 48,
+          bassInst: "uprightBass", chordInst: "harp", leadInst: "clarinet", accentInst: "celesta",
+          bassVol: 0.22, chordVol: 0.14, leadVol: 0.15, accentVol: 0.11, drumVol: 0.06,
+          drums: [
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null,
+            null, null, null, "r", null, null
           ],
-          melody: [74, null, 77, null, 76, 74, null, 69, 70, null, 74, null, 72, null, 69, null],
-          leadInst: "celesta",
-          chordInst: "accordion",
-          leadVol: 0.15,
-          chordVol: 0.075,
-          bassVol: 0.21
+          bass: [
+            // 6/8: miękki kontrabas na 1 i 4
+            38, null, null, 45, null, null,
+            40, null, null, 43, null, null,
+            46, null, null, 41, null, null,
+            45, null, null, 40, null, null,
+            43, null, null, 46, null, null,
+            38, null, null, 41, null, null,
+            40, null, null, 45, null, null,
+            38, null, null, null, null, null
+          ],
+          chords: [
+            // Arpeggia harfy (6/8 falowanie)
+            [50, 57, 62, 64], null, null, [53, 57, 62], null, null,
+            [52, 55, 60, 64], null, null, [55, 60, 62], null, null,
+            [53, 57, 58, 62], null, null, [58, 62, 65], null, null,
+            [52, 57, 61, 64], null, null, [55, 58, 61], null, null,
+            [55, 58, 62, 65], null, null, [58, 62, 67], null, null,
+            [50, 53, 57, 62], null, null, [57, 62, 64], null, null,
+            [52, 55, 58, 62], null, null, [52, 55, 58, 61], null, null,
+            [50, 57, 62, 64], null, null, null, null, null
+          ],
+          melody: [
+            // Liryczny, baśniowy klarnet w 6/8 z oddechem
+            [69, 2.5], null, null, 72, 74, 72,
+            [69, 3.2], null, null, null, null, null,
+            [70, 2.5], null, null, 74, 72, 70,
+            [69, 2.8], null, null, [67, 2.0], null, null,
+            [67, 2.5], null, null, 70, 74, 77,
+            [76, 2.5], null, null, 74, 72, 69,
+            [70, 2.5], null, null, 69, 67, 64,
+            [62, 4.2], null, null, null, null, null
+          ],
+          accents: [
+            // Krystaliczna celesta w stereo pogłosie
+            null, null, 81, null, null, 86,
+            null, null, 84, null, null, null,
+            null, null, 82, null, null, 86,
+            null, null, 85, null, null, null,
+            null, null, 86, null, null, 89,
+            null, null, 88, null, null, 81,
+            null, null, 82, null, null, 85,
+            86, null, null, null, null, null
+          ]
         },
-        samolot: {
-          stepMs: 325,
-          bass:   [41, null, 45, null, 48, null, 47, null, 45, null, 43, null, 40, null, 43, null],
-          chords: [
-            [53, 57, 60, 64], null, null, null, [55, 59, 62, 65], null, null, null,
-            [52, 55, 60, 64], null, null, null, [50, 53, 57, 60], null, [55, 59, 62], null
+
+        // 7. ZIMOWY BRZEG BAJKAŁU — Krystaliczny Nokturn Lodowy w 6/8 (82 BPM, swing 0.50, a-moll dorycki, 48 kroków)
+        brzeg: {
+          bpm: 82, swing: 0.50, stepsPerBar: 6, length: 48,
+          bassInst: "uprightBass", chordInst: "harp", leadInst: "vibraphone", accentInst: "celesta",
+          bassVol: 0.21, chordVol: 0.14, leadVol: 0.14, accentVol: 0.11, drumVol: 0.05,
+          drums: [
+            null, null, null, "r", null, null,
+            null, null, null, null, null, null,
+            null, null, null, "r", null, null,
+            null, null, null, null, null, null,
+            null, null, null, "r", null, null,
+            null, null, null, null, null, null,
+            null, null, null, "r", null, null,
+            null, null, null, null, null, null
           ],
-          melody: [72, null, 74, 76, null, 72, null, 69, 71, null, 74, null, 72, null, 67, null],
-          leadInst: "celesta",
-          chordInst: "pad",
-          leadVol: 0.135,
-          chordVol: 0.068,
-          bassVol: 0.19
+          bass: [
+            45, null, null, 48, null, null,
+            43, null, null, 45, null, null,
+            41, null, null, 45, null, null,
+            40, null, null, 44, null, null,
+            38, null, null, 45, null, null,
+            41, null, null, 43, null, null,
+            40, null, null, 44, null, null,
+            45, null, null, null, null, null
+          ],
+          chords: [
+            [57, 60, 64, 67], null, null, [60, 64, 69], null, null,
+            [55, 59, 62, 66], null, null, [59, 62, 67], null, null,
+            [53, 57, 60, 64], null, null, [57, 60, 64], null, null,
+            [52, 56, 59, 62], null, null, [56, 59, 64], null, null,
+            [50, 57, 60, 64], null, null, [57, 62, 65], null, null,
+            [53, 57, 60, 64], null, null, [55, 59, 62], null, null,
+            [52, 57, 60, 64], null, null, [52, 56, 59, 62], null, null,
+            [57, 60, 64, 69], null, null, null, null, null
+          ],
+          melody: [
+            [72, 2.5], null, null, 76, 74, 72,
+            [71, 3.0], null, null, null, null, null,
+            [69, 2.5], null, null, 72, 76, 74,
+            [71, 3.0], null, null, null, null, null,
+            [74, 2.5], null, null, 77, 76, 74,
+            [72, 2.5], null, null, 71, 69, 67,
+            [69, 2.5], null, null, 68, 71, 76,
+            [72, 4.0], null, null, null, null, null
+          ],
+          accents: [
+            null, null, 84, null, null, 88,
+            null, null, 86, null, null, null,
+            null, null, 81, null, null, 84,
+            null, null, 83, null, null, null,
+            null, null, 86, null, null, 89,
+            null, null, 84, null, null, 83,
+            null, null, 81, null, null, 80,
+            81, null, null, null, null, null
+          ]
+        },
+
+        // 8. WNĘTRZE SAMOLOTU — Podniebny Jet-Set Bossa-Lounge (Cz. 1, 102 BPM, swing 0.52, Dm9/Cmaj9, 64 kroki)
+        samolot: {
+          bpm: 102, swing: 0.52, stepsPerBar: 8, length: 64,
+          bassInst: "uprightBass", chordInst: "rhodes", leadInst: "smokySax", accentInst: "vibraphone",
+          bassVol: 0.25, chordVol: 0.14, leadVol: 0.16, accentVol: 0.11, drumVol: 0.11,
+          drums: [
+            // Lekki bossa-jazz na szczotkach
+            "KR", "r", "B", "K", "r", "S", "B", "r",
+            "KR", "r", "B", "K", "r", "S", "r", "B",
+            "KR", "r", "B", "K", "r", "S", "B", "r",
+            "KR", "r", "B", "K", "r", "S", "r", "B",
+            "KR", "r", "B", "K", "r", "S", "B", "r",
+            "KR", "r", "B", "K", "r", "S", "r", "B",
+            "KR", "r", "B", "K", "r", "S", "B", "r",
+            "KR", "r", "B", "K", "r", "S", null, null
+          ],
+          bass: [
+            // A: Dm9 -> G13 -> Cmaj9 -> A7b9
+            38, null, null, 45, 38, null, 43, null,
+            43, null, null, 47, 43, null, 45, null,
+            48, null, null, 43, 48, null, 47, null,
+            45, null, null, 40, 45, null, 43, null,
+            // B: Dm9 -> Fm6 -> Em7 A7b9 -> Dm9 G7b9
+            38, null, null, 45, 38, null, 41, null,
+            41, null, null, 44, 41, null, 43, null,
+            40, null, null, 45, 45, null, 40, null,
+            38, null, null, 43, 43, null, 45, null
+          ],
+          chords: [
+            // Aksamitne jazzowe akordy Rhodes (Dm9, G13, Cmaj9, Fm6)
+            [53, 57, 60, 64], null, null, [53, 57, 60, 64], null, null, [53, 57, 60, 64], null,
+            [53, 57, 59, 64], null, null, [53, 57, 59, 64], null, null, [53, 57, 59, 62], null,
+            [52, 55, 59, 62], null, null, [52, 55, 59, 62], null, null, [52, 55, 59, 64], null,
+            [55, 58, 61, 64], null, null, [55, 58, 61, 64], null, null, [55, 58, 61, 64], null,
+            // B
+            [53, 57, 60, 64], null, null, [53, 57, 60, 64], null, null, [53, 57, 60, 64], null,
+            [53, 56, 60, 62], null, null, [53, 56, 60, 62], null, null, [53, 56, 60, 62], null,
+            [52, 55, 59, 62], null, null, null, [55, 58, 61, 64], null, null, null,
+            [53, 57, 60, 64], null, null, null, [53, 56, 59, 62], null, null, null
+          ],
+          melody: [
+            // Leniwy, elegancki jet-set saksofon z oddechem
+            null, 69, [72, 2.2], null, 74, 72, [69, 2.2], null,
+            [71, 2.8], null, null, 67, [69, 2.2], null, null, null,
+            null, 67, [71, 2.4], null, 74, 71, [67, 2.0], null,
+            [69, 2.6], null, null, 67, [64, 2.4], null, null, null,
+            // B: podniebne marzenie ponad chmurami
+            null, 69, [74, 2.4], null, 76, 74, [72, 2.2], null,
+            [74, 2.4], null, 72, 68, [72, 2.4], null, null, null,
+            null, 71, 74, 72, [70, 2.4], null, 69, 67,
+            [69, 3.2], null, null, null, null, null, null, null
+          ],
+          accents: [
+            // Błyski wibrafonu w wysokim rejestrze
+            null, null, null, null, null, null, null, 76,
+            null, null, null, null, null, null, 74, null,
+            null, null, null, null, null, null, null, 79,
+            null, null, null, null, null, null, 73, null,
+            null, null, null, null, null, null, null, 81,
+            null, null, null, null, null, null, 80, null,
+            null, null, null, null, null, null, 76, null,
+            null, null, [74, 2.2], null, null, null, null, null
+          ]
         }
       },
 
-      tick() {
-        if (!this.enabled || this.pausedForVideo || !this.ctx) return;
+      // =======================================================================
+      // PŁYNNY DIALOGUE DUCKING (-28% głośności + miękkie przymknięcie góry)
+      // =======================================================================
+      shouldDuckNow() {
+        try {
+          if (typeof gameState === "undefined") return false;
+          if (gameState.speech && gameState.speech.bubbleTimer > 0) return true;
+          if (gameState.pdaOpen) return true;
+          if (typeof isBellyInventoryActive === "function" && isBellyInventoryActive()) return true;
+          const bf = gameState.brzeg && gameState.brzeg.fishing;
+          if (bf && bf.active && (bf.step === "phone_ring" || bf.step === "phone_answer" || bf.step === "phone_call_wlowka" || bf.step === "phone_call_panther")) {
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      },
+
+      updateDucking() {
+        if (!this.ctx || !this.duckGain || !this.duckFilter) return;
+        const duck = this.shouldDuckNow();
+        if (duck === this.isDucked) return;
+        this.isDucked = duck;
+        const now = this.ctx.currentTime;
+        const targetGain = duck ? 0.72 : 1.0;
+        const targetFreq = duck ? 3400 : 14500;
+        const tc = duck ? 0.14 : 0.24;
+        try {
+          this.duckGain.gain.cancelScheduledValues(now);
+          this.duckGain.gain.setTargetAtTime(targetGain, now, tc);
+          this.duckFilter.frequency.cancelScheduledValues(now);
+          this.duckFilter.frequency.setTargetAtTime(targetFreq, now, tc);
+        } catch (_) {}
+      },
+
+      // =======================================================================
+      // PRECYZYJNY HARMONOGRAM LOOK-AHEAD WEB AUDIO (25 ms / 120 ms)
+      // =======================================================================
+      getStepDurationSec(track, stepIdx) {
+        const beatSec = 60 / (track.bpm || 96);
+        const swing = track.swing != null ? track.swing : 0.50;
+        if (track.stepsPerBar === 6 && swing === 0.50) {
+          // Równe ósemki w 3/4 lub 6/8 (2 ósemki na ćwierćnutę)
+          return beatSec * 0.5;
+        }
+        return (stepIdx % 2 === 0) ? beatSec * swing : beatSec * (1 - swing);
+      },
+
+      scheduleStep(stepIdx, time) {
+        if (!this.ctx || !this.enabled || this.pausedForVideo) return;
         const track = this.TRACKS[this.currentScene] || this.TRACKS.salon;
-        const idx = this.stepIndex % track.bass.length;
-        const dur = (track.stepMs / 1000) * 1.65;
+        const len = track.length || track.bass.length;
+        const idx = stepIdx % len;
+        const stepInBar = idx % (track.stepsPerBar || 8);
+        const stepDur = this.getStepDurationSec(track, idx);
+        const beatSec = 60 / (track.bpm || 96);
+        const bus = this.sceneBus;
 
-        const bassNote = track.bass[idx];
-        if (bassNote !== null && bassNote !== undefined) {
-          this.playNote(bassNote, dur * 1.25, track.bassVol, "bass");
+        // 1. Aksamitna perkusja na szczotkach
+        if (track.drums && track.drums[idx]) {
+          const hitStr = track.drums[idx];
+          const dVol = this.humanizeVel(track.drumVol || 0.11, stepInBar, track.stepsPerBar || 8);
+          for (let c = 0; c < hitStr.length; c++) {
+            this.triggerBrushes(hitStr[c], time, dVol, bus);
+          }
         }
 
-        const chord = track.chords[idx];
-        if (Array.isArray(chord)) {
-          chord.forEach((n, i) => {
-            this.playNote(n, dur * 1.1, track.chordVol, track.chordInst, i * 0.015);
-          });
+        // 2. Kontrabas pizzicato lub ciepła tuba
+        const bassEntry = track.bass[idx];
+        if (bassEntry !== null && bassEntry !== undefined) {
+          const [bMidi, bSteps] = Array.isArray(bassEntry) ? bassEntry : [bassEntry, 1.85];
+          const bVol = this.humanizeVel(track.bassVol || 0.24, stepInBar, track.stepsPerBar || 8);
+          this.playInstrument(track.bassInst || "uprightBass", bMidi, time, beatSec * 0.5 * bSteps, bVol, bus);
         }
 
-        const leadNote = track.melody[idx];
-        if (leadNote !== null && leadNote !== undefined) {
-          this.playNote(leadNote, dur * 0.95, track.leadVol, track.leadInst);
+        // 3. Akordy / harmonia (Rhodes, Accordion, Vibraphone, Harp)
+        const chordEntry = track.chords[idx];
+        if (Array.isArray(chordEntry)) {
+          const cVol = this.humanizeVel(track.chordVol || 0.13, stepInBar, track.stepsPerBar || 8);
+          const cDur = Math.max(stepDur * 2.1, beatSec * 1.15);
+          this.playInstrument(track.chordInst || "rhodes", chordEntry, time, cDur, cVol, bus);
         }
 
-        this.stepIndex++;
+        // 4. Główny instrument solowy (Sax, Clarinet, Bassoon, Balalaika, Vibraphone)
+        const leadEntry = track.melody[idx];
+        if (leadEntry !== null && leadEntry !== undefined) {
+          const [lMidi, lSteps] = Array.isArray(leadEntry) ? leadEntry : [leadEntry, 1.15];
+          const lVol = this.humanizeVel(track.leadVol || 0.16, stepInBar, track.stepsPerBar || 8);
+          this.playInstrument(track.leadInst || "smokySax", lMidi, time, beatSec * 0.5 * lSteps, lVol, bus);
+        }
+
+        // 5. Drugi głos / akcenty kolorystyczne (Celesta, Balalaika, Vibraphone, Clarinet)
+        if (track.accents && track.accents[idx] !== null && track.accents[idx] !== undefined) {
+          const accEntry = track.accents[idx];
+          const aVol = this.humanizeVel(track.accentVol || 0.11, stepInBar, track.stepsPerBar || 8);
+          if (Array.isArray(accEntry) && accEntry.length === 2 && typeof accEntry[1] === "number" && accEntry[1] <= 8) {
+            this.playInstrument(track.accentInst || "celesta", accEntry[0], time, beatSec * 0.5 * accEntry[1], aVol, bus);
+          } else {
+            this.playInstrument(track.accentInst || "celesta", accEntry, time, beatSec * 0.95, aVol, bus);
+          }
+        }
+      },
+
+      schedulerTick() {
+        if (!this.ctx || !this.enabled || this.pausedForVideo) return;
+        this.updateDucking();
+        if (this.externalAudio && !this.externalAudio.paused) return;
+
+        const now = this.ctx.currentTime;
+        // Ochrona przed nadrabianiem zaległych kroków po powrocie z nieaktywnej karty
+        if (this.nextNoteTime < now - 0.35) {
+          this.nextNoteTime = now + 0.04;
+        }
+        const track = this.TRACKS[this.currentScene] || this.TRACKS.salon;
+        while (this.nextNoteTime < now + this.scheduleAheadTime) {
+          this.scheduleStep(this.stepIndex, this.nextNoteTime);
+          this.nextNoteTime += this.getStepDurationSec(track, this.stepIndex);
+          this.stepIndex = (this.stepIndex + 1) % (track.length || track.bass.length);
+        }
+      },
+
+      stopExternalTrack() {
+        if (this.externalAudio) {
+          try {
+            this.externalAudio.pause();
+            this.externalAudio.currentTime = 0;
+          } catch (_) {}
+          this.externalAudio = null;
+          this.externalScene = null;
+        }
+      },
+
+      tryPlayExternalTrack(sceneKey) {
+        const url = this.EXTERNAL_TRACKS && this.EXTERNAL_TRACKS[sceneKey];
+        if (!url) {
+          this.stopExternalTrack();
+          return false;
+        }
+        if (this.externalAudio && this.externalScene === sceneKey) {
+          this.externalAudio.play().catch(() => {});
+          return true;
+        }
+        this.stopExternalTrack();
+        try {
+          const audio = new Audio(url);
+          audio.loop = true;
+          audio.volume = 0.42;
+          audio.onerror = () => {
+            if (this.externalAudio === audio) this.stopExternalTrack();
+          };
+          this.externalAudio = audio;
+          this.externalScene = sceneKey;
+          audio.play().catch(() => {});
+          return true;
+        } catch (_) {
+          return false;
+        }
       },
 
       startLoop() {
         this.stopLoop();
         if (!this.enabled || this.pausedForVideo) return;
         if (!this.init()) return;
-        const track = this.TRACKS[this.currentScene] || this.TRACKS.salon;
-        this.timerId = setInterval(() => this.tick(), track.stepMs);
+        const now = this.ctx.currentTime;
+        try {
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(0.42, now, 0.09);
+        } catch (_) {}
+        this.tryPlayExternalTrack(this.currentScene);
+        this.nextNoteTime = now + 0.05;
+        this.timerId = setInterval(() => this.schedulerTick(), this.lookaheadMs);
       },
 
       stopLoop() {
@@ -856,6 +2298,54 @@
           clearInterval(this.timerId);
           this.timerId = null;
         }
+        this.stopExternalTrack();
+        if (this.ctx && this.masterGain) {
+          const now = this.ctx.currentTime;
+          try {
+            this.masterGain.gain.cancelScheduledValues(now);
+            this.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
+          } catch (_) {}
+        }
+      },
+
+      // Płynny crossfade między scenami (~0.45 s wyciszenia starej, ~0.55 s wejścia nowej)
+      crossfadeToScene(nextScene) {
+        this.currentScene = nextScene;
+        this.stepIndex = 0;
+        this.lastSoloMidi = null;
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const oldBus = this.sceneBus;
+        if (oldBus) {
+          try {
+            oldBus.gain.cancelScheduledValues(now);
+            oldBus.gain.setValueAtTime(Math.max(0.0001, oldBus.gain.value), now);
+            oldBus.gain.linearRampToValueAtTime(0.0001, now + 0.45);
+            if (oldBus.revBus) {
+              oldBus.revBus.gain.cancelScheduledValues(now);
+              oldBus.revBus.gain.setValueAtTime(Math.max(0.0001, oldBus.revBus.gain.value), now);
+              oldBus.revBus.gain.linearRampToValueAtTime(0.0001, now + 0.45);
+            }
+            setTimeout(() => {
+              try { oldBus.disconnect(); } catch (_) {}
+              try { if (oldBus.revBus) oldBus.revBus.disconnect(); } catch (_) {}
+            }, 560);
+          } catch (_) {}
+        }
+
+        const newBus = this.createSceneBus(0.0001);
+        try {
+          newBus.gain.setValueAtTime(0.0001, now);
+          newBus.gain.linearRampToValueAtTime(1.0, now + 0.55);
+          if (newBus.revBus) {
+            newBus.revBus.gain.setValueAtTime(0.0001, now);
+            newBus.revBus.gain.linearRampToValueAtTime(1.0, now + 0.55);
+          }
+        } catch (_) {}
+        this.sceneBus = newBus;
+        this.nextNoteTime = now + 0.08;
+        this.tryPlayExternalTrack(nextScene);
       },
 
       setScene(sceneKey) {
@@ -865,10 +2355,13 @@
           else BaikalShoreAudio.stopAmbient();
         }
         if (this.currentScene === nextScene && this.timerId !== null) return;
-        this.currentScene = nextScene;
-        this.stepIndex = 0;
-        if (this.started && this.enabled && !this.pausedForVideo) {
-          this.startLoop();
+        if (this.started && this.enabled && !this.pausedForVideo && this.ctx) {
+          this.crossfadeToScene(nextScene);
+          if (this.timerId === null) this.startLoop();
+        } else {
+          this.currentScene = nextScene;
+          this.stepIndex = 0;
+          this.lastSoloMidi = null;
         }
       },
 
