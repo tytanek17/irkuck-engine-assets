@@ -417,11 +417,11 @@
 
     // Globalny mnożnik tempa animacji i reakcji wszystkich postaci (1.0 = pierwotne tempo, 0.4 = spokojne slow motion ~2.5x wolniej)
     const CHAR_ANIM_SPEED = 0.4;
-    // Nazwa przyjaciela dzwoniącego do Pantery na Bajkale (łatwa edycja w jednym miejscu)
-    const CALLER_NAME = "Pan Włówka";
+    // Nazwa przyjaciela dzwoniącego do Pantery na Bajkale i witającego go w Obozie (łatwa edycja w jednym miejscu)
+    const CALLER_NAME = "Profesor Wągłówka";
 
     function getAssetUrls(filename) {
-      const bust = "v=20261226c";
+      const bust = "v=20261226d";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -430,7 +430,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261226c";
+      const bust = "v=20261226d";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -452,7 +452,8 @@
       oboz_kid_swimmer:    { file: "assets/oboz/kid_swimmer.png",    isSprite: false, label: "Obóz: Chłopiec w jeziorze" },
       oboz_kid_canoe:      { file: "assets/oboz/kid_canoe.png",      isSprite: false, label: "Obóz: Dziewczynka w kajaku" },
       oboz_kid_archer:     { file: "assets/oboz/kid_archer.png",     isSprite: false, label: "Obóz: Chłopiec z łukiem" },
-      pan_wlowka:     { file: "pan_wlowka.png", isSprite: false, optional: true, label: "Pan Włówka (rozmowa telefoniczna)" },
+      profesor_waglowka:   { file: "assets/oboz/profesor_waglowka.png", isSprite: false, label: "Profesor Wągłówka (Obóz Chilly Wa-Wa)" },
+      pan_wlowka:     { file: "pan_wlowka.png", isSprite: false, optional: true, label: "Profesor Wągłówka (rozmowa telefoniczna)" },
       pantera:        {
         file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
         fixedCells: [
@@ -3057,6 +3058,16 @@
       { speaker: "Różowa Pantera", text: "Starym kreskówkowym sposobem! Wskakuj do mojej kieszeni — mam tam jeszcze mnóstwo miejsca obok gumowej kaczuszki!" }
     ];
 
+    const OBOZ_PROF_DIALOG_SCRIPT = [
+      { speaker: "Profesor Wągłówka", text: "Różowy! Witaj z powrotem w Obozie Chilly Wa-Wa! Wiedziałem, że moja drabina z samolotu zadziała bezbłędnie... no, prawie bezbłędnie." },
+      { speaker: "Różowa Pantera",    text: "Profesorze Wągłówka! Najpierw Złota Rybka nad Bajkałem powiedziała mi o powrocie do moich dawnych zagadek, a teraz wylądowałem tutaj... Wszystko mi się przypomina! Mam strasznie wyraźne wspomnienia z tamtych przygód!" },
+      { speaker: "Profesor Wągłówka", text: "Właśnie dlatego musiałem się z Tobą pilnie spotkać, stary przyjacielu. To nie przypadek, że wracają Twoje wspomnienia i dawne lokacje. Coś — albo ktoś — splata ze sobą Twoje stare przygody i zaciera granicę między przeszłością a teraźniejszością." },
+      { speaker: "Różowa Pantera",    text: "Brzmi jak sprawa większa niż zaginiona kaczuszka... Czy wiesz, jak to wszystko wyjaśnić?" },
+      { speaker: "Profesor Wągłówka", text: "Niestety, moja nauka dochodzi tu do ściany — tu w grę wchodzi prawdziwa magia. Musisz iść do pewnego magika. On jeden zna sekrety tych powracających wspomnień i podpowie Ci coś więcej na ten temat!" },
+      { speaker: "Różowa Pantera",    text: "Do pewnego magika? Brzmi jak robota w sam raz dla mnie — tylko jeszcze zapytam, gdzie go szukać!" },
+      { speaker: "Profesor Wągłówka", text: "Rozejrzyj się po obozie i przygotuj dobrze. Gdy będziesz gotowy ruszyć na poszukiwanie magika, porozmawiaj ze mną jeszcze raz!" }
+    ];
+
     const BABCIA_BAIKAL_DIALOG_SCRIPT = [
       { speaker: "Babcia",         text: "Widziałam to na własne oczy!! Najpierw ten dzielny Mamut wyważył meteoryt ze skały, a potem Klaun wskoczył na niego i wepchnął cały głaz do Twojej kieszeni!" },
       { speaker: "Babcia",         text: "Skoro masz już ten kosmiczny kamień, musisz natychmiast ruszać pociągiem nad zamarznięty Bajkał! Na skalistym klifie stoi tam stara, kręcona wieża z drewna i kamienia — tylko tam poznasz jego sekret!" },
@@ -3549,6 +3560,23 @@
           shockTriggered: false,
           dustBurstDone: false,
           leaves: []
+        },
+        prof: {
+          visible: false,
+          alpha: 0,
+          x: 245,
+          feetY: 615,
+          targetX: 418,
+          facingRight: true,
+          walkCycle: 0,
+          greetingTimer: 0,
+          stage: "hidden", // "hidden" | "pause" | "walk_in" | "greet" | "dialog" | "idle"
+          timer: 0,
+          dialogIndex: 0,
+          talkedOnce: false,
+          idleWait: 7.8,
+          idleAnimTimer: 0,
+          idleAnimKind: "none" // "none" | "ponder" | "look"
         }
       },
 
@@ -4201,7 +4229,11 @@
       if (gameState.scene === "salon" && (gameState.salon.packSeqActive || gameState.salon.newsSeqActive || gameState.salon.exitFadeActive)) return true;
       if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
       if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || (gameState.brzeg.fishing && gameState.brzeg.fishing.active) || gameState.brzeg.bottleNoteOpen)) return true;
-      if (gameState.scene === "oboz" && gameState.oboz && gameState.oboz.landing && gameState.oboz.landing.active) return true;
+      if (gameState.scene === "oboz" && gameState.oboz) {
+        if (gameState.oboz.landing && gameState.oboz.landing.active) return true;
+        const pst = gameState.oboz.prof && gameState.oboz.prof.stage;
+        if (pst === "pause" || pst === "walk_in" || pst === "greet" || pst === "dialog") return true;
+      }
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
         if (st === "inspect_mound" || st === "video_pull" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
@@ -4616,6 +4648,19 @@
         list.push({ id: "samolot_seats_r",   x: 840,  y: 374, w: 438, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
       } else if (sc === "oboz") {
         const kp = getObozKidsPositions(gameState.time);
+        if (gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.visible) {
+          const pr = gameState.oboz.prof;
+          list.push({
+            id: "oboz_prof",
+            x: Math.round(pr.x - 52),
+            y: Math.round(pr.feetY - 198),
+            w: 104,
+            h: 204,
+            label: "Profesor Wągłówka",
+            type: "talk",
+            look: "Mój stary przyjaciel Profesor Wągłówka! Zawsze ma w głowie sto pomysłów i białą czuprynę w lekkim nieładzie."
+          });
+        }
         list.push({ id: "oboz_kid_hover_girl", x: Math.round(kp.hoverGirl.x - kp.hoverGirl.w / 2), y: Math.round(kp.hoverGirl.y - kp.hoverGirl.h / 2), w: kp.hoverGirl.w, h: kp.hoverGirl.h, label: "Dziewczynka na latającej desce", type: "talk", look: "Moja dawna znajoma z Obozu Chilly Wa-Wa — w różowej sukience z żółtym kwiatkiem we włosach, sunie wysoko na niebieskiej latającej desce!" });
         list.push({ id: "oboz_kid_hover_boy",  x: Math.round(kp.hoverBoy.x - kp.hoverBoy.w / 2),   y: Math.round(kp.hoverBoy.y - kp.hoverBoy.h / 2),   w: kp.hoverBoy.w,  h: kp.hoverBoy.h,  label: "Chłopiec z rudą czupryną",       type: "talk", look: "Chłopiec z legendarną rudą czupryną, zielonymi spodenkami i pełnym luzem na twarzy — jak zawsze szybuje nad jeziorem!" });
         list.push({ id: "oboz_kid_swimmer",    x: Math.round(kp.swimmer.x - kp.swimmer.w / 2),     y: Math.round(kp.swimmer.y - kp.swimmer.h / 2),     w: kp.swimmer.w,   h: kp.swimmer.h,   label: "Chłopiec w jeziorze",            type: "talk", look: "Uśmiechnięty pływak w czerwonych kąpielówkach kołysze się spokojnie pośrodku błękitnego jeziora." });
@@ -4643,7 +4688,11 @@
       if (s.includes("babci")) return "👵";
       if (s.includes("klaun")) return "🤡";
       if (s.includes("rybk")) return "🐠";
-      if (s.includes("włówk")) return "📞";
+      if (s.includes("profesor") || s.includes("wągłówk") || s.includes("włówk")) return "👨‍🔬";
+      if (s.includes("desce")) return "🛸";
+      if (s.includes("jeziorze")) return "🏊";
+      if (s.includes("kajaku")) return "🛶";
+      if (s.includes("łukiem")) return "🏹";
       if (s.includes("badacz") || s.includes("naukowiec")) return "🔬";
       if (s.includes("podróżnicz")) return "👧";
       if (s.includes("podróżnik")) return "🧳";
@@ -5302,7 +5351,11 @@
           { done: gameState.krater.hasBabciaNail, text: "Porozmawiaj z Babcią i odbierz magiczny Paznokietek Babci" },
           { done: !!gameState.bajkal.talkedToCaretaker, text: gameState.krater.baikalRevealed ? "Wysiądź z pociągu na 5. Dworcu z wieżą i porozmawiaj z Gospodynią" : "Odkryj wskazówkę prowadzącą do kolejnej zagadki" },
           { done: !!gameState.visitedScenes.brzeg, text: "Zejdź z Dworca nad zamarznięty brzeg jeziora Bajkał (6. Bajkał)" },
-          { done: !!gameState.brzeg.goldenFishCaught, text: "Użyj wędki przy przerębli na Bajkale i wyłów Złotą Rybkę" }
+          { done: !!gameState.brzeg.goldenFishCaught, text: "Użyj wędki przy przerębli na Bajkale i wyłów Złotą Rybkę" },
+          { done: !!(gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.talkedOnce), text: "Spotkaj się z Profesorem Wągłówką w Obozie Chilly Wa-Wa" },
+          ...(gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.talkedOnce
+            ? [{ done: false, text: "Odnajdź tajemniczego magika, o którym mówił Profesor Wągłówka" }]
+            : [])
         ];
         box.innerHTML = tasks.map(t => `
           <div class="flex items-center gap-2.5 bg-slate-900/80 border ${t.done ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-700 text-slate-200'} rounded-xl px-3 py-2">
@@ -5380,7 +5433,9 @@
       const btnOboz = document.getElementById("replayObozBtn");
       if (btnOboz) {
         const landingRunning = !!(gameState.oboz && gameState.oboz.landing && gameState.oboz.landing.active);
-        if (!inBaikalCut && gameState.scene === "oboz" && !landingRunning && !window.__DEV_BOX__.pickerActive) {
+        const profStage = gameState.oboz && gameState.oboz.prof ? gameState.oboz.prof.stage : "idle";
+        const profBusy = (profStage === "pause" || profStage === "walk_in" || profStage === "greet" || profStage === "dialog");
+        if (!inBaikalCut && gameState.scene === "oboz" && !landingRunning && !profBusy && !window.__DEV_BOX__.pickerActive) {
           btnOboz.classList.remove("hidden");
         } else {
           btnOboz.classList.add("hidden");
@@ -6822,10 +6877,22 @@
           ld.grabT = 0;
           ld.shockJumpT = 0;
           ld.leaves = [];
+          const pr = ob.prof;
+          pr.visible = true;
+          pr.alpha = 1.0;
+          pr.x = pr.targetX;
+          pr.feetY = 615;
+          pr.facingRight = true;
+          pr.stage = "idle";
+          pr.timer = 0;
+          pr.walkCycle = 0;
+          pr.greetingTimer = 0;
+          pr.idleAnimTimer = 0;
+          pr.idleAnimKind = "none";
           p.x = ld.landX; p.targetX = ld.landX;
           p.feetY = ld.landY; p.targetFeetY = ld.landY;
-          p.facingLeft = false;
-          say("Różowa Pantera", "Obóz Chilly Wa-Wa! Słoneczne jezioro, latające deski... a ja w zimowym płaszczu prosto z Syberii!");
+          p.facingLeft = true;
+          say("Różowa Pantera", "Obóz Chilly Wa-Wa! Słoneczne jezioro, latające deski, Profesor Wągłówka... a ja w zimowym płaszczu prosto z Syberii!");
         }
       }
 
@@ -6841,7 +6908,9 @@
       }
       const ob = gameState.oboz;
       const ld = ob.landing;
+      const pr = ob.prof;
       const p = gameState.pantera;
+      clearDialogChoices();
       ob.pendingAction = null;
       ld.active = true;
       ld.phase = "descent";
@@ -6862,6 +6931,22 @@
       ld.shockTriggered = false;
       ld.dustBurstDone = false;
       ld.leaves = [];
+
+      // Czysty reset wejścia i dialogu Profesora Wągłówki przy powtórce lądowania
+      pr.visible = false;
+      pr.alpha = 0;
+      pr.x = 245;
+      pr.feetY = 615;
+      pr.targetX = 418;
+      pr.facingRight = true;
+      pr.walkCycle = 0;
+      pr.greetingTimer = 0;
+      pr.stage = "hidden";
+      pr.timer = 0;
+      pr.dialogIndex = 0;
+      pr.idleAnimTimer = 0;
+      pr.idleAnimKind = "none";
+
       p.x = ld.landX; p.targetX = ld.landX;
       p.feetY = ld.landY; p.targetFeetY = ld.landY;
       p.facingLeft = false;
@@ -6873,19 +6958,88 @@
       updateGagBadgeUI();
     }
 
+    function showObozProfDialogStep(idx) {
+      const ob = gameState.oboz;
+      const pr = ob.prof;
+      if (idx >= OBOZ_PROF_DIALOG_SCRIPT.length) {
+        pr.stage = "idle";
+        pr.timer = 0;
+        pr.talkedOnce = true;
+        pr.idleWait = 7.6;
+        pr.idleAnimTimer = 0;
+        pr.idleAnimKind = "none";
+        ob.hasLandedOnce = true;
+        gameState.speech.bubbleTimer = 0;
+        const hintEl = document.getElementById("dialogAdvanceHint");
+        if (hintEl) hintEl.classList.add("hidden");
+        renderPdaContent();
+        updateReplayButtonUI();
+        updateGagBadgeUI();
+        return;
+      }
+      pr.stage = "dialog";
+      pr.dialogIndex = idx;
+      const line = OBOZ_PROF_DIALOG_SCRIPT[idx];
+      say(line.speaker, line.text, true);
+      // Wydłużony czas dymka, by gracz mógł spokojnie przeczytać lub kliknąć dalej
+      gameState.speech.bubbleTimer = 18.0;
+      updateReplayButtonUI();
+      updateGagBadgeUI();
+    }
+
+    function openObozProfChoices() {
+      const p = gameState.pantera;
+      p.facingLeft = true;
+      say("Profesor Wągłówka", "Tak, Różowy? Masz jeszcze jakieś pytania o tajemniczego magika lub wracające wspomnienia?");
+      showDialogChoices([
+        {
+          label: "🎩 Kim jest ten tajemniczy magik?",
+          action: () => {
+            spawnSparks(gameState.oboz.prof.x, gameState.oboz.prof.feetY - 195, 10, "#fde047", 55);
+            say("Profesor Wągłówka", "To ekscentryczny mistrz dawnych zaklęć i iluzji! Zna się na splątanych wymiarach i starych artefaktach — jeśli ktokolwiek potrafi rozwikłać zagadkę Twoich wspomnień, to tylko on!");
+          }
+        },
+        {
+          label: "🧠 Dlaczego wracają moje wspomnienia?",
+          action: () => {
+            say("Profesor Wągłówka", "Twoja wyprawa na Syberię, meteoryt, Złota Rybka i nasz Obóz Chilly Wa-Wa zaczynają się ze sobą splatać. Ktoś miesza czasy Twoich dawnych przygód — tylko magia wyjaśni, kto za tym stoi!");
+          }
+        },
+        {
+          label: "👋 Na razie, Profesorze!",
+          action: () => {
+            say("Profesor Wągłówka", "Powodzenia, Różowy! Będę tu na placu, gdy tylko będziesz chciał ruszyć na trop magika.");
+          }
+        }
+      ]);
+    }
+
     function advanceObozDialogStep() {
       if (gameState.scene !== "oboz") return false;
-      const ld = gameState.oboz && gameState.oboz.landing;
-      if (!ld || !ld.active || ld.phase !== "dialog") return false;
-      if (gameState.speech.shownChars < gameState.speech.fullText.length) {
-        gameState.speech.shownChars = gameState.speech.fullText.length;
-        document.getElementById("dialogText").textContent = gameState.speech.fullText;
+      const ob = gameState.oboz;
+      const ld = ob && ob.landing;
+      const pr = ob && ob.prof;
+      if (ld && ld.active && ld.phase === "dialog") {
+        if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+          gameState.speech.shownChars = gameState.speech.fullText.length;
+          document.getElementById("dialogText").textContent = gameState.speech.fullText;
+          return true;
+        }
+        gameState.speech.bubbleTimer = 0;
+        ld.phase = "recover";
+        ld.timer = 0;
         return true;
       }
-      gameState.speech.bubbleTimer = 0;
-      ld.phase = "recover";
-      ld.timer = 0;
-      return true;
+      if (pr && pr.stage === "dialog") {
+        if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+          gameState.speech.shownChars = gameState.speech.fullText.length;
+          document.getElementById("dialogText").textContent = gameState.speech.fullText;
+          return true;
+        }
+        showObozProfDialogStep(pr.dialogIndex + 1);
+        return true;
+      }
+      return false;
     }
 
     function startBaikalGoldfishSequence() {
@@ -10176,70 +10330,134 @@
               ld.active = false;
               ld.phase = "done";
               ld.grabT = 0;
-              ob.hasLandedOnce = true;
+              // Zaraz po szoku Pantery uruchamiamy krótką pauzę (~0.6 s) i spokojne wejście Profesora Wągłówki!
+              const pr = ob.prof;
+              pr.stage = "pause";
+              pr.timer = 0;
+              pr.visible = false;
+              pr.alpha = 0;
+              pr.x = 245;
+              pr.feetY = 615;
+              pr.facingRight = true;
+              pr.walkCycle = 0;
+              pr.greetingTimer = 0;
               updateReplayButtonUI();
               updateGagBadgeUI();
             }
           }
-        } else if (!isLocked && dist <= 6 && ob.pendingAction) {
-          const act = ob.pendingAction;
-          ob.pendingAction = null;
+        } else if (ob.prof && ob.prof.stage !== "hidden") {
+          const pr = ob.prof;
+          if (pr.stage === "pause") {
+            pr.timer += dt;
+            if (pr.timer >= 0.60) {
+              pr.stage = "walk_in";
+              pr.timer = 0;
+              pr.visible = true;
+              pr.alpha = 0.02;
+              pr.x = 245;
+              pr.feetY = 615;
+              pr.facingRight = true;
+              p.facingLeft = true; // Pantera odwraca się w stronę nadchodzącego Profesora!
+            }
+          } else if (pr.stage === "walk_in") {
+            pr.timer += dt;
+            pr.alpha = Math.min(1, pr.timer / 0.48);
+            const walkSpeed = 132 * CHAR_ANIM_SPEED; // Spokojny, dostojny krok slow motion (~53 px/s)
+            pr.x = Math.min(pr.targetX, pr.x + walkSpeed * dt);
+            pr.walkCycle += dt * (7.2 * CHAR_ANIM_SPEED);
+            p.facingLeft = true;
+            if (pr.x >= pr.targetX - 0.5) {
+              pr.x = pr.targetX;
+              pr.alpha = 1.0;
+              pr.stage = "greet";
+              pr.timer = 0;
+              pr.greetingTimer = 1.05;
+              spawnSparks(pr.x + 28, pr.feetY - 148, 12, "#fde047", 55);
+            }
+          } else if (pr.stage === "greet") {
+            pr.timer += dt;
+            pr.greetingTimer = Math.max(0, 1.05 - pr.timer);
+            p.facingLeft = true;
+            if (pr.timer >= 1.05) {
+              showObozProfDialogStep(0);
+            }
+          } else if (pr.stage === "dialog") {
+            p.facingLeft = true;
+            pr.facingRight = true;
+          } else if (pr.stage === "idle") {
+            // Spokojna mikro-animacja NPC co 7–10 sekund w tempie slow motion (bez nerwowego drgania!)
+            if (pr.idleAnimTimer > 0) {
+              pr.idleAnimTimer = Math.max(0, pr.idleAnimTimer - dt);
+              if (pr.idleAnimTimer <= 0) {
+                pr.idleAnimKind = "none";
+                pr.idleWait = 7.4 + Math.random() * 2.6;
+              }
+            } else {
+              pr.idleWait -= dt;
+              if (pr.idleWait <= 0) {
+                pr.idleAnimKind = Math.random() < 0.55 ? "ponder" : "look";
+                pr.idleAnimTimer = 3.4;
+              }
+            }
 
-          if (act === "oboz_exit") {
-            travelViaBlackHole("samolot");
-            return;
-          } else if (act === "oboz_kid_hover_girl") {
-            ob.examinedKids = true;
-            p.facingLeft = true;
-            const kp = getObozKidsPositions(gameState.time);
-            spawnSparks(kp.hoverGirl.x, kp.hoverGirl.y, 12, "#f472b6", 60);
-            say("Dziewczynka na desce", "Różowy! Spadłeś z nieba jak za dawnych lat — chcesz się przelecieć na desce?");
-          } else if (act === "oboz_kid_hover_boy") {
-            ob.examinedKids = true;
-            p.facingLeft = false;
-            const kp = getObozKidsPositions(gameState.time);
-            spawnSparks(kp.hoverBoy.x, kp.hoverBoy.y, 12, "#f59e0b", 60);
-            say("Chłopiec na desce", "Bez nerwów, Pantero! Ale na letni obóz w zimowym płaszczu to nawet ja bym nie wpadł!");
-          } else if (act === "oboz_kid_swimmer") {
-            ob.examinedKids = true;
-            p.facingLeft = (p.x > 640);
-            const kp = getObozKidsPositions(gameState.time);
-            spawnSparks(kp.swimmer.x, kp.swimmer.y + 18, 10, "#7dd3fc", 55);
-            say("Chłopiec w jeziorze", "Woda jest idealna! Tylko nie wskakuj w tym płaszczu, bo pójdziesz na dno jak kotwica!");
-          } else if (act === "oboz_kid_canoe") {
-            ob.examinedKids = true;
-            p.facingLeft = (p.x > 728);
-            const kp = getObozKidsPositions(gameState.time);
-            spawnSparks(kp.canoe.x, kp.canoe.y + 12, 10, "#facc15", 55);
-            say("Dziewczynka w kajaku", "Cześć, Różowa Pantero! Wiosłuję właśnie na drugą stronę — obóz znów tętni życiem!");
-          } else if (act === "oboz_kid_archer") {
-            ob.examinedKids = true;
-            p.facingLeft = false;
-            spawnSparks(1135, 262, 12, "#fde047", 55);
-            say("Chłopiec z łukiem", "Pamiętasz nasz turniej łuczniczy? Tym razem strzelam prawdziwymi strzałami — bez żadnego kurczaka!");
-          } else if (act === "oboz_cabin") {
-            ob.examinedCabin = true;
-            p.facingLeft = true;
-            say("Różowa Pantera", "Camp Chilly Wa-Wa! Ten sam krzywy czerwony domek i żółty szyld... Niesamowite, że z syberyjskiego mrozu trafiłem prosto na letni obóz!");
-          } else if (act === "oboz_trapdoor") {
-            ob.examinedTrapdoor = true;
-            p.facingLeft = true;
-            spawnFloatingText("KLIK-KLIK!", 160, 520, "#fde047", 24, 1.2);
-            say("Różowa Pantera", "Drewniana klapa z kłódką szyfrową! Pamiętam ten zamek z naszej pierwszej przygody — ciekawe, czy hasło nadal jest takie samo?");
-          } else if (act === "oboz_kids") {
-            ob.examinedKids = true;
-            p.facingLeft = false;
-            spawnSparks(620, 290, 14, "#fde047", 65);
-            say("Różowa Pantera", "Spójrz tylko! Moi przyjaciele wciąż śmigają na latających deskach, wiosłują w kajaku i skaczą po plaży! Zupełnie jakby czas tu stanął!");
-          } else if (act === "oboz_bridge") {
-            ob.examinedBridge = true;
-            p.facingLeft = false;
-            say("Różowa Pantera", "Zielony mostek prowadzi prosto do strzelnicy łuczniczej i drugiego domku. A ten mały łucznik ma chyba lepsze oko niż ja!");
-          } else if (act === "oboz_sundial") {
-            ob.examinedSundial = true;
-            p.facingLeft = false;
-            spawnSparks(1015, 590, 12, "#facc15", 55);
-            say("Różowa Pantera", "Fioletowy zegar słoneczny z księżycem i słońcem! Wskazuje pełnię słonecznego lata — a ja dalej paruję w zimowej uszance!");
+            if (!isLocked && dist <= 6 && ob.pendingAction) {
+              const act = ob.pendingAction;
+              ob.pendingAction = null;
+
+              if (act === "oboz_exit") {
+                travelViaBlackHole("samolot");
+                return;
+              } else if (act === "oboz_prof") {
+                openObozProfChoices();
+              } else if (act === "oboz_kid_hover_girl") {
+                ob.examinedKids = true;
+                p.facingLeft = true;
+                const kp = getObozKidsPositions(gameState.time);
+                spawnSparks(kp.hoverGirl.x, kp.hoverGirl.y, 12, "#f472b6", 60);
+                say("Dziewczynka na desce", "Różowy! Spadłeś z nieba jak za dawnych lat — chcesz się przelecieć na desce?");
+              } else if (act === "oboz_kid_hover_boy") {
+                ob.examinedKids = true;
+                p.facingLeft = false;
+                const kp = getObozKidsPositions(gameState.time);
+                spawnSparks(kp.hoverBoy.x, kp.hoverBoy.y, 12, "#f59e0b", 60);
+                say("Chłopiec na desce", "Bez nerwów, Pantero! Ale na letni obóz w zimowym płaszczu to nawet ja bym nie wpadł!");
+              } else if (act === "oboz_kid_swimmer") {
+                ob.examinedKids = true;
+                p.facingLeft = (p.x > 640);
+                const kp = getObozKidsPositions(gameState.time);
+                spawnSparks(kp.swimmer.x, kp.swimmer.y + 18, 10, "#7dd3fc", 55);
+                say("Chłopiec w jeziorze", "Woda jest idealna! Tylko nie wskakuj w tym płaszczu, bo pójdziesz na dno jak kotwica!");
+              } else if (act === "oboz_kid_canoe") {
+                ob.examinedKids = true;
+                p.facingLeft = (p.x > 728);
+                const kp = getObozKidsPositions(gameState.time);
+                spawnSparks(kp.canoe.x, kp.canoe.y + 12, 10, "#facc15", 55);
+                say("Dziewczynka w kajaku", "Cześć, Różowa Pantero! Wiosłuję właśnie na drugą stronę — obóz znów tętni życiem!");
+              } else if (act === "oboz_kid_archer") {
+                ob.examinedKids = true;
+                p.facingLeft = false;
+                spawnSparks(1135, 262, 12, "#fde047", 55);
+                say("Chłopiec z łukiem", "Pamiętasz nasz turniej łuczniczy? Tym razem strzelam prawdziwymi strzałami — bez żadnego kurczaka!");
+              } else if (act === "oboz_cabin") {
+                ob.examinedCabin = true;
+                p.facingLeft = true;
+                say("Różowa Pantera", "Camp Chilly Wa-Wa! Ten sam krzywy czerwony domek i żółty szyld... Niesamowite, że z syberyjskiego mrozu trafiłem prosto na letni obóz!");
+              } else if (act === "oboz_trapdoor") {
+                ob.examinedTrapdoor = true;
+                p.facingLeft = true;
+                spawnFloatingText("KLIK-KLIK!", 160, 520, "#fde047", 24, 1.2);
+                say("Różowa Pantera", "Drewniana klapa z kłódką szyfrową! Pamiętam ten zamek z naszej pierwszej przygody — ciekawe, czy hasło nadal jest takie samo?");
+              } else if (act === "oboz_bridge") {
+                ob.examinedBridge = true;
+                p.facingLeft = false;
+                say("Różowa Pantera", "Zielony mostek prowadzi prosto do strzelnicy łuczniczej i drugiego domku. A ten mały łucznik ma chyba lepsze oko niż ja!");
+              } else if (act === "oboz_sundial") {
+                ob.examinedSundial = true;
+                p.facingLeft = false;
+                spawnSparks(1015, 590, 12, "#facc15", 55);
+                say("Różowa Pantera", "Fioletowy zegar słoneczny z księżycem i słońcem! Wskazuje pełnię słonecznego lata — a ja dalej paruję w zimowej uszance!");
+              }
+            }
           }
         }
       }
@@ -13100,6 +13318,90 @@
       ctx.restore();
     }
 
+    function renderObozProfesor() {
+      const ob = gameState.oboz;
+      const pr = ob && ob.prof;
+      if (!pr || !pr.visible || pr.alpha <= 0.01) return;
+
+      const df = getDepthFactor("oboz", pr.feetY);
+      const t = gameState.time;
+      const isWalking = (pr.stage === "walk_in");
+      const isGreeting = (pr.stage === "greet" && pr.greetingTimer > 0);
+      const talkBounce = getSpeakerTalkBounce("Profesor Wągłówka");
+
+      // Spokojne, powolne bujanie chodu i ukłon powitalny / mikro-animacja co 7-10 s
+      let bobY = isWalking ? -Math.abs(Math.sin(pr.walkCycle)) * 5.2 * df : 0;
+      let lean = isWalking ? Math.sin(pr.walkCycle) * 0.045 : 0;
+      let sx = 1.0;
+      let sy = 1.0;
+
+      if (isGreeting) {
+        const gu = Math.sin((1 - pr.greetingTimer / 1.05) * Math.PI);
+        lean += gu * 0.08;
+        bobY -= gu * 3 * df;
+      } else if (talkBounce > 0.001) {
+        sx = 1 - talkBounce * 0.35;
+        sy = 1 + talkBounce * 0.75;
+      } else if (pr.stage === "idle" && pr.idleAnimTimer > 0) {
+        const iu = Math.sin((pr.idleAnimTimer / 3.4) * Math.PI);
+        if (pr.idleAnimKind === "ponder") {
+          lean += iu * 0.045;
+          sy = 1 - iu * 0.02;
+        } else if (pr.idleAnimKind === "look") {
+          lean += Math.sin((pr.idleAnimTimer / 3.4) * Math.PI * 2) * 0.035;
+        }
+      }
+
+      const targetH = 202 * df;
+      const img = ASSETS.profesor_waglowka || ASSETS.pan_wlowka;
+      const aspect = (img && img.naturalWidth && img.naturalHeight) ? (img.naturalWidth / img.naturalHeight) : 0.534;
+      const drawW = targetH * aspect;
+      const drawH = targetH;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, pr.alpha));
+      drawGroundShadow(pr.x, pr.feetY, 40 * df, 0.32 * pr.alpha);
+
+      ctx.translate(pr.x, pr.feetY + bobY);
+      ctx.rotate(lean);
+      // Źródłowy sprite pan_wlowka/profesor_waglowka patrzy lekko w lewo -> flipX przy facingRight!
+      const flipDir = pr.facingRight ? -1 : 1;
+      ctx.scale(flipDir * sx, sy);
+      if (img) {
+        ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      }
+
+      // Ciepły gest uniesionej dłoni na powitanie podczas fazy 'greet' (ZERO SFX)
+      if (isGreeting) {
+        const waveU = Math.sin((1 - pr.greetingTimer / 1.05) * Math.PI);
+        const waveWig = Math.sin(t * 7.5 * CHAR_ANIM_SPEED) * 5 * df;
+        ctx.save();
+        // W lokalnej przestrzeni sprite'a (przed flipDir) lewa strona = strona w stronę Pantery!
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 8.5 * df;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-drawW * 0.22, -drawH * 0.34);
+        ctx.quadraticCurveTo(-drawW * 0.45, -drawH * 0.46, -drawW * 0.48 + waveWig, -drawH * (0.48 + 0.14 * waveU));
+        ctx.stroke();
+        ctx.strokeStyle = "#0f766e";
+        ctx.lineWidth = 5.2 * df;
+        ctx.beginPath();
+        ctx.moveTo(-drawW * 0.22, -drawH * 0.34);
+        ctx.quadraticCurveTo(-drawW * 0.45, -drawH * 0.46, -drawW * 0.48 + waveWig, -drawH * (0.48 + 0.14 * waveU));
+        ctx.stroke();
+        // Przyjazna dłoń
+        ctx.fillStyle = "#f7c37c";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.0 * df;
+        ctx.beginPath();
+        ctx.arc(-drawW * 0.48 + waveWig, -drawH * (0.48 + 0.14 * waveU), 6.2 * df, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     function renderBajkalCaretaker() {
       const t = gameState.time;
       // Babcia / Gospodyni Dworca: dedykowany lekki arkusz babcia_dworzec.png (1024x320, rawGrid),
@@ -14744,10 +15046,16 @@
         bx = Math.max(240, (gameState.brzeg.fishing && gameState.brzeg.fishing.fishX) ? gameState.brzeg.fishing.fishX - 60 : 820);
         by = Math.max(150, (gameState.brzeg.fishing && gameState.brzeg.fishing.fishY) ? gameState.brzeg.fishing.fishY - 62 : 360);
         color = "#f59e0b";
-      } else if (who === CALLER_NAME) {
-        // Dymek Pana Włówki pojawia się estetycznie tuż pod oknem rozmowy telefonicznej (zero kolizji z portretami!)
-        bx = 340;
-        by = 355;
+      } else if (who === CALLER_NAME || who === "Profesor Wągłówka") {
+        if (sc === "oboz" && gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.visible) {
+          const pr = gameState.oboz.prof;
+          bx = pr.x;
+          by = pr.feetY - 216 * getDepthFactor("oboz", pr.feetY);
+        } else {
+          // Dymek podczas rozmowy telefonicznej na Bajkale (zero kolizji z portretami!)
+          bx = 340;
+          by = 355;
+        }
         color = "#eab308";
       }
 
@@ -17781,7 +18089,13 @@
       }
       renderSceneBackgroundAndProps();
       drawGroundBlackHolePortal();
+      if (gameState.scene === "oboz" && gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.visible && gameState.pantera.feetY >= gameState.oboz.prof.feetY) {
+        renderObozProfesor();
+      }
       renderPanther();
+      if (gameState.scene === "oboz" && gameState.oboz && gameState.oboz.prof && gameState.oboz.prof.visible && gameState.pantera.feetY < gameState.oboz.prof.feetY) {
+        renderObozProfesor();
+      }
       if (gameState.scene === "salon" && !gameState.salon.newsSeqActive && gameState.pantera.feetY < 654 && ASSETS.salon_armchair) {
         // Z-sorting: gdy Pantera przechodzi za / obok zielonego fotela, fotel i kurtka na nim kryją ją naturalnie od przodu!
         ctx.drawImage(ASSETS.salon_armchair, 704, 331);
@@ -18299,6 +18613,15 @@
         p.targetFeetY = pt.y;
       } else if (sc === "oboz") {
         const ob = gameState.oboz;
+        if (ob.prof && ob.prof.visible && ob.prof.stage === "idle") {
+          const pr = ob.prof;
+          if (inBox(x, y, pr.x - 52, pr.feetY - 198, 104, 204)) {
+            const pt = clampObozWalkPoint(555, 615);
+            p.targetX = pt.x; p.targetFeetY = pt.y;
+            ob.pendingAction = "oboz_prof";
+            return;
+          }
+        }
         const kp = getObozKidsPositions(gameState.time);
         if (inBox(x, y, kp.hoverGirl.x - kp.hoverGirl.w / 2, kp.hoverGirl.y - kp.hoverGirl.h / 2, kp.hoverGirl.w, kp.hoverGirl.h)) {
           const pt = clampObozWalkPoint(475, 520);
