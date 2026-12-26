@@ -421,7 +421,7 @@
     const CALLER_NAME = "Pan Włówka";
 
     function getAssetUrls(filename) {
-      const bust = "v=20261226b";
+      const bust = "v=20261226c";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -430,7 +430,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261226b";
+      const bust = "v=20261226c";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -447,6 +447,11 @@
       train_film2:    { file: "train_filmstrip_2.jpg", isSprite: false, label: "Film pociągu: klatki 17-32" },
       bg_samolot:     { file: "bg_samolot.jpg", isSprite: false, optional: true, label: "Tło: Wnętrze samolotu" },
       bg_oboz:        { file: "bg_oboz.jpg", isSprite: false, optional: true, label: "Tło: Obóz Chilly Wa-Wa" },
+      oboz_kid_hover_girl: { file: "assets/oboz/kid_hover_girl.png", isSprite: false, label: "Obóz: Dziewczynka na latającej desce" },
+      oboz_kid_hover_boy:  { file: "assets/oboz/kid_hover_boy.png",  isSprite: false, label: "Obóz: Chłopiec na latającej desce" },
+      oboz_kid_swimmer:    { file: "assets/oboz/kid_swimmer.png",    isSprite: false, label: "Obóz: Chłopiec w jeziorze" },
+      oboz_kid_canoe:      { file: "assets/oboz/kid_canoe.png",      isSprite: false, label: "Obóz: Dziewczynka w kajaku" },
+      oboz_kid_archer:     { file: "assets/oboz/kid_archer.png",     isSprite: false, label: "Obóz: Chłopiec z łukiem" },
       pan_wlowka:     { file: "pan_wlowka.png", isSprite: false, optional: true, label: "Pan Włówka (rozmowa telefoniczna)" },
       pantera:        {
         file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
@@ -4465,6 +4470,40 @@
       return { x: Math.max(minX, Math.min(maxX, x)), y: cy };
     }
 
+    function getObozKidsPositions(t) {
+      // Spokojne, płynne animacje slow motion zsynchronizowane z CHAR_ANIM_SPEED!
+      const st = (t || 0) * CHAR_ANIM_SPEED;
+      const hgX = 474 + Math.sin(st * 1.05) * 42;
+      const hgY = 176 + Math.sin(st * 2.10) * 11;
+      const hgTilt = Math.cos(st * 1.05) * 0.045;
+
+      const hbX = 1008 + Math.cos(st * 0.95) * 34;
+      const hbY = 158 + Math.sin(st * 2.10 + Math.PI) * 12;
+      const hbTilt = -Math.sin(st * 0.95) * 0.045;
+
+      const swCycle = (t || 0) % 8.6;
+      const swSplash = swCycle > 6.8 ? Math.sin(((swCycle - 6.8) / 1.8) * Math.PI) : 0;
+      const swX = 640 + Math.sin(st * 0.62) * 14;
+      const swY = 360 + Math.sin(st * 2.40) * 3.5 - swSplash * 5;
+
+      const cnX = 728 + Math.sin(st * 0.55) * 58;
+      const cnY = 278 + Math.sin(st * 2.00) * 2.8;
+      const cnFlip = Math.cos(st * 0.55) < 0;
+      const cnTilt = Math.sin(st * 2.20) * 0.032;
+
+      const arX = 946;
+      const arY = 296;
+      const arCycle = (t || 0) % 8.5; // cykl co 8.5 s (7-10 s spokojny rytm)
+
+      return {
+        hoverGirl: { x: hgX, y: hgY, w: 148, h: 152, tilt: hgTilt },
+        hoverBoy:  { x: hbX, y: hbY, w: 166, h: 200, tilt: hbTilt },
+        swimmer:   { x: swX, y: swY, w: 66,  h: 100, splash: swSplash },
+        canoe:     { x: cnX, y: cnY, w: 114, h: 82,  flip: cnFlip, tilt: cnTilt },
+        archer:    { x: arX, y: arY, w: 52,  h: 92,  cycle: arCycle }
+      };
+    }
+
     function getSceneHotspots(sc) {
       const list = [];
       if (sc === "salon") {
@@ -4576,12 +4615,17 @@
         list.push({ id: "samolot_seats_l",   x: 0,    y: 344, w: 230, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
         list.push({ id: "samolot_seats_r",   x: 840,  y: 374, w: 438, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
       } else if (sc === "oboz") {
-        list.push({ id: "oboz_cabin",    x: 0,    y: 78,  w: 295, h: 350, label: "Domek Camp Chilly Wa-Wa",                   type: "look", look: "Kultowy domek obozowy z żółtym szyldem CAMP CHILLY WA-WA! Ileż wspomnień z mojej pierwszej wielkiej wyprawy!" });
-        list.push({ id: "oboz_trapdoor", x: 10,   y: 445, w: 285, h: 200, label: "Klapa z kłódką szyfrową",                   type: "use",  look: "Drewniana klapa piwniczki zamknięta na kłódkę szyfrową — klasyczna zagadka z Obozu Chilly Wa-Wa!" });
-        list.push({ id: "oboz_kids",     x: 325,  y: 155, w: 625, h: 285, label: "Dzieci na jeziorze i latających deskach",   type: "talk", look: "Moi dawni obozowi przyjaciele! Szybują na latających deskach, pływają w jeziorze i skaczą po plaży dokładnie tak jak kiedyś!" });
-        list.push({ id: "oboz_bridge",   x: 875,  y: 318, w: 255, h: 170, label: "Zielony mostek",                            type: "use",  look: "Malowniczy zielony mostek prowadzący do strzelnicy i domku po prawej stronie jeziora!" });
-        list.push({ id: "oboz_sundial",  x: 875,  y: 530, w: 325, h: 175, label: "Fioletowy zegar słoneczny",                 type: "use",  look: "Tajemniczy fioletowy kamień ze słońcem, księżycem i żółtą płetwą — prawdziwy obozowy zegar słoneczny!" });
-        list.push({ id: "oboz_exit",     x: 1135, y: 382, w: 130, h: 135, label: "Wróć do ✈️ Samolotu",                       type: "exit", look: "Szybki powrót czarną dziurą prosto na pokład samolotu Pana Włówki!" });
+        const kp = getObozKidsPositions(gameState.time);
+        list.push({ id: "oboz_kid_hover_girl", x: Math.round(kp.hoverGirl.x - kp.hoverGirl.w / 2), y: Math.round(kp.hoverGirl.y - kp.hoverGirl.h / 2), w: kp.hoverGirl.w, h: kp.hoverGirl.h, label: "Dziewczynka na latającej desce", type: "talk", look: "Moja dawna znajoma z Obozu Chilly Wa-Wa — w różowej sukience z żółtym kwiatkiem we włosach, sunie wysoko na niebieskiej latającej desce!" });
+        list.push({ id: "oboz_kid_hover_boy",  x: Math.round(kp.hoverBoy.x - kp.hoverBoy.w / 2),   y: Math.round(kp.hoverBoy.y - kp.hoverBoy.h / 2),   w: kp.hoverBoy.w,  h: kp.hoverBoy.h,  label: "Chłopiec z rudą czupryną",       type: "talk", look: "Chłopiec z legendarną rudą czupryną, zielonymi spodenkami i pełnym luzem na twarzy — jak zawsze szybuje nad jeziorem!" });
+        list.push({ id: "oboz_kid_swimmer",    x: Math.round(kp.swimmer.x - kp.swimmer.w / 2),     y: Math.round(kp.swimmer.y - kp.swimmer.h / 2),     w: kp.swimmer.w,   h: kp.swimmer.h,   label: "Chłopiec w jeziorze",            type: "talk", look: "Uśmiechnięty pływak w czerwonych kąpielówkach kołysze się spokojnie pośrodku błękitnego jeziora." });
+        list.push({ id: "oboz_kid_canoe",      x: Math.round(kp.canoe.x - kp.canoe.w / 2),         y: Math.round(kp.canoe.y - kp.canoe.h / 2),         w: kp.canoe.w,     h: kp.canoe.h,     label: "Dziewczynka w kajaku",           type: "talk", look: "Koleżanka w żółtym kajaku spokojnie wiosłuje przez środek jeziora — zupełnie jak w naszych pierwszych przygodach!" });
+        list.push({ id: "oboz_kid_archer",     x: Math.round(kp.archer.x - kp.archer.w / 2 - 8),   y: Math.round(kp.archer.y - kp.archer.h / 2 - 4),   w: kp.archer.w + 16, h: kp.archer.h + 8, label: "Chłopiec z łukiem",             type: "talk", look: "Młody łucznik w czerwonej tunice przy zielonym mostku — co chwilę spokojnie celuje strzałą w niebiesko-białą tarczę na brzegu!" });
+        list.push({ id: "oboz_cabin",    x: 0,    y: 78,  w: 295, h: 350, label: "Domek Camp Chilly Wa-Wa",   type: "look", look: "Kultowy domek obozowy z żółtym szyldem CAMP CHILLY WA-WA! Ileż wspomnień z mojej pierwszej wielkiej wyprawy!" });
+        list.push({ id: "oboz_trapdoor", x: 10,   y: 445, w: 285, h: 200, label: "Klapa z kłódką szyfrową",   type: "use",  look: "Drewniana klapa piwniczki zamknięta na kłódkę szyfrową — klasyczna zagadka z Obozu Chilly Wa-Wa!" });
+        list.push({ id: "oboz_bridge",   x: 875,  y: 350, w: 255, h: 145, label: "Zielony mostek",            type: "use",  look: "Malowniczy zielony mostek prowadzący do strzelnicy i domku po prawej stronie jeziora!" });
+        list.push({ id: "oboz_sundial",  x: 875,  y: 530, w: 325, h: 175, label: "Fioletowy zegar słoneczny", type: "use",  look: "Tajemniczy fioletowy kamień ze słońcem, księżycem i żółtą płetwą — prawdziwy obozowy zegar słoneczny!" });
+        list.push({ id: "oboz_exit",     x: 1135, y: 382, w: 130, h: 135, label: "Wróć do ✈️ Samolotu",       type: "exit", look: "Szybki powrót czarną dziurą prosto na pokład samolotu Pana Włówki!" });
       }
       return list;
     }
@@ -10144,6 +10188,35 @@
           if (act === "oboz_exit") {
             travelViaBlackHole("samolot");
             return;
+          } else if (act === "oboz_kid_hover_girl") {
+            ob.examinedKids = true;
+            p.facingLeft = true;
+            const kp = getObozKidsPositions(gameState.time);
+            spawnSparks(kp.hoverGirl.x, kp.hoverGirl.y, 12, "#f472b6", 60);
+            say("Dziewczynka na desce", "Różowy! Spadłeś z nieba jak za dawnych lat — chcesz się przelecieć na desce?");
+          } else if (act === "oboz_kid_hover_boy") {
+            ob.examinedKids = true;
+            p.facingLeft = false;
+            const kp = getObozKidsPositions(gameState.time);
+            spawnSparks(kp.hoverBoy.x, kp.hoverBoy.y, 12, "#f59e0b", 60);
+            say("Chłopiec na desce", "Bez nerwów, Pantero! Ale na letni obóz w zimowym płaszczu to nawet ja bym nie wpadł!");
+          } else if (act === "oboz_kid_swimmer") {
+            ob.examinedKids = true;
+            p.facingLeft = (p.x > 640);
+            const kp = getObozKidsPositions(gameState.time);
+            spawnSparks(kp.swimmer.x, kp.swimmer.y + 18, 10, "#7dd3fc", 55);
+            say("Chłopiec w jeziorze", "Woda jest idealna! Tylko nie wskakuj w tym płaszczu, bo pójdziesz na dno jak kotwica!");
+          } else if (act === "oboz_kid_canoe") {
+            ob.examinedKids = true;
+            p.facingLeft = (p.x > 728);
+            const kp = getObozKidsPositions(gameState.time);
+            spawnSparks(kp.canoe.x, kp.canoe.y + 12, 10, "#facc15", 55);
+            say("Dziewczynka w kajaku", "Cześć, Różowa Pantero! Wiosłuję właśnie na drugą stronę — obóz znów tętni życiem!");
+          } else if (act === "oboz_kid_archer") {
+            ob.examinedKids = true;
+            p.facingLeft = false;
+            spawnSparks(1135, 262, 12, "#fde047", 55);
+            say("Chłopiec z łukiem", "Pamiętasz nasz turniej łuczniczy? Tym razem strzelam prawdziwymi strzałami — bez żadnego kurczaka!");
           } else if (act === "oboz_cabin") {
             ob.examinedCabin = true;
             p.facingLeft = true;
@@ -12785,383 +12858,242 @@
     }
 
     function renderObozAnimatedKids(t) {
+      const kp = getObozKidsPositions(t);
+      const st = t * CHAR_ANIM_SPEED;
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
 
-      // 1. Dwójka radosnych dzieci skaczących i robiących pajacyki na dalekiej plaży (tło)
-      const beachKids = [
-        { x: 545, y: 245, phase: 0.0, shirt: "#f8fafc", shorts: "#2563eb", hair: "#451a03", skin: "#f5c28b" },
-        { x: 642, y: 247, phase: 2.1, shirt: "#facc15", shorts: "#7c3aed", hair: "#1e1b4b", skin: "#d99b66" }
-      ];
-      for (const bk of beachKids) {
-        const hopPhase = Math.max(0, Math.sin(t * 2.8 + bk.phase));
-        const hopY = hopPhase * hopPhase * 15;
-        const armAng = -0.35 - hopPhase * 1.15;
-        // Cień na plaży
-        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+      // 0. Subtelne, powolne falowanie światła na czerwonej fladze na maszcie (lewy górny brzeg)
+      {
+        const wave = Math.sin(st * 2.2) * 3.5;
+        ctx.save();
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.10 + Math.sin(st * 2.2) * 0.05})`;
         ctx.beginPath();
-        ctx.ellipse(bk.x, bk.y + 2, 10 * (1 - hopPhase * 0.25), 3.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(422 + wave, 60 + Math.cos(st * 2.2) * 1.8, 36, 16, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 1. DZIEWCZYNKA W ŻÓŁTYM KAJAKU (środek-głębia jeziora — powolne pływanie z flipX i śladem fal)
+      {
+        const cn = kp.canoe;
+        ctx.save();
+        ctx.translate(cn.x, cn.y);
+
+        // Cienki ślad fal i kręgów za łódką
+        const wakeDir = cn.flip ? 1 : -1;
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.58)";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(wakeDir * 12, cn.h * 0.42, cn.w * 0.48 + Math.sin(st * 2.8) * 4, 6.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(wakeDir * 36, cn.h * 0.40);
+        ctx.quadraticCurveTo(wakeDir * 68, cn.h * 0.44 + Math.sin(st * 3.0) * 3, wakeDir * 94, cn.h * 0.41);
+        ctx.stroke();
+
+        ctx.rotate(cn.tilt);
+        if (cn.flip) ctx.scale(-1, 1);
+        if (ASSETS.oboz_kid_canoe) {
+          ctx.drawImage(ASSETS.oboz_kid_canoe, -cn.w / 2, -cn.h / 2, cn.w, cn.h);
+        }
+        ctx.restore();
+      }
+
+      // 2. CHŁOPIEC Z ŁUKIEM NA PRAWYM BRZEGU (spokojny cykl co 8.5 s + lot strzały w tarczę, ZERO SFX!)
+      {
+        const ar = kp.archer;
+        const cyc = ar.cycle; // 0 .. 8.5 s
+        const isDrawing = (cyc >= 6.3 && cyc < 7.0);
+        const isFlying  = (cyc >= 7.0 && cyc < 8.05);
+        const isHit     = (cyc >= 8.05 && cyc < 8.5);
+        const drawLean  = isDrawing ? -Math.sin(((cyc - 6.3) / 0.7) * Math.PI * 0.5) * 0.08 : 0;
+
+        // Cień na zielonym cyplu
+        ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+        ctx.beginPath();
+        ctx.ellipse(ar.x, ar.y + ar.h * 0.47, 17, 4.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.save();
-        ctx.translate(bk.x, bk.y - hopY);
-        // Nóżki w rozkroku przy skoku
-        const spread = 3 + hopPhase * 5;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(-2, -12); ctx.lineTo(-spread, 0);
-        ctx.moveTo(2, -12); ctx.lineTo(spread, 0);
-        ctx.stroke();
-        // Spodenki i koszulka
-        ctx.fillStyle = bk.shorts;
-        ctx.beginPath(); ctx.roundRect(-6, -15, 12, 7, 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = bk.shirt;
-        ctx.beginPath(); ctx.roundRect(-6, -26, 12, 12, 3); ctx.fill(); ctx.stroke();
-        // Machające rączki
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-6, -22); ctx.lineTo(-6 - Math.cos(armAng) * 11, -22 + Math.sin(armAng) * 11);
-        ctx.moveTo(6, -22); ctx.lineTo(6 + Math.cos(armAng) * 11, -22 + Math.sin(armAng) * 11);
-        ctx.stroke();
-        // Główka + włoski
-        ctx.fillStyle = bk.skin;
-        ctx.beginPath(); ctx.arc(0, -33, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = bk.hair;
-        ctx.beginPath(); ctx.arc(0, -35, 7, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.translate(ar.x, ar.y + ar.h * 0.46);
+        ctx.rotate(drawLean);
+        if (ASSETS.oboz_kid_archer) {
+          ctx.drawImage(ASSETS.oboz_kid_archer, -ar.w / 2, -ar.h, ar.w, ar.h);
+        }
         ctx.restore();
-      }
 
-      // 2. Dziewczynka wiosłująca w żółtym kajaku po środku jeziora
-      {
-        const cx = 718 + Math.sin(t * 0.42) * 86;
-        const cy = 306 + Math.sin(t * 1.4) * 3.5;
-        const dir = Math.cos(t * 0.42) >= 0 ? 1 : -1;
-        const paddleSwing = Math.sin(t * 3.4);
+        // Spokojny łuk lotu kreskówkowej strzały w stronę niebiesko-białej tarczy po prawej (1135, 262)
+        const targetX = 1135;
+        const targetY = 262;
+        if (isFlying) {
+          const fu = (cyc - 7.0) / 1.05;
+          const sx = ar.x + 14;
+          const sy = ar.y + 4;
+          const ax = sx + (targetX - sx) * fu;
+          const ay = sy + (targetY - sy) * fu - Math.sin(fu * Math.PI) * 42;
+          const nextFu = Math.min(1, fu + 0.04);
+          const nx = sx + (targetX - sx) * nextFu;
+          const ny = sy + (targetY - sy) * nextFu - Math.sin(nextFu * Math.PI) * 42;
+          const ang = Math.atan2(ny - ay, nx - ax);
 
-        ctx.save();
-        ctx.translate(cx, cy);
-        // Kręgi i ślad wody za kajakiem
-        ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(0, 11, 46 + Math.sin(t * 3.4) * 4, 8, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.scale(dir, 1);
-        ctx.rotate(Math.sin(t * 1.6) * 0.04);
-        // Postać dziewczynki w kajaku
-        ctx.fillStyle = "#92400e";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.roundRect(-10, -20, 18, 18, 5); ctx.fill(); ctx.stroke();
-        // Głowa i ciemne włosy z kiteczką
-        ctx.fillStyle = "#b45309";
-        ctx.beginPath(); ctx.arc(-1, -28, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(-4, -31, 10, Math.PI * 0.8, Math.PI * 2.1); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(-14, -27, 7, 5, -0.4, 0, Math.PI * 2); ctx.fill();
-        // Oko i uśmiech
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(4, -29, 2.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(4.8, -29, 1.1, 0, Math.PI * 2); ctx.fill();
-
-        // Żółty kajak
-        ctx.fillStyle = "#eab308";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-40, -7);
-        ctx.quadraticCurveTo(-24, -1, 0, -1);
-        ctx.quadraticCurveTo(24, -1, 40, -9);
-        ctx.quadraticCurveTo(26, 13, 0, 13);
-        ctx.quadraticCurveTo(-28, 13, -40, -7);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-
-        // Czerwone wiosło zanurzające się w wodzie
-        ctx.save();
-        ctx.translate(6, -12);
-        ctx.rotate(-0.35 + paddleSwing * 0.45);
-        ctx.strokeStyle = "#7f1d1d";
-        ctx.lineWidth = 3.5;
-        ctx.beginPath(); ctx.moveTo(-10, -12); ctx.lineTo(22, 24); ctx.stroke();
-        ctx.fillStyle = "#dc2626";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(24, 26, 5, 9, -0.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
-        ctx.restore();
-      }
-
-      // 3. Chłopiec pływający i pluskający się w środku jeziora
-      {
-        const sx = 626 + Math.sin(t * 0.55) * 28;
-        const sy = 382 + Math.sin(t * 2.4) * 5;
-        const splash = Math.sin(t * 4.4);
-        ctx.save();
-        ctx.translate(sx, sy);
-
-        // Rozchodzące się kręgi wodne wokół pływaka
-        for (let k = 0; k < 2; k++) {
-          const rp = ((t * 0.75 + k * 0.5) % 1);
-          ctx.strokeStyle = `rgba(255, 255, 255, ${0.65 * (1 - rp)})`;
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(ang);
+          // Trzonek strzały
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 4.2;
+          ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(12, 0); ctx.stroke();
+          ctx.strokeStyle = "#fde68a";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(11, 0); ctx.stroke();
+          // Grot strzały
+          ctx.fillStyle = "#e2e8f0";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(7, -4); ctx.lineTo(7, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+          // Czerwone lotki z tyłu
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-19, -4.5); ctx.lineTo(-10, -1); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-19, 4.5); ctx.lineTo(-10, 1); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        } else if (isHit) {
+          // Delikatne drgnięcie trafionej strzały i iskierka przy tarczy (ZERO SFX!)
+          const hu = (cyc - 8.05) / 0.45;
+          const vib = Math.sin(hu * Math.PI * 5) * (1 - hu) * 0.16;
+          ctx.save();
+          ctx.translate(targetX, targetY);
+          ctx.rotate(vib);
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 3.8;
+          ctx.beginPath(); ctx.moveTo(-16, 4); ctx.lineTo(0, 0); ctx.stroke();
+          ctx.strokeStyle = "#fde68a";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(-15, 3.8); ctx.lineTo(-1, 0.2); ctx.stroke();
+          ctx.strokeStyle = `rgba(254, 240, 138, ${1 - hu})`;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.ellipse(0, 14, 24 + rp * 26, 6 + rp * 7, 0, 0, Math.PI * 2);
+          ctx.arc(0, 0, 8 + hu * 16, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 3. CHŁOPIEC PŁYWAJĄCY W JEZIORZE (środek wody — kołysanie 3-4 px, kręgi na wodzie, delikatny plusk co 8.6 s)
+      {
+        const sw = kp.swimmer;
+        ctx.save();
+        ctx.translate(sw.x, sw.y);
+
+        // Powoli rozchodzące się jasnoniebieskie kręgi na wodzie wokół linii zanurzenia
+        for (let k = 0; k < 2; k++) {
+          const rp = ((st * 0.65 + k * 0.5) % 1);
+          ctx.strokeStyle = `rgba(224, 242, 254, ${0.70 * (1 - rp)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(0, sw.h * 0.44, 26 + rp * 32, 6 + rp * 8, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        // Pluskające rączki
-        ctx.fillStyle = "#fde6d8";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.ellipse(-22, 2 + splash * 5, 8, 5, -0.35, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(22, 2 - splash * 5, 8, 5, 0.35, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-        // Tułów wystający z wody + czerwone kąpielówki przy samej tafli
-        ctx.beginPath();
-        ctx.arc(0, 12, 17, Math.PI, Math.PI * 2);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // Główka z czarną grzywką i uśmiechem
-        ctx.beginPath();
-        ctx.arc(0, -14, 17, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.arc(0, -18, 16, Math.PI * 1.12, Math.PI * 1.88);
-        ctx.fill();
-        // Kosmyki włosków
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(-4, -30); ctx.lineTo(-9, -37);
-        ctx.moveTo(2, -31); ctx.lineTo(5, -38);
-        ctx.stroke();
-        // Wesołe przymrużone oczka i uśmiech
-        ctx.beginPath();
-        ctx.arc(-6, -15, 2.5, Math.PI, Math.PI * 2);
-        ctx.arc(6, -15, 2.5, Math.PI, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, -10, 5, 0.2, Math.PI - 0.2);
-        ctx.stroke();
+
+        // Raz na ~8.6 s bardzo powolny, wesoły mały plusk kropelek wody po bokach
+        if (sw.splash > 0.05) {
+          for (const side of [-1, 1]) {
+            for (let d = 0; d < 2; d++) {
+              const dx = side * (26 + d * 10 + sw.splash * 12);
+              const dy = sw.h * 0.30 - Math.sin(sw.splash * Math.PI) * (14 + d * 6);
+              ctx.fillStyle = "rgba(224, 242, 254, 0.88)";
+              ctx.strokeStyle = "#0369a1";
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.arc(dx, dy, 3.2 - d * 0.8, 0, Math.PI * 2);
+              ctx.fill(); ctx.stroke();
+            }
+          }
+        }
+
+        if (ASSETS.oboz_kid_swimmer) {
+          const rot = Math.sin(st * 1.4) * 0.03 + sw.splash * Math.sin(t * 5.2) * 0.05;
+          ctx.rotate(rot);
+          ctx.drawImage(ASSETS.oboz_kid_swimmer, -sw.w / 2, -sw.h / 2, sw.w, sw.h);
+        }
         ctx.restore();
       }
 
-      // 4. Mały łucznik w czerwonej tunice przy zielonym mostku (podskakuje z radości i celuje łukiem!)
+      // 4. DZIEWCZYNKA NA LATAJĄCEJ DESCE (góra-lewo nad jeziorem — spokojny lot slow motion + płomień z lewej dyszy)
       {
-        const ax = 934;
-        const ay = 342;
-        const jumpCycle = (t * 0.9) % 3.2;
-        const jumpH = jumpCycle < 0.7 ? Math.sin((jumpCycle / 0.7) * Math.PI) * 18 : 0;
-        // Cień na trawie
-        ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+        const hg = kp.hoverGirl;
+        ctx.save();
+        ctx.translate(hg.x, hg.y);
+        ctx.rotate(hg.tilt);
+
+        // Spokojnie pulsujący pomarańczowo-żółty płomień odrzutowy i obłoczek po LEWEJ stronie deski
+        const nozX = -hg.w * 0.47;
+        const nozY = hg.h * 0.38;
+        const fl = 24 + Math.sin(t * 9.5) * 6;
+        // Subtelny obłoczek pary
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.32 + Math.sin(t * 5) * 0.10})`;
         ctx.beginPath();
-        ctx.ellipse(ax, ay + 2, 13 * (1 - jumpH / 65), 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(nozX - fl - 10, nozY + Math.sin(t * 4) * 2, 13, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.save();
-        ctx.translate(ax, ay - jumpH);
-        // Nogi
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(-4, -14); ctx.lineTo(-5, 0);
-        ctx.moveTo(4, -14); ctx.lineTo(5, 0);
-        ctx.stroke();
-        // Czerwona tunika
-        ctx.fillStyle = "#dc2626";
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(-8, -36); ctx.lineTo(8, -36); ctx.lineTo(12, -13); ctx.lineTo(-12, -13); ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // Głowa i czarne rozczochrane włosy
-        ctx.fillStyle = "#e0a96d";
-        ctx.beginPath(); ctx.arc(0, -47, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(0, -50, 11.5, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(-4, -47, 1.5, 0, Math.PI * 2); ctx.arc(4, -47, 1.5, 0, Math.PI * 2); ctx.fill();
-        // Łuk unoszony przy celowaniu
-        const aimAngle = -0.15 + Math.sin(t * 1.9) * 0.22;
-        ctx.save();
-        ctx.translate(10, -28);
-        ctx.rotate(aimAngle);
-        ctx.strokeStyle = "#78350f";
-        ctx.lineWidth = 2.8;
-        ctx.beginPath(); ctx.arc(0, 0, 14, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke();
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(2, -13); ctx.lineTo(-4, 0); ctx.lineTo(2, 13); ctx.stroke();
-        ctx.restore();
-        ctx.restore();
-      }
-
-      // 5. Dziewczynka w różowej sukience na latającej desce (hoverboardzie) po lewej!
-      {
-        const hx = 472 + Math.sin(t * 0.72) * 72;
-        const hy = 205 + Math.sin(t * 1.65) * 14;
-        const tilt = Math.cos(t * 0.72) * 0.08;
-        const joyHop = Math.max(0, Math.sin(t * 2.2 - 0.5));
-        const boardHop = joyHop > 0.72 ? Math.sin(((joyHop - 0.72) / 0.28) * Math.PI) * 10 : 0;
-
-        ctx.save();
-        ctx.translate(hx, hy);
-        ctx.rotate(tilt);
-
-        // Odrzutowy płomień hoverboardu
-        const flameLen = 22 + Math.sin(t * 22) * 7;
+        // Zewnętrzny płomień pomarańczowy
         ctx.fillStyle = "#f97316";
         ctx.beginPath();
-        ctx.moveTo(-48, 4); ctx.lineTo(-48 - flameLen, 9); ctx.lineTo(-48, 15); ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath();
-        ctx.moveTo(-48, 6); ctx.lineTo(-48 - flameLen * 0.65, 9.5); ctx.lineTo(-48, 13); ctx.closePath();
-        ctx.fill();
-
-        // Latająca deska (niebiesko-szara)
-        ctx.fillStyle = "#93c5fd";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.roundRect(-48, 0, 98, 17, 8);
-        ctx.fill(); ctx.stroke();
-
-        // Dziewczynka (z radosnym podskokiem na desce)
-        ctx.save();
-        ctx.translate(0, -boardHop);
-        // Nóżki
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(-8, -22); ctx.lineTo(-10, 0);
-        ctx.moveTo(8, -22); ctx.lineTo(10, 0);
-        ctx.stroke();
-        // Różowa sukienka falująca na wietrze
-        ctx.fillStyle = "#f472b6";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-9, -56);
-        ctx.lineTo(10, -56);
-        ctx.quadraticCurveTo(18, -36, 16, -20);
-        ctx.lineTo(-24 - Math.sin(t * 4.5) * 4, -22);
-        ctx.quadraticCurveTo(-18, -38, -9, -56);
+        ctx.moveTo(nozX + 2, nozY - 6);
+        ctx.quadraticCurveTo(nozX - fl * 0.6, nozY - 4, nozX - fl, nozY);
+        ctx.quadraticCurveTo(nozX - fl * 0.6, nozY + 4, nozX + 2, nozY + 6);
         ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // Balansujące ramiona
-        const armWave = Math.sin(t * 3.1) * 8;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(-8, -50); ctx.lineTo(-34, -44 + armWave);
-        ctx.moveTo(9, -50); ctx.lineTo(34, -36 - armWave);
-        ctx.stroke();
-        // Długie czarne falujące włosy + główka + żółty kwiatek
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.ellipse(-8, -74, 28, 18, -0.22, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#eab308";
-        ctx.beginPath(); ctx.arc(4, -72, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        // Żółty kwiatek we włosach
+        // Jasnożółte jądro płomienia
         ctx.fillStyle = "#fef08a";
-        ctx.beginPath(); ctx.arc(17, -81, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        // Oczka i wielki uśmiech
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(2, -74, 3.2, 0, Math.PI * 2); ctx.arc(11, -74, 3.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(3, -74, 1.5, 0, Math.PI * 2); ctx.arc(12, -74, 1.5, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.arc(7, -67, 5, 0.15, Math.PI - 0.15); ctx.stroke();
-        ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(nozX + 1, nozY - 3.5);
+        ctx.lineTo(nozX - fl * 0.65, nozY);
+        ctx.lineTo(nozX + 1, nozY + 3.5);
+        ctx.closePath();
+        ctx.fill();
+
+        if (ASSETS.oboz_kid_hover_girl) {
+          ctx.drawImage(ASSETS.oboz_kid_hover_girl, -hg.w / 2, -hg.h / 2, hg.w, hg.h);
+        }
         ctx.restore();
       }
 
-      // 6. Chłopiec z wielkim rudym afro w zielonych spodenkach na latającej desce po prawej!
+      // 5. CHŁOPIEC Z RUDĄ CZUPRYNĄ NA LATAJĄCEJ DESCE (góra-prawo — przeciwfaza + płomień z prawej dyszy)
       {
-        const bx = 980 + Math.cos(t * 0.64) * 58;
-        const by = 198 + Math.sin(t * 1.48 + 1.2) * 16;
-        const tilt = -Math.sin(t * 0.64) * 0.08;
-        const hopC = Math.max(0, Math.sin(t * 2.5 + 1.1));
-        const kidHop = hopC > 0.68 ? Math.sin(((hopC - 0.68) / 0.32) * Math.PI) * 12 : 0;
-
+        const hb = kp.hoverBoy;
         ctx.save();
-        ctx.translate(bx, by);
-        ctx.rotate(tilt);
+        ctx.translate(hb.x, hb.y);
+        ctx.rotate(hb.tilt);
 
-        // Odrzutowy płomień z prawej strony deski
-        const flameLen = 24 + Math.cos(t * 20) * 7;
+        // Spokojnie pulsujący płomień silnika po PRAWEJ stronie deski
+        const nozX = hb.w * 0.42;
+        const nozY = hb.h * 0.44;
+        const fl = 26 + Math.cos(t * 9.0) * 6;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.32 + Math.cos(t * 4.8) * 0.10})`;
+        ctx.beginPath();
+        ctx.ellipse(nozX + fl + 10, nozY + Math.cos(t * 3.8) * 2, 13, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = "#f97316";
         ctx.beginPath();
-        ctx.moveTo(48, 3); ctx.lineTo(48 + flameLen, 9); ctx.lineTo(48, 15); ctx.closePath();
+        ctx.moveTo(nozX - 2, nozY - 6);
+        ctx.quadraticCurveTo(nozX + fl * 0.6, nozY - 4, nozX + fl, nozY);
+        ctx.quadraticCurveTo(nozX + fl * 0.6, nozY + 4, nozX - 2, nozY + 6);
+        ctx.closePath();
         ctx.fill();
         ctx.fillStyle = "#fef08a";
         ctx.beginPath();
-        ctx.moveTo(48, 6); ctx.lineTo(48 + flameLen * 0.65, 9); ctx.lineTo(48, 12.5); ctx.closePath();
+        ctx.moveTo(nozX - 1, nozY - 3.5);
+        ctx.lineTo(nozX + fl * 0.65, nozY);
+        ctx.lineTo(nozX - 1, nozY + 3.5);
+        ctx.closePath();
         ctx.fill();
 
-        // Latająca deska
-        ctx.fillStyle = "#93c5fd";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.roundRect(-48, 0, 98, 17, 8);
-        ctx.fill(); ctx.stroke();
-
-        // Chłopiec podskakujący z radości na desce
-        ctx.save();
-        ctx.translate(0, -kidHop);
-        // Nóżki
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.4;
-        ctx.beginPath();
-        ctx.moveTo(-10, -20); ctx.lineTo(-10, 0);
-        ctx.moveTo(10, -20); ctx.lineTo(10, 0);
-        ctx.stroke();
-        // Zielone spodenki
-        ctx.fillStyle = "#16a34a";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.roundRect(-18, -34, 36, 17, 4); ctx.fill(); ctx.stroke();
-        // Szara koszulka
-        ctx.fillStyle = "#cbd5e1";
-        ctx.beginPath(); ctx.roundRect(-15, -56, 30, 24, 5); ctx.fill(); ctx.stroke();
-        // Machające rączki balansujące
-        const wArm = Math.cos(t * 3.0) * 10;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.4;
-        ctx.beginPath();
-        ctx.moveTo(-15, -48); ctx.lineTo(-42, -34 + wArm);
-        ctx.moveTo(15, -48); ctx.lineTo(42, -58 - wArm);
-        ctx.stroke();
-        // Wielkie puszyste rude afro (jednolity rysunkowy kontur bez wewnętrznych kresek!)
-        ctx.fillStyle = "#f59e0b";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-22, -78);
-        ctx.bezierCurveTo(-44, -84, -44, -110, -24, -114);
-        ctx.bezierCurveTo(-18, -134, 18, -134, 24, -114);
-        ctx.bezierCurveTo(44, -110, 44, -84, 22, -78);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // Twarz
-        ctx.fillStyle = "#b47b4e";
-        ctx.beginPath(); ctx.roundRect(-17, -94, 34, 36, 13); ctx.fill(); ctx.stroke();
-        // Oczka i uśmiech
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.ellipse(-7, -77, 4.5, 3.2, 0, 0, Math.PI * 2); ctx.ellipse(7, -77, 4.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath(); ctx.arc(-7, -77, 1.8, 0, Math.PI * 2); ctx.arc(7, -77, 1.8, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(-6, -66); ctx.quadraticCurveTo(0, -61, 6, -66); ctx.stroke();
-        ctx.restore();
+        if (ASSETS.oboz_kid_hover_boy) {
+          ctx.drawImage(ASSETS.oboz_kid_hover_boy, -hb.w / 2, -hb.h / 2, hb.w, hb.h);
+        }
         ctx.restore();
       }
 
@@ -18367,6 +18299,37 @@
         p.targetFeetY = pt.y;
       } else if (sc === "oboz") {
         const ob = gameState.oboz;
+        const kp = getObozKidsPositions(gameState.time);
+        if (inBox(x, y, kp.hoverGirl.x - kp.hoverGirl.w / 2, kp.hoverGirl.y - kp.hoverGirl.h / 2, kp.hoverGirl.w, kp.hoverGirl.h)) {
+          const pt = clampObozWalkPoint(475, 520);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_kid_hover_girl";
+          return;
+        }
+        if (inBox(x, y, kp.hoverBoy.x - kp.hoverBoy.w / 2, kp.hoverBoy.y - kp.hoverBoy.h / 2, kp.hoverBoy.w, kp.hoverBoy.h)) {
+          const pt = clampObozWalkPoint(820, 525);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_kid_hover_boy";
+          return;
+        }
+        if (inBox(x, y, kp.swimmer.x - kp.swimmer.w / 2, kp.swimmer.y - kp.swimmer.h / 2, kp.swimmer.w, kp.swimmer.h)) {
+          const pt = clampObozWalkPoint(635, 520);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_kid_swimmer";
+          return;
+        }
+        if (inBox(x, y, kp.canoe.x - kp.canoe.w / 2, kp.canoe.y - kp.canoe.h / 2, kp.canoe.w, kp.canoe.h)) {
+          const pt = clampObozWalkPoint(710, 520);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_kid_canoe";
+          return;
+        }
+        if (inBox(x, y, kp.archer.x - kp.archer.w / 2 - 8, kp.archer.y - kp.archer.h / 2 - 4, kp.archer.w + 16, kp.archer.h + 8)) {
+          const pt = clampObozWalkPoint(850, 525);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_kid_archer";
+          return;
+        }
         if (inBox(x, y, 1135, 382, 130, 135)) {
           const pt = clampObozWalkPoint(875, 555);
           p.targetX = pt.x; p.targetFeetY = pt.y;
@@ -18385,13 +18348,7 @@
           ob.pendingAction = "oboz_cabin";
           return;
         }
-        if (inBox(x, y, 325, 155, 625, 285)) {
-          const pt = clampObozWalkPoint(Math.max(380, Math.min(780, x)), 520);
-          p.targetX = pt.x; p.targetFeetY = pt.y;
-          ob.pendingAction = "oboz_kids";
-          return;
-        }
-        if (inBox(x, y, 875, 318, 255, 170)) {
+        if (inBox(x, y, 875, 350, 255, 145)) {
           const pt = clampObozWalkPoint(850, 525);
           p.targetX = pt.x; p.targetFeetY = pt.y;
           ob.pendingAction = "oboz_bridge";
