@@ -207,6 +207,7 @@
         <button id="btn-bajkal" onclick="goToScene('bajkal')" class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">5. Dworzec</button>
         <button id="btn-brzeg"  onclick="goToScene('brzeg')"  class="nav-btn nav-btn-idle   border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">6. Bajkał</button>
         <button id="btn-samolot" onclick="goToScene('samolot')" class="nav-btn nav-btn-idle border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">✈️ Samolot</button>
+        <button id="btn-oboz" onclick="goToScene('oboz', { parachute: true })" class="nav-btn nav-btn-idle border rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold">🏕️ Obóz</button>
         <button id="btn-look"   onclick="toggleLookMode()"    title="Tryb Obejrzyj (jak prawy klik w Hokus-Pokus)" class="nav-btn nav-btn-idle border rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold">👁️ Obejrzyj</button>
         <button id="btn-hints"  onclick="toggleHotspots()"    title="Pokaż / ukryj punkty interakcji" class="nav-btn nav-btn-idle border rounded-full w-9 h-9 flex items-center justify-center text-sm font-semibold">🔍</button>
       </div>
@@ -251,7 +252,7 @@
         </button>
       </div>
 
-      <!-- Przyciski powtórki scenek w Osadzie / Kraterze / Bajkale -->
+      <!-- Przyciski powtórki scenek w Osadzie / Kraterze / Bajkale / Obozie -->
       <button id="replayOsadaBtn" onclick="replayOsadaSequence()" class="hidden absolute top-2 right-2 z-20 bg-slate-900/85 hover:bg-pink-600 text-white border border-slate-600/80 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
         ↺ Powtórz scenkę
       </button>
@@ -263,6 +264,9 @@
       </button>
       <button id="replayBrzegFishBtn" onclick="replayBaikalGoldfishSequence()" class="hidden absolute top-2 right-2 z-20 bg-amber-600/90 hover:bg-pink-600 text-white border border-amber-300/70 rounded-xl px-3 py-1.5 text-xs font-bold shadow-lg transition">
         ↺ Powtórz scenkę (🐠 → ✈️)
+      </button>
+      <button id="replayObozBtn" onclick="startObozParachuteLanding()" class="hidden absolute top-2 right-2 z-20 bg-emerald-700/90 hover:bg-pink-600 text-white border border-emerald-300/70 rounded-xl px-3 py-1.5 text-xs font-bold shadow-lg transition">
+        ↺ Powtórz lądowanie
       </button>
 
       <!-- Ekran ładowania zasobów z GitHuba -->
@@ -417,7 +421,7 @@
     const CALLER_NAME = "Pan Włówka";
 
     function getAssetUrls(filename) {
-      const bust = "v=20261225g";
+      const bust = "v=20261226b";
       return [
         `./${filename}?${bust}`,
         `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -426,7 +430,7 @@
     }
 
     function getVideoUrls(filename) {
-      const bust = "v=20261225g";
+      const bust = "v=20261226b";
       return [
         `./${filename}?${bust}`,
         `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filename}?${bust}`,
@@ -442,6 +446,7 @@
       train_film1:    { file: "train_filmstrip_1.jpg", isSprite: false, label: "Film pociągu: klatki 1-16" },
       train_film2:    { file: "train_filmstrip_2.jpg", isSprite: false, label: "Film pociągu: klatki 17-32" },
       bg_samolot:     { file: "bg_samolot.jpg", isSprite: false, optional: true, label: "Tło: Wnętrze samolotu" },
+      bg_oboz:        { file: "bg_oboz.jpg", isSprite: false, optional: true, label: "Tło: Obóz Chilly Wa-Wa" },
       pan_wlowka:     { file: "pan_wlowka.png", isSprite: false, optional: true, label: "Pan Włówka (rozmowa telefoniczna)" },
       pantera:        {
         file: "1797751073061.png", cols: 4, rows: 4, isSprite: true,
@@ -2118,6 +2123,77 @@
             null, null, null, null, null, null, 76, null,
             null, null, [74, 2.2], null, null, null, null, null
           ]
+        },
+
+        // 9. OBÓZ CHILLY WA-WA — Słoneczny Camp Lounge / Acoustic-Jazz (Cz. 1, 100 BPM, swing 0.58, Fmaj7 / Dm9, 64 kroki)
+        oboz: {
+          bpm: 100, swing: 0.58, stepsPerBar: 8, length: 64,
+          bassInst: "uprightBass", chordInst: "rhodes", leadInst: "clarinet", accentInst: "vibraphone",
+          bassVol: 0.25, chordVol: 0.14, leadVol: 0.16, accentVol: 0.12, drumVol: 0.12,
+          drums: [
+            // Słoneczny, lekki letni swing na szczotkach
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "B", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "B", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "B", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "r", "KR", "r", "SR", "r",
+            "KR", "r", "SR", "B", "K",  null,"SR", null
+          ],
+          bass: [
+            // A: Fmaj7 -> Dm9 -> Gm9 -> C13
+            41, null, 45, null, 38, null, 45, null,
+            43, null, 46, null, 48, null, 43, null,
+            // A': Am7 -> D7b9 -> Gm9 -> C7b9
+            45, null, 48, null, 38, null, 42, null,
+            43, null, 46, null, 48, null, 41, null,
+            // B: Bbmaj7 -> Bm7b5 -> Am7 -> D7b9
+            46, null, 41, null, 47, null, 44, null,
+            45, null, 40, null, 38, null, 42, null,
+            // Turnaround: Gm9 -> C13 -> Fmaj7 -> C7b9
+            43, null, 46, null, 48, null, 43, null,
+            41, null, 45, null, 43, null, 48, null
+          ],
+          chords: [
+            // A: ciepłe, słoneczne akordy maj7 / m9
+            [53, 57, 60, 64], null, null, null, [53, 57, 60, 62], null, null, null,
+            [53, 57, 58, 62], null, null, null, [52, 57, 58, 62], null, null, null,
+            // A'
+            [55, 57, 60, 64], null, null, null, [54, 57, 60, 63], null, null, null,
+            [53, 57, 58, 62], null, null, null, [52, 55, 58, 61], null, null, null,
+            // B
+            [53, 57, 58, 62], null, null, null, [53, 57, 59, 62], null, null, null,
+            [55, 57, 60, 64], null, null, null, [54, 57, 60, 63], null, null, null,
+            // Turnaround
+            [53, 57, 58, 62], null, null, null, [52, 57, 58, 62], null, null, null,
+            [53, 57, 60, 64], null, null, null, [52, 55, 58, 61], null, null, null
+          ],
+          melody: [
+            // A: pogodna, nostalgiczna melodia klarnetu z przerwami na oddech
+            null, 69, [72, 2.2], null, 74, 72, [69, 2.2], null,
+            [67, 2.2], null, 69, 70, [74, 2.4], null, null, null,
+            // A': figlarna odpowiedź
+            null, 72, [76, 2.2], null, 74, 72, [69, 2.2], null,
+            70, 69, 67, 65, [67, 2.6], null, null, null,
+            // B: ciepłe obozowe wspomnienia
+            null, 70, [74, 2.4], null, 76, 74, [71, 2.2], null,
+            [72, 2.4], null, 74, 72, [69, 2.6], null, null, null,
+            // Turnaround: słoneczny powrót
+            null, 70, 74, 72, [69, 2.2], null, 67, 64,
+            [65, 3.2], null, null, null, null, null, null, null
+          ],
+          accents: [
+            // Słoneczne dzwoneczki wibrafonu
+            null, null, null, null, null, null, null, 77,
+            null, null, null, null, null, null, 76, null,
+            null, null, null, null, null, null, null, 81,
+            null, null, null, null, null, null, 79, null,
+            null, null, null, null, null, null, null, 82,
+            null, null, null, null, null, null, 78, null,
+            null, null, null, null, null, null, null, 76,
+            null, null, [77, 2.2], null, null, null, null, null
+          ]
         }
       },
 
@@ -3030,6 +3106,12 @@
         scene: "samolot",
         title: "✈️ Podniebny Samolot Pana Włówki",
         body: "Kultowa kabina samolotu w barwach brytyjskiej flagi, z czerwonym dywanem, miękkimi kanapami, różowym spadochronem i żółtym telewizorem retro. Pantera wskoczyła na pokład po ekspresowej drabinie linowej zrzuconej prosto nad zamarznięty Bajkał, by wyjaśnić tajemnicę z Panem Włówką."
+      },
+      {
+        id: "oboz",
+        scene: "oboz",
+        title: "🏕️ Obóz Chilly Wa-Wa",
+        body: "Słoneczny, kultowy obóz międzynarodowej przyjaźni z pierwszej przygody Różowej Pantery („Na kłopoty Pantera”)! Dzieci szybują tu na latających deskach, pływają kajakiem po jeziorze i bawią się w cieniu kolorowych domków na drzewach — a Pantera wylądowała tu prosto z nieba w zimowym płaszczu!"
       }
     ];
 
@@ -3041,7 +3123,8 @@
       osada:   { subtitle: "Akt IIIb — Syberyjska Osada i Spotkanie z Mamutem",    btnId: "btn-osada"   },
       bajkal:  { subtitle: "Akt IV — Dworzec z Wieżą nad Zamarzniętym Bajkałem",   btnId: "btn-bajkal"  },
       brzeg:   { subtitle: "Akt V — Zimowy Brzeg Jeziora Bajkał",                  btnId: "btn-brzeg"   },
-      samolot: { subtitle: "Akt VI — Wnętrze Samolotu (Lot do Pana Włówki)",       btnId: "btn-samolot" }
+      samolot: { subtitle: "Akt VI — Wnętrze Samolotu (Lot do Pana Włówki)",       btnId: "btn-samolot" },
+      oboz:    { subtitle: "Obóz Chilly Wa-Wa — Niespodziewany Powrót",            btnId: "btn-oboz"    }
     };
 
     // =========================================================================
@@ -3433,6 +3516,37 @@
         pendingAction: null
       },
 
+      oboz: {
+        pendingAction: null,
+        hasLandedOnce: false,
+        examinedCabin: false,
+        examinedTrapdoor: false,
+        examinedKids: false,
+        examinedSundial: false,
+        examinedBridge: false,
+        landing: {
+          active: false,
+          phase: "done", // "descent" | "deflate" | "shock" | "dialog" | "recover" | "done"
+          timer: 0,
+          startX: 640,
+          startY: -110,
+          landX: 575,
+          landY: 615,
+          curX: 575,
+          curY: 615,
+          curScale: 0.94,
+          swayAngle: 0,
+          canopyAlpha: 0,
+          canopyDropT: 0,
+          crouchT: 0,
+          grabT: 0,
+          shockJumpT: 0,
+          shockTriggered: false,
+          dustBurstDone: false,
+          leaves: []
+        }
+      },
+
       bajkal: {
         arrivedByTrain: false,
         talkedToCaretaker: false,
@@ -3793,7 +3907,7 @@
       });
 
       const prevScene = gameState.scene;
-      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot"];
+      const scenes = ["salon", "irkuck", "jakuck", "krater", "osada", "bajkal", "brzeg", "samolot", "oboz"];
       let sceneErrors = [];
       let hotspotCounts = [];
       for (const sc of scenes) {
@@ -4082,6 +4196,7 @@
       if (gameState.scene === "salon" && (gameState.salon.packSeqActive || gameState.salon.newsSeqActive || gameState.salon.exitFadeActive)) return true;
       if (gameState.scene === "krater" && (gameState.krater.digStage !== "idle" || gameState.krater.babciaDialogActive)) return true;
       if (gameState.scene === "brzeg" && (gameState.brzeg.introStage !== "done" || gameState.brzeg.pickupAnim.active || (gameState.brzeg.fishing && gameState.brzeg.fishing.active) || gameState.brzeg.bottleNoteOpen)) return true;
+      if (gameState.scene === "oboz" && gameState.oboz && gameState.oboz.landing && gameState.oboz.landing.active) return true;
       if (gameState.scene === "osada") {
         const st = gameState.osada.stage;
         if (st === "inspect_mound" || st === "video_pull" || st === "pull_1" || st === "pull_2" || st === "pull_3" || st === "pocketing") {
@@ -4317,6 +4432,9 @@
       if (scene === "samolot") {
         return Math.max(0.66, Math.min(1.06, 0.68 + ((feetY - 485) / 205) * 0.36));
       }
+      if (scene === "oboz") {
+        return Math.max(0.76, Math.min(1.04, 0.78 + ((feetY - 505) / 175) * 0.24));
+      }
       if (scene === "salon") {
         return Math.max(0.93, Math.min(1.00, 0.93 + ((feetY - 550) / 145) * 0.07));
       }
@@ -4335,6 +4453,15 @@
         minX = 365 + t * 45;
         maxX = 865 - t * 80;
       }
+      return { x: Math.max(minX, Math.min(maxX, x)), y: cy };
+    }
+
+    function clampObozWalkPoint(x, y) {
+      // Wyłącznie kamienny bruk i trawiasty brzeg na dole (NIGDY woda jeziora, klapa ani kamień zegara!)
+      const cy = Math.max(505, Math.min(682, y));
+      const u = (cy - 505) / (682 - 505);
+      const minX = 330 - u * 80; // 330 u góry -> 250 na dole (omija schodki i drewnianą klapę)
+      const maxX = cy < 565 ? (855 + ((cy - 505) / 60) * 35) : (890 - ((cy - 565) / 117) * 55); // omija fioletowy zegar słoneczny
       return { x: Math.max(minX, Math.min(maxX, x)), y: cy };
     }
 
@@ -4448,6 +4575,13 @@
         list.push({ id: "samolot_window_r",  x: 1034, y: 266, w: 244, h: 100, label: "Okna kabiny",                        type: "look", look: "Za fioletowymi ramkami okien suną jasne chmury — lecimy wysoko ponad Syberią!" });
         list.push({ id: "samolot_seats_l",   x: 0,    y: 344, w: 230, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
         list.push({ id: "samolot_seats_r",   x: 840,  y: 374, w: 438, h: 155, label: "Czerwona kanapa",                    type: "use",  look: "Miękkie, szkarłatne kanapy w iście królewskim stylu — cały pokład należy do nas!" });
+      } else if (sc === "oboz") {
+        list.push({ id: "oboz_cabin",    x: 0,    y: 78,  w: 295, h: 350, label: "Domek Camp Chilly Wa-Wa",                   type: "look", look: "Kultowy domek obozowy z żółtym szyldem CAMP CHILLY WA-WA! Ileż wspomnień z mojej pierwszej wielkiej wyprawy!" });
+        list.push({ id: "oboz_trapdoor", x: 10,   y: 445, w: 285, h: 200, label: "Klapa z kłódką szyfrową",                   type: "use",  look: "Drewniana klapa piwniczki zamknięta na kłódkę szyfrową — klasyczna zagadka z Obozu Chilly Wa-Wa!" });
+        list.push({ id: "oboz_kids",     x: 325,  y: 155, w: 625, h: 285, label: "Dzieci na jeziorze i latających deskach",   type: "talk", look: "Moi dawni obozowi przyjaciele! Szybują na latających deskach, pływają w jeziorze i skaczą po plaży dokładnie tak jak kiedyś!" });
+        list.push({ id: "oboz_bridge",   x: 875,  y: 318, w: 255, h: 170, label: "Zielony mostek",                            type: "use",  look: "Malowniczy zielony mostek prowadzący do strzelnicy i domku po prawej stronie jeziora!" });
+        list.push({ id: "oboz_sundial",  x: 875,  y: 530, w: 325, h: 175, label: "Fioletowy zegar słoneczny",                 type: "use",  look: "Tajemniczy fioletowy kamień ze słońcem, księżycem i żółtą płetwą — prawdziwy obozowy zegar słoneczny!" });
+        list.push({ id: "oboz_exit",     x: 1135, y: 382, w: 130, h: 135, label: "Wróć do ✈️ Samolotu",                       type: "exit", look: "Szybki powrót czarną dziurą prosto na pokład samolotu Pana Włówki!" });
       }
       return list;
     }
@@ -5196,6 +5330,16 @@
           btnBrzegFish.classList.remove("hidden");
         } else {
           btnBrzegFish.classList.add("hidden");
+        }
+      }
+
+      const btnOboz = document.getElementById("replayObozBtn");
+      if (btnOboz) {
+        const landingRunning = !!(gameState.oboz && gameState.oboz.landing && gameState.oboz.landing.active);
+        if (!inBaikalCut && gameState.scene === "oboz" && !landingRunning && !window.__DEV_BOX__.pickerActive) {
+          btnOboz.classList.remove("hidden");
+        } else {
+          btnOboz.classList.add("hidden");
         }
       }
     }
@@ -6613,11 +6757,91 @@
         p.feetY = 635; p.targetFeetY = 635;
         p.facingLeft = false;
         say("Różowa Pantera", `Uff, zdążyłem złapać drabinę! Ależ stylowa kabina z brytyjską flagą... Gdzie właściwie jest ${CALLER_NAME}?`);
+      } else if (sceneKey === "oboz") {
+        closeBottleNoteModal();
+        ensurePostKraterInventory();
+        const ob = gameState.oboz;
+        ob.pendingAction = null;
+        if (opts && opts.parachute) {
+          startObozParachuteLanding();
+        } else {
+          const ld = ob.landing;
+          ld.active = false;
+          ld.phase = "done";
+          ld.timer = 0;
+          ld.curX = ld.landX;
+          ld.curY = ld.landY;
+          ld.curScale = getDepthFactor("oboz", ld.landY);
+          ld.swayAngle = 0;
+          ld.canopyAlpha = 0;
+          ld.crouchT = 0;
+          ld.grabT = 0;
+          ld.shockJumpT = 0;
+          ld.leaves = [];
+          p.x = ld.landX; p.targetX = ld.landX;
+          p.feetY = ld.landY; p.targetFeetY = ld.landY;
+          p.facingLeft = false;
+          say("Różowa Pantera", "Obóz Chilly Wa-Wa! Słoneczne jezioro, latające deski... a ja w zimowym płaszczu prosto z Syberii!");
+        }
       }
 
       updateNavButtons();
       updateReplayButtonUI();
       updateGagBadgeUI();
+    }
+
+    function startObozParachuteLanding() {
+      if (gameState.scene !== "oboz") {
+        goToScene("oboz", { parachute: true });
+        return;
+      }
+      const ob = gameState.oboz;
+      const ld = ob.landing;
+      const p = gameState.pantera;
+      ob.pendingAction = null;
+      ld.active = true;
+      ld.phase = "descent";
+      ld.timer = 0;
+      ld.startX = 640;
+      ld.startY = -110;
+      ld.landX = 575;
+      ld.landY = 615;
+      ld.curX = ld.startX;
+      ld.curY = ld.startY;
+      ld.curScale = 0.48;
+      ld.swayAngle = 0;
+      ld.canopyAlpha = 1.0;
+      ld.canopyDropT = 0;
+      ld.crouchT = 0;
+      ld.grabT = 0;
+      ld.shockJumpT = 0;
+      ld.shockTriggered = false;
+      ld.dustBurstDone = false;
+      ld.leaves = [];
+      p.x = ld.landX; p.targetX = ld.landX;
+      p.feetY = ld.landY; p.targetFeetY = ld.landY;
+      p.facingLeft = false;
+      p.lean = 0; p.recoilX = 0;
+      gameState.speech.bubbleTimer = 0;
+      say("Narrator", "Różowa Pantera powoli, majestatycznie opada na różowo-złotym spadochronie nad słonecznym Obozem Chilly Wa-Wa...");
+      gameState.speech.bubbleTimer = 0;
+      updateReplayButtonUI();
+      updateGagBadgeUI();
+    }
+
+    function advanceObozDialogStep() {
+      if (gameState.scene !== "oboz") return false;
+      const ld = gameState.oboz && gameState.oboz.landing;
+      if (!ld || !ld.active || ld.phase !== "dialog") return false;
+      if (gameState.speech.shownChars < gameState.speech.fullText.length) {
+        gameState.speech.shownChars = gameState.speech.fullText.length;
+        document.getElementById("dialogText").textContent = gameState.speech.fullText;
+        return true;
+      }
+      gameState.speech.bubbleTimer = 0;
+      ld.phase = "recover";
+      ld.timer = 0;
+      return true;
     }
 
     function startBaikalGoldfishSequence() {
@@ -6827,7 +7051,7 @@
         }
       }
 
-      if (gameState.scene !== "salon" && gameState.scene !== "samolot") {
+      if (gameState.scene !== "salon" && gameState.scene !== "samolot" && gameState.scene !== "oboz") {
         const windMult = gameState.scene === "jakuck" ? 1.8 : 1.0;
         for (const f of gameState.snowflakes) {
           f.y += f.vy * dt;
@@ -9730,8 +9954,10 @@
           } else if (act === "samolot_parachute") {
             sm.examinedParachute = true;
             p.facingLeft = true;
-            spawnSparks(454, 352, 12, "#f472b6", 55);
-            say("Różowa Pantera", "Różowy spadochron! Ktoś tu naprawdę ma świetny gust — na wszelki wypadek zapamiętam, gdzie wisi.");
+            spawnSparks(454, 352, 16, "#f472b6", 70);
+            spawnFloatingText("SKOK!", 454, 290, "#fde047", 30, 1.1);
+            goToScene("oboz", { parachute: true });
+            return;
           } else if (act === "samolot_tv") {
             sm.tvOn = !sm.tvOn;
             p.facingLeft = false;
@@ -9760,6 +9986,187 @@
             spawnFloatingText("PUK, PUK!", 626, 255, "#fde047", 28, 1.3);
             spawnSparks(626, 210, 12, "#f87171", 60);
             say("Różowa Pantera", `Halo? ${CALLER_NAME}, jesteś tam za przejściem „M-O-M”? Światełko nad drzwiami się pali — lada chwila poznamy całą prawdę!`);
+          }
+        }
+      }
+
+      // SCENA 8: OBÓZ CHILLY WA-WA (BARDZO POWOLNE LĄDOWANIE NA SPADOCHRONIE + SZOK + INTERAKCJE)
+      if (sc === "oboz") {
+        const ob = gameState.oboz;
+        const ld = ob.landing;
+
+        // Aktualizacja opadających listków przy przyziemieniu
+        for (let i = ld.leaves.length - 1; i >= 0; i--) {
+          const lf = ld.leaves[i];
+          lf.life += dt;
+          lf.x += (lf.vx + Math.sin(lf.life * 4.2 + lf.phase) * 18) * dt;
+          lf.y += lf.vy * dt;
+          lf.vy += 45 * dt;
+          lf.rot += lf.vr * dt;
+          if (lf.life >= lf.maxLife) ld.leaves.splice(i, 1);
+        }
+
+        if (ld.active) {
+          ld.timer += dt;
+          const endScale = getDepthFactor("oboz", ld.landY);
+
+          if (ld.phase === "descent") {
+            // FAZA 1: Bardzo powolne, majestatyczne opadanie z góry ekranu (7.0 s)
+            const DESCENT_DUR = 7.0;
+            const u = Math.min(1, ld.timer / DESCENT_DUR);
+            // Stałe spokojne opadanie płynnie przechodzące w miękkie hamowanie easeOutCubic pod koniec
+            const easeOut = 1 - Math.pow(1 - u, 3);
+            const yProg = u * 0.45 + easeOut * 0.55;
+            const swayDamp = Math.pow(1 - u, 1.25);
+            const swayOffset = Math.sin(ld.timer * 1.15) * 96 * swayDamp;
+            const basePathX = ld.startX + (ld.landX - ld.startX) * (u * u * (3 - 2 * u));
+
+            ld.curX = basePathX + swayOffset;
+            ld.curY = ld.startY + (ld.landY - ld.startY) * yProg;
+            ld.curScale = 0.48 + (endScale - 0.48) * yProg;
+            // Sprzężony przechył całego zestawu (czasza + linki + Pantera) ±0.14 rad
+            ld.swayAngle = Math.cos(ld.timer * 1.15) * 0.14 * swayDamp;
+            ld.canopyAlpha = 1.0;
+            ld.canopyDropT = 0;
+            ld.crouchT = 0;
+            ld.grabT = 0;
+
+            p.x = ld.curX; p.targetX = ld.curX;
+            p.feetY = ld.curY; p.targetFeetY = ld.curY;
+            p.facingLeft = false;
+
+            if (u >= 1) {
+              ld.phase = "deflate";
+              ld.timer = 0;
+              ld.curX = ld.landX;
+              ld.curY = ld.landY;
+              ld.curScale = endScale;
+              ld.swayAngle = 0;
+              p.x = ld.landX; p.targetX = ld.landX;
+              p.feetY = ld.landY; p.targetFeetY = ld.landY;
+              // Miękka chmurka pyłu + kolorowe listki spod stóp przy lądowaniu
+              spawnSparks(ld.landX, ld.landY - 4, 14, "#e2e8f0", 72);
+              const leafColors = ["#f97316", "#22c55e", "#eab308", "#a855f7", "#f472b6"];
+              for (let i = 0; i < 8; i++) {
+                ld.leaves.push({
+                  x: ld.landX + (Math.random() - 0.5) * 56,
+                  y: ld.landY - 6 - Math.random() * 14,
+                  vx: (Math.random() - 0.5) * 75,
+                  vy: -55 - Math.random() * 55,
+                  rot: Math.random() * Math.PI * 2,
+                  vr: (Math.random() - 0.5) * 5,
+                  phase: Math.random() * 6,
+                  color: leafColors[i % leafColors.length],
+                  life: 0,
+                  maxLife: 1.4 + Math.random() * 0.7
+                });
+              }
+            }
+          } else if (ld.phase === "deflate") {
+            // FAZA 2: Miękki przysiad amortyzujący + powolne opadanie i składanie czaszy spadochronu (2.2 s)
+            const DEFLATE_DUR = 2.2;
+            const u = Math.min(1, ld.timer / DEFLATE_DUR);
+            // Przysiad amortyzujący w pierwszych 0.65 s
+            ld.crouchT = ld.timer < 0.65 ? Math.sin((ld.timer / 0.65) * Math.PI) : 0;
+            // Powolne opadanie czaszy za plecy Pantery (0..0.72), chwilka spoczynku, a potem miękki błysk schowania
+            ld.canopyDropT = Math.min(1, u / 0.72);
+            if (u > 0.80) {
+              ld.canopyAlpha = Math.max(0, 1 - (u - 0.80) / 0.20);
+              if (!ld.dustBurstDone) {
+                ld.dustBurstDone = true;
+                spawnSparks(ld.landX - 24, ld.landY - 18, 12, "#f9a8d4", 58);
+              }
+            } else {
+              ld.canopyAlpha = 1.0;
+            }
+            if (u >= 1) {
+              ld.phase = "shock";
+              ld.timer = 0;
+              ld.canopyAlpha = 0;
+              ld.crouchT = 0;
+              ld.shockTriggered = false;
+              ld.shockJumpT = 0;
+            }
+          } else if (ld.phase === "shock") {
+            // FAZA 3: Spokojne rozejrzenie się w lewo i prawo (0.85 s) -> komiczny SZOK i złapanie się za głowę! (2.8 s)
+            const SHOCK_DUR = 2.8;
+            if (ld.timer < 0.44) {
+              p.facingLeft = true; // Patrzy na szyld CAMP CHILLY WA-WA po lewej
+              ld.grabT = 0;
+            } else if (ld.timer < 0.85) {
+              p.facingLeft = false; // Patrzy na dzieci bawiące się na jeziorze po prawej
+              ld.grabT = 0;
+            } else {
+              if (!ld.shockTriggered) {
+                ld.shockTriggered = true;
+                gameState.cameraShake = Math.max(gameState.cameraShake, 5.5);
+                spawnSparks(ld.landX, ld.landY - 210 * endScale, 14, "#fde047", 85);
+                spawnFloatingText("?!", ld.landX - 42, ld.landY - 238 * endScale, "#fde047", 36, 1.5);
+                spawnFloatingText("!!", ld.landX + 44, ld.landY - 232 * endScale, "#fb7185", 34, 1.5);
+              }
+              const sElapsed = ld.timer - 0.85;
+              // Mały sprężysty podskok ze zdumienia w pierwszych 0.45 s
+              ld.shockJumpT = sElapsed < 0.45 ? Math.sin((sElapsed / 0.45) * Math.PI) : 0;
+              // Płynne podniesienie obu różowych łapek na boki głowy
+              ld.grabT = Math.min(1, sElapsed / 0.34);
+            }
+            if (ld.timer >= SHOCK_DUR) {
+              ld.phase = "dialog";
+              ld.timer = 0;
+              ld.shockJumpT = 0;
+              ld.grabT = 1.0;
+              // FAZA 4: Krótki dialog w szoku (trzymając się za głowę!)
+              say("Różowa Pantera", "Moi przyjaciele, nie wierzymy, że jeszcze się spotkamy");
+              gameState.speech.bubbleTimer = 4.5;
+            }
+          } else if (ld.phase === "dialog") {
+            ld.grabT = 1.0;
+            if (ld.timer >= 4.4 || (ld.timer > 0.6 && gameState.speech.bubbleTimer <= 0.01)) {
+              ld.phase = "recover";
+              ld.timer = 0;
+            }
+          } else if (ld.phase === "recover") {
+            const u = Math.min(1, ld.timer / 0.45);
+            ld.grabT = 1 - u;
+            if (u >= 1) {
+              ld.active = false;
+              ld.phase = "done";
+              ld.grabT = 0;
+              ob.hasLandedOnce = true;
+              updateReplayButtonUI();
+              updateGagBadgeUI();
+            }
+          }
+        } else if (!isLocked && dist <= 6 && ob.pendingAction) {
+          const act = ob.pendingAction;
+          ob.pendingAction = null;
+
+          if (act === "oboz_exit") {
+            travelViaBlackHole("samolot");
+            return;
+          } else if (act === "oboz_cabin") {
+            ob.examinedCabin = true;
+            p.facingLeft = true;
+            say("Różowa Pantera", "Camp Chilly Wa-Wa! Ten sam krzywy czerwony domek i żółty szyld... Niesamowite, że z syberyjskiego mrozu trafiłem prosto na letni obóz!");
+          } else if (act === "oboz_trapdoor") {
+            ob.examinedTrapdoor = true;
+            p.facingLeft = true;
+            spawnFloatingText("KLIK-KLIK!", 160, 520, "#fde047", 24, 1.2);
+            say("Różowa Pantera", "Drewniana klapa z kłódką szyfrową! Pamiętam ten zamek z naszej pierwszej przygody — ciekawe, czy hasło nadal jest takie samo?");
+          } else if (act === "oboz_kids") {
+            ob.examinedKids = true;
+            p.facingLeft = false;
+            spawnSparks(620, 290, 14, "#fde047", 65);
+            say("Różowa Pantera", "Spójrz tylko! Moi przyjaciele wciąż śmigają na latających deskach, wiosłują w kajaku i skaczą po plaży! Zupełnie jakby czas tu stanął!");
+          } else if (act === "oboz_bridge") {
+            ob.examinedBridge = true;
+            p.facingLeft = false;
+            say("Różowa Pantera", "Zielony mostek prowadzi prosto do strzelnicy łuczniczej i drugiego domku. A ten mały łucznik ma chyba lepsze oko niż ja!");
+          } else if (act === "oboz_sundial") {
+            ob.examinedSundial = true;
+            p.facingLeft = false;
+            spawnSparks(1015, 590, 12, "#facc15", 55);
+            say("Różowa Pantera", "Fioletowy zegar słoneczny z księżycem i słońcem! Wskazuje pełnię słonecznego lata — a ja dalej paruję w zimowej uszance!");
           }
         }
       }
@@ -12330,6 +12737,43 @@
         ctx.restore();
 
         drawExitArrow(286, 355, "left", "6. Bajkał");
+      } else if (sc === "oboz") {
+        if (ASSETS.bg_oboz) {
+          drawCoverImage(ASSETS.bg_oboz);
+        } else {
+          // Zapasowe tło Obozu Chilly Wa-Wa (gdyby plik bg_oboz.jpg nie wczytał się)
+          ctx.save();
+          const sky = ctx.createLinearGradient(0, 0, 0, 320);
+          sky.addColorStop(0, "#7dd3fc");
+          sky.addColorStop(1, "#bae6fd");
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, WORLD_W, 320);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(0, 250, WORLD_W, 240);
+          ctx.fillStyle = "#4ade80";
+          ctx.fillRect(0, 440, WORLD_W, 90);
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(0, 505, WORLD_W, 215);
+          ctx.restore();
+        }
+
+        // Subtelne słoneczne refleksy na tafli jeziora Camp Chilly Wa-Wa
+        ctx.save();
+        for (let i = 0; i < 8; i++) {
+          const rx = 310 + ((i * 115 + t * (10 + (i % 3) * 4)) % 680);
+          const ry = 282 + (i % 4) * 38;
+          const rw = 26 + (i % 3) * 14;
+          ctx.fillStyle = `rgba(224, 242, 254, ${0.14 + Math.sin(t * 2.1 + i) * 0.06})`;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, rw, 3.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Ożywione dzieci z Obozu Chilly Wa-Wa (latające deski, kajak, pływak, łucznik i skaczące dzieci na plaży!)
+        renderObozAnimatedKids(t);
+
+        drawExitArrow(1200, 448, "right", "✈️ Samolot");
       }
 
       if (gameState.showHotspots) {
@@ -12338,6 +12782,390 @@
           drawHotspotOutline(h.x, h.y, h.w, h.h, h.label);
         }
       }
+    }
+
+    function renderObozAnimatedKids(t) {
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      // 1. Dwójka radosnych dzieci skaczących i robiących pajacyki na dalekiej plaży (tło)
+      const beachKids = [
+        { x: 545, y: 245, phase: 0.0, shirt: "#f8fafc", shorts: "#2563eb", hair: "#451a03", skin: "#f5c28b" },
+        { x: 642, y: 247, phase: 2.1, shirt: "#facc15", shorts: "#7c3aed", hair: "#1e1b4b", skin: "#d99b66" }
+      ];
+      for (const bk of beachKids) {
+        const hopPhase = Math.max(0, Math.sin(t * 2.8 + bk.phase));
+        const hopY = hopPhase * hopPhase * 15;
+        const armAng = -0.35 - hopPhase * 1.15;
+        // Cień na plaży
+        ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(bk.x, bk.y + 2, 10 * (1 - hopPhase * 0.25), 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(bk.x, bk.y - hopY);
+        // Nóżki w rozkroku przy skoku
+        const spread = 3 + hopPhase * 5;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-2, -12); ctx.lineTo(-spread, 0);
+        ctx.moveTo(2, -12); ctx.lineTo(spread, 0);
+        ctx.stroke();
+        // Spodenki i koszulka
+        ctx.fillStyle = bk.shorts;
+        ctx.beginPath(); ctx.roundRect(-6, -15, 12, 7, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = bk.shirt;
+        ctx.beginPath(); ctx.roundRect(-6, -26, 12, 12, 3); ctx.fill(); ctx.stroke();
+        // Machające rączki
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-6, -22); ctx.lineTo(-6 - Math.cos(armAng) * 11, -22 + Math.sin(armAng) * 11);
+        ctx.moveTo(6, -22); ctx.lineTo(6 + Math.cos(armAng) * 11, -22 + Math.sin(armAng) * 11);
+        ctx.stroke();
+        // Główka + włoski
+        ctx.fillStyle = bk.skin;
+        ctx.beginPath(); ctx.arc(0, -33, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = bk.hair;
+        ctx.beginPath(); ctx.arc(0, -35, 7, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. Dziewczynka wiosłująca w żółtym kajaku po środku jeziora
+      {
+        const cx = 718 + Math.sin(t * 0.42) * 86;
+        const cy = 306 + Math.sin(t * 1.4) * 3.5;
+        const dir = Math.cos(t * 0.42) >= 0 ? 1 : -1;
+        const paddleSwing = Math.sin(t * 3.4);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Kręgi i ślad wody za kajakiem
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 11, 46 + Math.sin(t * 3.4) * 4, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.scale(dir, 1);
+        ctx.rotate(Math.sin(t * 1.6) * 0.04);
+        // Postać dziewczynki w kajaku
+        ctx.fillStyle = "#92400e";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.roundRect(-10, -20, 18, 18, 5); ctx.fill(); ctx.stroke();
+        // Głowa i ciemne włosy z kiteczką
+        ctx.fillStyle = "#b45309";
+        ctx.beginPath(); ctx.arc(-1, -28, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(-4, -31, 10, Math.PI * 0.8, Math.PI * 2.1); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-14, -27, 7, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+        // Oko i uśmiech
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(4, -29, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(4.8, -29, 1.1, 0, Math.PI * 2); ctx.fill();
+
+        // Żółty kajak
+        ctx.fillStyle = "#eab308";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-40, -7);
+        ctx.quadraticCurveTo(-24, -1, 0, -1);
+        ctx.quadraticCurveTo(24, -1, 40, -9);
+        ctx.quadraticCurveTo(26, 13, 0, 13);
+        ctx.quadraticCurveTo(-28, 13, -40, -7);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Czerwone wiosło zanurzające się w wodzie
+        ctx.save();
+        ctx.translate(6, -12);
+        ctx.rotate(-0.35 + paddleSwing * 0.45);
+        ctx.strokeStyle = "#7f1d1d";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(-10, -12); ctx.lineTo(22, 24); ctx.stroke();
+        ctx.fillStyle = "#dc2626";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(24, 26, 5, 9, -0.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // 3. Chłopiec pływający i pluskający się w środku jeziora
+      {
+        const sx = 626 + Math.sin(t * 0.55) * 28;
+        const sy = 382 + Math.sin(t * 2.4) * 5;
+        const splash = Math.sin(t * 4.4);
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        // Rozchodzące się kręgi wodne wokół pływaka
+        for (let k = 0; k < 2; k++) {
+          const rp = ((t * 0.75 + k * 0.5) % 1);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.65 * (1 - rp)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(0, 14, 24 + rp * 26, 6 + rp * 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Pluskające rączki
+        ctx.fillStyle = "#fde6d8";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(-22, 2 + splash * 5, 8, 5, -0.35, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(22, 2 - splash * 5, 8, 5, 0.35, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        // Tułów wystający z wody + czerwone kąpielówki przy samej tafli
+        ctx.beginPath();
+        ctx.arc(0, 12, 17, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Główka z czarną grzywką i uśmiechem
+        ctx.beginPath();
+        ctx.arc(0, -14, 17, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(0, -18, 16, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.fill();
+        // Kosmyki włosków
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -30); ctx.lineTo(-9, -37);
+        ctx.moveTo(2, -31); ctx.lineTo(5, -38);
+        ctx.stroke();
+        // Wesołe przymrużone oczka i uśmiech
+        ctx.beginPath();
+        ctx.arc(-6, -15, 2.5, Math.PI, Math.PI * 2);
+        ctx.arc(6, -15, 2.5, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -10, 5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Mały łucznik w czerwonej tunice przy zielonym mostku (podskakuje z radości i celuje łukiem!)
+      {
+        const ax = 934;
+        const ay = 342;
+        const jumpCycle = (t * 0.9) % 3.2;
+        const jumpH = jumpCycle < 0.7 ? Math.sin((jumpCycle / 0.7) * Math.PI) * 18 : 0;
+        // Cień na trawie
+        ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+        ctx.beginPath();
+        ctx.ellipse(ax, ay + 2, 13 * (1 - jumpH / 65), 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(ax, ay - jumpH);
+        // Nogi
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -14); ctx.lineTo(-5, 0);
+        ctx.moveTo(4, -14); ctx.lineTo(5, 0);
+        ctx.stroke();
+        // Czerwona tunika
+        ctx.fillStyle = "#dc2626";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -36); ctx.lineTo(8, -36); ctx.lineTo(12, -13); ctx.lineTo(-12, -13); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Głowa i czarne rozczochrane włosy
+        ctx.fillStyle = "#e0a96d";
+        ctx.beginPath(); ctx.arc(0, -47, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(0, -50, 11.5, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(-4, -47, 1.5, 0, Math.PI * 2); ctx.arc(4, -47, 1.5, 0, Math.PI * 2); ctx.fill();
+        // Łuk unoszony przy celowaniu
+        const aimAngle = -0.15 + Math.sin(t * 1.9) * 0.22;
+        ctx.save();
+        ctx.translate(10, -28);
+        ctx.rotate(aimAngle);
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(0, 0, 14, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(2, -13); ctx.lineTo(-4, 0); ctx.lineTo(2, 13); ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // 5. Dziewczynka w różowej sukience na latającej desce (hoverboardzie) po lewej!
+      {
+        const hx = 472 + Math.sin(t * 0.72) * 72;
+        const hy = 205 + Math.sin(t * 1.65) * 14;
+        const tilt = Math.cos(t * 0.72) * 0.08;
+        const joyHop = Math.max(0, Math.sin(t * 2.2 - 0.5));
+        const boardHop = joyHop > 0.72 ? Math.sin(((joyHop - 0.72) / 0.28) * Math.PI) * 10 : 0;
+
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(tilt);
+
+        // Odrzutowy płomień hoverboardu
+        const flameLen = 22 + Math.sin(t * 22) * 7;
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(-48, 4); ctx.lineTo(-48 - flameLen, 9); ctx.lineTo(-48, 15); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(-48, 6); ctx.lineTo(-48 - flameLen * 0.65, 9.5); ctx.lineTo(-48, 13); ctx.closePath();
+        ctx.fill();
+
+        // Latająca deska (niebiesko-szara)
+        ctx.fillStyle = "#93c5fd";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.roundRect(-48, 0, 98, 17, 8);
+        ctx.fill(); ctx.stroke();
+
+        // Dziewczynka (z radosnym podskokiem na desce)
+        ctx.save();
+        ctx.translate(0, -boardHop);
+        // Nóżki
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -22); ctx.lineTo(-10, 0);
+        ctx.moveTo(8, -22); ctx.lineTo(10, 0);
+        ctx.stroke();
+        // Różowa sukienka falująca na wietrze
+        ctx.fillStyle = "#f472b6";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-9, -56);
+        ctx.lineTo(10, -56);
+        ctx.quadraticCurveTo(18, -36, 16, -20);
+        ctx.lineTo(-24 - Math.sin(t * 4.5) * 4, -22);
+        ctx.quadraticCurveTo(-18, -38, -9, -56);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Balansujące ramiona
+        const armWave = Math.sin(t * 3.1) * 8;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -50); ctx.lineTo(-34, -44 + armWave);
+        ctx.moveTo(9, -50); ctx.lineTo(34, -36 - armWave);
+        ctx.stroke();
+        // Długie czarne falujące włosy + główka + żółty kwiatek
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(-8, -74, 28, 18, -0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#eab308";
+        ctx.beginPath(); ctx.arc(4, -72, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Żółty kwiatek we włosach
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath(); ctx.arc(17, -81, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Oczka i wielki uśmiech
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(2, -74, 3.2, 0, Math.PI * 2); ctx.arc(11, -74, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(3, -74, 1.5, 0, Math.PI * 2); ctx.arc(12, -74, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(7, -67, 5, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // 6. Chłopiec z wielkim rudym afro w zielonych spodenkach na latającej desce po prawej!
+      {
+        const bx = 980 + Math.cos(t * 0.64) * 58;
+        const by = 198 + Math.sin(t * 1.48 + 1.2) * 16;
+        const tilt = -Math.sin(t * 0.64) * 0.08;
+        const hopC = Math.max(0, Math.sin(t * 2.5 + 1.1));
+        const kidHop = hopC > 0.68 ? Math.sin(((hopC - 0.68) / 0.32) * Math.PI) * 12 : 0;
+
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(tilt);
+
+        // Odrzutowy płomień z prawej strony deski
+        const flameLen = 24 + Math.cos(t * 20) * 7;
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(48, 3); ctx.lineTo(48 + flameLen, 9); ctx.lineTo(48, 15); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(48, 6); ctx.lineTo(48 + flameLen * 0.65, 9); ctx.lineTo(48, 12.5); ctx.closePath();
+        ctx.fill();
+
+        // Latająca deska
+        ctx.fillStyle = "#93c5fd";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.roundRect(-48, 0, 98, 17, 8);
+        ctx.fill(); ctx.stroke();
+
+        // Chłopiec podskakujący z radości na desce
+        ctx.save();
+        ctx.translate(0, -kidHop);
+        // Nóżki
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(-10, -20); ctx.lineTo(-10, 0);
+        ctx.moveTo(10, -20); ctx.lineTo(10, 0);
+        ctx.stroke();
+        // Zielone spodenki
+        ctx.fillStyle = "#16a34a";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.roundRect(-18, -34, 36, 17, 4); ctx.fill(); ctx.stroke();
+        // Szara koszulka
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath(); ctx.roundRect(-15, -56, 30, 24, 5); ctx.fill(); ctx.stroke();
+        // Machające rączki balansujące
+        const wArm = Math.cos(t * 3.0) * 10;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(-15, -48); ctx.lineTo(-42, -34 + wArm);
+        ctx.moveTo(15, -48); ctx.lineTo(42, -58 - wArm);
+        ctx.stroke();
+        // Wielkie puszyste rude afro (jednolity rysunkowy kontur bez wewnętrznych kresek!)
+        ctx.fillStyle = "#f59e0b";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-22, -78);
+        ctx.bezierCurveTo(-44, -84, -44, -110, -24, -114);
+        ctx.bezierCurveTo(-18, -134, 18, -134, 24, -114);
+        ctx.bezierCurveTo(44, -110, 44, -84, 22, -78);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Twarz
+        ctx.fillStyle = "#b47b4e";
+        ctx.beginPath(); ctx.roundRect(-17, -94, 34, 36, 13); ctx.fill(); ctx.stroke();
+        // Oczka i uśmiech
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.ellipse(-7, -77, 4.5, 3.2, 0, 0, Math.PI * 2); ctx.ellipse(7, -77, 4.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(-7, -77, 1.8, 0, Math.PI * 2); ctx.arc(7, -77, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-6, -66); ctx.quadraticCurveTo(0, -61, 6, -66); ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      ctx.restore();
     }
 
     function renderBajkalCaretaker() {
@@ -13086,6 +13914,233 @@
       }
     }
 
+    function drawObozParachuteCanopy(cx, cy, rx, ry, alpha = 1.0, puffiness = 1.0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      const panels = 7;
+      const colors = ["#ec4899", "#fef3c7", "#f59e0b", "#f472b6", "#fef3c7", "#f59e0b", "#ec4899"];
+
+      // Cień wewnętrzny spodu czaszy
+      ctx.fillStyle = "rgba(88, 28, 135, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, rx * 0.94, Math.max(6, ry * 0.22), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 7 kolorowych pasów czaszy w stylu kreskówki lat 90.
+      for (let i = 0; i < panels; i++) {
+        const a0 = Math.PI + (i / panels) * Math.PI;
+        const a1 = Math.PI + ((i + 1) / panels) * Math.PI;
+        const x0 = Math.cos(a0) * rx;
+        const x1 = Math.cos(a1) * rx;
+        const topX0 = Math.cos(a0) * rx * 0.28;
+        const topX1 = Math.cos(a1) * rx * 0.28;
+        const midX = (x0 + x1) * 0.5;
+        const scallopY = 6 * puffiness;
+
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = Math.max(1.8, rx * 0.022);
+        ctx.beginPath();
+        ctx.moveTo(x0, 0);
+        ctx.quadraticCurveTo(x0 * 0.92, -ry * 0.85, topX0, -ry);
+        ctx.quadraticCurveTo((topX0 + topX1) * 0.5, -ry * 1.05, topX1, -ry);
+        ctx.quadraticCurveTo(x1 * 0.92, -ry * 0.85, x1, 0);
+        ctx.quadraticCurveTo(midX, -scallopY, x0, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Miękki refleks słoneczny na górze czaszy
+      ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.24, -ry * 0.62, rx * 0.28, ry * 0.16, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ozdobny złoty guzik na czubku czaszy
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, -ry * 1.01, Math.max(4, rx * 0.055), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawObozLandingLeaves(leaves) {
+      if (!leaves || !leaves.length) return;
+      ctx.save();
+      for (const lf of leaves) {
+        const a = Math.max(0, 1 - lf.life / lf.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(lf.x, lf.y);
+        ctx.rotate(lf.rot);
+        ctx.fillStyle = lf.color;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 3.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawPantherShockHeadGrab(drawX, feetY, pH, scf, facingLeft, grabT, showShockMarks, t) {
+      // Precyzyjnie skalibrowane do sprite'a 'pantera' (cell [0][0], wysokość pH = 245 * scf):
+      // Głowa/skronie znajdują się na wysokości ~80% pH od stóp (feetY - 196 * scf),
+      // ramiona na ~63% pH (feetY - 155 * scf).
+      const g = Math.max(0, Math.min(1, grabT));
+      const ease = g * g * (3 - 2 * g);
+      const faceDir = facingLeft ? -1 : 1;
+      // Środek głowy sprite'a (precyzyjnie wyrównany do głowy i oczu zimowej Pantery)
+      const headCx = drawX + faceDir * 6 * scf;
+      const headCy = feetY - pH * 0.822;
+      const shY = feetY - pH * 0.635;
+
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      // 1. Szeroko otwarte, zdumione oczy i wysoko uniesione brwi (dopasowane dokładnie do twarzy Pantery!)
+      if (ease > 0.35) {
+        const eyeA = Math.min(1, (ease - 0.35) / 0.45);
+        ctx.save();
+        ctx.globalAlpha = eyeA;
+        const eyeCenterX = headCx + faceDir * 4 * scf;
+        const eyeY = headCy - 1 * scf;
+        // Dwoje dużych, okrągłych żółto-białych oczu szoku
+        const eyes = [
+          { x: eyeCenterX - 6.5 * scf, y: eyeY, rx: 5.2 * scf, ry: 6.4 * scf },
+          { x: eyeCenterX + 6.5 * scf, y: eyeY, rx: 5.2 * scf, ry: 6.4 * scf }
+        ];
+        for (const e of eyes) {
+          ctx.fillStyle = "#fef08a";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = Math.max(1.5, 2.0 * scf);
+          ctx.beginPath();
+          ctx.ellipse(e.x, e.y, e.rx, e.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Malutkie źrenice w szoku
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath();
+          ctx.arc(e.x + faceDir * 1.0 * scf, e.y, 1.8 * scf, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Wysoko uniesione brwi zdziwienia
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = Math.max(2, 2.5 * scf);
+        ctx.beginPath();
+        ctx.arc(eyes[0].x, eyes[0].y - 8 * scf, 5.5 * scf, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(eyes[1].x, eyes[1].y - 8 * scf, 5.5 * scf, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. OBA RÓŻOWE RAMIONA + ŁAPKI PODNOSZĄCE SIĘ I ŁAPIĄCE ZA OBA BOKI GŁOWY!
+      for (const side of [-1, 1]) {
+        const startX = drawX + side * 24 * scf;
+        const startY = shY;
+        // Łokieć odchylony szeroko na boki w klasycznym geście „O rany, łapię się za głowę!”
+        const elbowX = drawX + side * (36 + 15 * ease) * scf;
+        const elbowY = shY + (14 - 38 * ease) * scf;
+        // Dłoń spoczywa dokładnie na boku głowy / skroni Pantery (±23 * scf od środka głowy!)
+        const palmX = headCx + side * (29 - 7 * ease) * scf;
+        const palmY = shY + (headCy + 2 * scf - shY) * ease;
+
+        // Zewnętrzny ciemny kontur rękawa płaszcza
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 14.5 * scf;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(elbowX, elbowY, palmX, palmY);
+        ctx.stroke();
+
+        // Beżowy rękaw zimowego płaszcza (spójny z paletą sprite'a pantera!)
+        ctx.strokeStyle = "#b89060";
+        ctx.lineWidth = 10.2 * scf;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(elbowX, elbowY, palmX, palmY);
+        ctx.stroke();
+
+        // Mankiet futerkowy przy nadgarstku
+        const wristX = palmX + side * 4.5 * scf;
+        const wristY = palmY + 5 * scf;
+        ctx.fillStyle = "#d6b488";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = Math.max(1.5, 2.0 * scf);
+        ctx.beginPath();
+        ctx.ellipse(wristX, wristY, 7.2 * scf, 5.2 * scf, side * -0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Wyraźna RÓŻOWA ŁAPKA z paluszkami obejmującymi bok głowy Pantery!
+        ctx.save();
+        ctx.translate(palmX, palmY);
+        ctx.rotate(side * -0.18);
+        ctx.fillStyle = "#f472b6";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = Math.max(1.6, 2.2 * scf);
+        // Śródręcze
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8.2 * scf, 9.8 * scf, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 3 wyraźne kreskówkowe paluszki zagięte na skroni/uszance
+        for (let f = -1; f <= 1; f++) {
+          ctx.beginPath();
+          ctx.ellipse(-side * 5.2 * scf, f * 4.4 * scf - 1.5 * scf, 4.6 * scf, 2.9 * scf, side * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Promieniste kreskówkowe linie szoku nad głową + dwie kropelki potu!
+      if (showShockMarks && ease > 0.65) {
+        const rayPulse = 0.85 + Math.sin(t * 9.5) * 0.15;
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = Math.max(2.2, 3.2 * scf);
+        const rayAngles = [-Math.PI * 0.82, -Math.PI * 0.68, -Math.PI * 0.50, -Math.PI * 0.32, -Math.PI * 0.18];
+        for (const ang of rayAngles) {
+          const r1 = 36 * scf;
+          const r2 = (52 + 8 * rayPulse) * scf;
+          ctx.beginPath();
+          ctx.moveTo(headCx + Math.cos(ang) * r1, headCy - 10 * scf + Math.sin(ang) * r1);
+          ctx.lineTo(headCx + Math.cos(ang) * r2, headCy - 10 * scf + Math.sin(ang) * r2);
+          ctx.stroke();
+        }
+        // Dwie komiksowe niebieskie kropelki potu przy skroniach
+        const dropOff = (t * 24) % 14;
+        for (const side of [-1, 1]) {
+          const dx = headCx + side * 38 * scf;
+          const dy = headCy - 18 * scf + dropOff * scf;
+          ctx.fillStyle = "#38bdf8";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.6 * scf;
+          ctx.beginPath();
+          ctx.moveTo(dx, dy - 7 * scf);
+          ctx.quadraticCurveTo(dx + 5 * scf, dy + 2 * scf, dx, dy + 5 * scf);
+          ctx.quadraticCurveTo(dx - 5 * scf, dy + 2 * scf, dx, dy - 7 * scf);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
     function renderPanther() {
       const sc = gameState.scene;
       const p = gameState.pantera;
@@ -13118,6 +14173,163 @@
           drawPantherSeatedReadingNewspaper(gameState.salon.seatedProgress, gameState.time, gameState.salon.surpriseLevel);
           return;
         }
+      }
+
+      // Obóz Chilly Wa-Wa: Bardzo powolne lądowanie na spadochronie + miękkie opadanie czaszy + SZOK (złapanie się za głowę!)
+      if (sc === "oboz" && gameState.oboz && gameState.oboz.landing && gameState.oboz.landing.active) {
+        const ld = gameState.oboz.landing;
+        const t = gameState.time;
+
+        // 1. Rosnący cień na kamiennym bruku podczas opadania (i pełny cień po wylądowaniu)
+        if (ld.phase === "descent") {
+          const yProg = Math.max(0, Math.min(1, (ld.curY - ld.startY) / (ld.landY - ld.startY)));
+          if (yProg > 0.30) {
+            const shProg = (yProg - 0.30) / 0.70;
+            drawGroundShadow(ld.curX, ld.landY, (12 + 36 * shProg) * getDepthFactor("oboz", ld.landY), 0.05 + 0.29 * shProg);
+          }
+        } else {
+          drawGroundShadow(ld.landX, ld.landY, 48 * ld.curScale, 0.34);
+        }
+
+        // 2. FAZA 1: Powolne opadanie na spadochronie (cały zestaw kołysze się z przechyłem ±0.14 rad)
+        if (ld.phase === "descent") {
+          const scf = ld.curScale;
+          const pH = 245 * scf;
+          // Punkt obrotu wahadła wysoko w czaszy, żeby ruch wahadłowy wyglądał w 100% fizycznie!
+          const canopyOffY = -pH - 122 * scf;
+          ctx.save();
+          ctx.translate(ld.curX, ld.curY + canopyOffY);
+          ctx.rotate(ld.swayAngle);
+          ctx.translate(0, -canopyOffY);
+
+          // Delikatne kołysanie nóg / sylwetki pod uprzężą
+          const bodySwing = Math.sin(t * 1.9) * 0.035;
+          const harnessL = { x: -20 * scf, y: -pH * 0.64 };
+          const harnessR = { x:  20 * scf, y: -pH * 0.64 };
+          const breath = 1 + Math.sin(t * 2.4) * 0.032;
+          const canopyR = 128 * scf * breath;
+          const canopyY = -pH - 96 * scf;
+
+          // 8 napiętych linek spadochronowych łączących każdą fałdę czaszy z pasami uprzęży
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = Math.max(1.2, 2.0 * scf);
+          for (let i = 0; i < 8; i++) {
+            const frac = (i / 7) * 2 - 1; // -1 .. +1
+            const rimX = frac * canopyR * 0.94;
+            const rimY = canopyY + Math.sin(Math.abs(frac) * Math.PI * 0.5) * 8 * scf;
+            const target = i < 4 ? harnessL : harnessR;
+            ctx.beginPath();
+            ctx.moveTo(rimX, rimY);
+            ctx.lineTo(target.x, target.y);
+            ctx.stroke();
+          }
+
+          // Szczegółowa, kreskówkowa czasza spadochronu w paski (różowo-kremowo-złota, styl lat 90.)
+          drawObozParachuteCanopy(0, canopyY, canopyR, 76 * scf, 1.0, 1.0);
+
+          // Różowa Pantera w zimowym płaszczu podwieszona na uprzęży
+          drawGroundedSpriteEx("pantera", 0, 0, 0, 0, pH, {
+            refSh,
+            flipX: false,
+            rotation: bodySwing,
+            scaleX: 1.0,
+            scaleY: 1.02
+          });
+
+          // Pasy uprzęży skrzyżowane na zimowym płaszczu Pantery
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = Math.max(2, 4.2 * scf);
+          ctx.beginPath();
+          ctx.moveTo(harnessL.x, harnessL.y); ctx.lineTo(14 * scf, -pH * 0.44);
+          ctx.moveTo(harnessR.x, harnessR.y); ctx.lineTo(-14 * scf, -pH * 0.44);
+          ctx.stroke();
+          ctx.fillStyle = "#facc15";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = Math.max(1.2, 1.8 * scf);
+          ctx.beginPath();
+          ctx.roundRect(-8 * scf, -pH * 0.55, 16 * scf, 12 * scf, 3 * scf);
+          ctx.fill(); ctx.stroke();
+
+          ctx.restore();
+          return;
+        }
+
+        // 3. FAZA 2: Miękkie przyziemienie + realistyczne opadanie i składanie czaszy ZA plecami Pantery
+        if (ld.phase === "deflate") {
+          const scf = ld.curScale;
+          const pH = 245 * scf;
+          const dropEase = ld.canopyDropT * ld.canopyDropT * (3 - 2 * ld.canopyDropT);
+          const squashX = 1 + ld.crouchT * 0.12;
+          const squashY = 1 - ld.crouchT * 0.14;
+
+          // Opadająca za plecami Pantery czasza i uginające się wiotkie linki Béziera
+          if (ld.canopyAlpha > 0.02) {
+            const startCanopyY = ld.landY - pH - 96 * scf;
+            const endCanopyY = ld.landY - 12 * scf;
+            const curCanopyX = ld.landX - dropEase * 32 * scf;
+            const curCanopyY = startCanopyY + (endCanopyY - startCanopyY) * dropEase;
+            const canopyR = 128 * scf * (1 - dropEase * 0.22);
+            const canopyH = 76 * scf * (1 - dropEase * 0.74);
+
+            ctx.save();
+            ctx.globalAlpha = ld.canopyAlpha;
+            // Wiotkie, zwisające linki (krzywe Béziera tracące napięcie)
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = Math.max(1.2, 1.9 * scf);
+            const hL = { x: ld.landX - 18 * scf, y: ld.landY - pH * 0.62 * squashY };
+            const hR = { x: ld.landX + 18 * scf, y: ld.landY - pH * 0.62 * squashY };
+            for (let i = 0; i < 8; i++) {
+              const frac = (i / 7) * 2 - 1;
+              const rimX = curCanopyX + frac * canopyR * 0.90;
+              const rimY = curCanopyY + 4 * scf;
+              const tgt = i < 4 ? hL : hR;
+              const midX = (rimX + tgt.x) * 0.5 + frac * 18 * dropEase;
+              const midY = (rimY + tgt.y) * 0.5 + 38 * dropEase * scf;
+              ctx.beginPath();
+              ctx.moveTo(rimX, rimY);
+              ctx.quadraticCurveTo(midX, midY, tgt.x, tgt.y);
+              ctx.stroke();
+            }
+            // Sama czasza układająca się w miękki stos materiału za plecami Pantery
+            drawObozParachuteCanopy(curCanopyX, curCanopyY, canopyR, Math.max(16 * scf, canopyH), ld.canopyAlpha, 1 - dropEase * 0.7);
+            ctx.restore();
+          }
+
+          // Pantera robiąca miękki przysiad amortyzujący na bruku
+          drawGroundedSpriteEx("pantera", 0, 0, ld.landX, ld.landY, pH, {
+            refSh,
+            flipX: false,
+            scaleX: squashX,
+            scaleY: squashY
+          });
+
+          // Opadające kolorowe listki
+          drawObozLandingLeaves(ld.leaves);
+          return;
+        }
+
+        // 4. FAZA 3, 4 i RECOVER: Rozejrzenie się -> SZOK + ZŁAPANIE SIĘ ZA GŁOWĘ + DIALOG!
+        const scf = ld.curScale;
+        const pH = 245 * scf;
+        const jumpY = -ld.shockJumpT * 28 * scf;
+        const sx = 1 - ld.shockJumpT * 0.08;
+        const sy = 1 + ld.shockJumpT * 0.11;
+        // Bardzo powolne, niedowierzające kręcenie/drżenie głowy podczas trzymania się za głowę
+        const headWobbleX = ld.grabT > 0.5 ? Math.sin(t * 4.8) * 2.2 * scf * ld.grabT : 0;
+
+        drawGroundedSpriteEx("pantera", 0, 0, ld.landX + headWobbleX * 0.4, ld.landY + jumpY, pH, {
+          refSh,
+          flipX: p.facingLeft,
+          scaleX: sx,
+          scaleY: sy
+        });
+
+        // Wyraźne kreskówkowe ZŁAPANIE SIĘ OBIEMA ŁAPKAMI ZA GŁOWĘ + zdumione oczy i znaki szoku!
+        if (ld.grabT > 0.02) {
+          drawPantherShockHeadGrab(ld.landX + headWobbleX, ld.landY + jumpY, pH, scf, p.facingLeft, ld.grabT, ld.phase === "shock" || ld.phase === "dialog", t);
+        }
+        drawObozLandingLeaves(ld.leaves);
+        return;
       }
 
       // Animacja Fazy A: flegmatyczny skok i spiralne wpadnięcie do czarnej dziury
@@ -14526,14 +15738,15 @@
     // 14D. CZARNA DZIURA — PORTAL PODRÓŻY (STYL "HOKUS-POKUS RÓŻOWA PANTERA")
     // =========================================================================
     const BLACK_HOLE_DESTINATIONS = [
-      { key: "salon",  icon: "🏠", label: "Pokój Pantery", sub: "Prolog" },
-      { key: "irkuck", icon: "🚂", label: "1. Irkuck",     sub: "Dworzec" },
-      { key: "jakuck", icon: "❄️", label: "2. Jakuck",     sub: "Rynek" },
-      { key: "krater", icon: "☄️", label: "3. Krater",     sub: "Meteoryt" },
-      { key: "osada",  icon: "🦣", label: "4. Osada",      sub: "Mamut" },
-      { key: "bajkal",  icon: "🏰", label: "5. Dworzec",    sub: "Wieża" },
-      { key: "brzeg",   icon: "🧊", label: "6. Bajkał",     sub: "Brzeg" },
-      { key: "samolot", icon: "✈️", label: "✈️ Samolot",    sub: "Kabina" }
+      { key: "salon",   icon: "🏠", label: "Pokój",      sub: "Prolog" },
+      { key: "irkuck",  icon: "🚂", label: "1. Irkuck",  sub: "Dworzec" },
+      { key: "jakuck",  icon: "❄️", label: "2. Jakuck",  sub: "Rynek" },
+      { key: "krater",  icon: "☄️", label: "3. Krater",  sub: "Meteoryt" },
+      { key: "osada",   icon: "🦣", label: "4. Osada",   sub: "Mamut" },
+      { key: "bajkal",  icon: "🏰", label: "5. Dworzec", sub: "Wieża" },
+      { key: "brzeg",   icon: "🧊", label: "6. Bajkał",  sub: "Brzeg" },
+      { key: "samolot", icon: "✈️", label: "Samolot",    sub: "Kabina" },
+      { key: "oboz",    icon: "🏕️", label: "Obóz",       sub: "Chilly Wa-Wa" }
     ];
 
     function drawHokusPokusVortexInterior(cx, cy, rx, ry, t) {
@@ -14724,24 +15937,25 @@
       const closeBtn = { x: cx + 210, y: cy - 208, r: 23 };
       const closePill = { x: cx - 96, y: cy + 196, w: 192, h: 38 };
 
-      const btnW = 194;
-      const btnH = 48;
-      const gapX = 16;
-      const rowY1 = cy - 134;
-      const rowY2 = cy - 76;
-      const rowY3 = cy - 18;
-      const rowY4 = cy + 40;
+      const btnW = 148;
+      const btnH = 52;
+      const gapX = 12;
+      const gapY = 12;
+      const gridW = btnW * 3 + gapX * 2;
+      const startX = cx - gridW / 2;
+      const startY = cy - 118;
 
-      const destButtons = [
-        { ...BLACK_HOLE_DESTINATIONS[0], x: cx - btnW - gapX / 2, y: rowY1, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[1], x: cx + gapX / 2,        y: rowY1, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[2], x: cx - btnW - gapX / 2, y: rowY2, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[3], x: cx + gapX / 2,        y: rowY2, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[4], x: cx - btnW - gapX / 2, y: rowY3, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[5], x: cx + gapX / 2,        y: rowY3, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[6], x: cx - btnW - gapX / 2, y: rowY4, w: btnW, h: btnH },
-        { ...BLACK_HOLE_DESTINATIONS[7], x: cx + gapX / 2,        y: rowY4, w: btnW, h: btnH }
-      ];
+      const destButtons = BLACK_HOLE_DESTINATIONS.map((dest, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        return {
+          ...dest,
+          x: startX + col * (btnW + gapX),
+          y: startY + row * (btnH + gapY),
+          w: btnW,
+          h: btnH
+        };
+      });
 
       return { cx, cy, r, ease, closeBtn, closePill, destButtons };
     }
@@ -16528,7 +17742,7 @@
     function renderWorldEffects() {
       renderFlyingProps();
 
-      if (gameState.scene !== "salon" && gameState.scene !== "samolot") {
+      if (gameState.scene !== "salon" && gameState.scene !== "samolot" && gameState.scene !== "oboz") {
         ctx.save();
         ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
         for (const f of gameState.snowflakes) {
@@ -16703,6 +17917,7 @@
 
     function handleDialogPanelClick() {
       if (advanceBaikalGoldfishDialogStep()) return;
+      if (advanceObozDialogStep()) return;
       if (gameState.speech.shownChars < gameState.speech.fullText.length) {
         gameState.speech.shownChars = gameState.speech.fullText.length;
         document.getElementById("dialogText").textContent = gameState.speech.fullText;
@@ -16770,6 +17985,9 @@
 
       // Kliknięcie podczas rozmowy ze Złotą Rybką / dzwonienia telefonu / rozmowy z Panem Włówką przechodzi krok dalej!
       if (!isRightClick && advanceBaikalGoldfishDialogStep()) {
+        return;
+      }
+      if (!isRightClick && advanceObozDialogStep()) {
         return;
       }
 
@@ -17145,6 +18363,49 @@
         // Chodzenie wyłącznie po czerwonym dywanie i centralnym przejściu kabiny (z ominięciem kanap i przednich foteli)
         sm.pendingAction = null;
         const pt = clampSamolotWalkPoint(x, y);
+        p.targetX = pt.x;
+        p.targetFeetY = pt.y;
+      } else if (sc === "oboz") {
+        const ob = gameState.oboz;
+        if (inBox(x, y, 1135, 382, 130, 135)) {
+          const pt = clampObozWalkPoint(875, 555);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_exit";
+          return;
+        }
+        if (inBox(x, y, 10, 445, 285, 200)) {
+          const pt = clampObozWalkPoint(300, 600);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_trapdoor";
+          return;
+        }
+        if (inBox(x, y, 0, 78, 295, 350)) {
+          const pt = clampObozWalkPoint(345, 545);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_cabin";
+          return;
+        }
+        if (inBox(x, y, 325, 155, 625, 285)) {
+          const pt = clampObozWalkPoint(Math.max(380, Math.min(780, x)), 520);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_kids";
+          return;
+        }
+        if (inBox(x, y, 875, 318, 255, 170)) {
+          const pt = clampObozWalkPoint(850, 525);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_bridge";
+          return;
+        }
+        if (inBox(x, y, 875, 530, 325, 175)) {
+          const pt = clampObozWalkPoint(835, 620);
+          p.targetX = pt.x; p.targetFeetY = pt.y;
+          ob.pendingAction = "oboz_sundial";
+          return;
+        }
+        // Chodzenie wyłącznie po kamiennym bruku i trawie na dole (nigdy po wodzie jeziora!)
+        ob.pendingAction = null;
+        const pt = clampObozWalkPoint(x, y);
         p.targetX = pt.x;
         p.targetFeetY = pt.y;
       }
